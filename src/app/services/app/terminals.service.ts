@@ -1,4 +1,5 @@
-import { Injectable, InjectionToken, inject, signal } from '@angular/core';
+import { ThemeService } from './theme.service';
+import { Injectable, InjectionToken, effect, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { errorText } from '../../shared/utils/errors';
 import { loadXterm } from '../../features/workbench/xterm';
@@ -13,6 +14,7 @@ export interface XtermLike {
   /** Fits the terminal to its element. */
   fit(): void;
   focus(): void;
+  refreshTheme(): void;
   dispose(): void;
 }
 
@@ -44,6 +46,14 @@ export class TerminalsService {
   /** Per conversation: absent until its shell is first opened. */
   readonly state = signal<Record<string, TerminalState>>({});
 
+  constructor() {
+    const theme = inject(ThemeService);
+    effect(() => {
+      theme.resolved(); theme.accent();
+      for (const session of this.sessions.values()) session.term.refreshTheme();
+    });
+  }
+
   /** Shows the conversation's terminal in `el`, opening its shell in `cwd` the first time. */
   async attach(key: string, cwd: string, el: HTMLElement): Promise<void> {
     await this.listen();
@@ -68,6 +78,7 @@ export class TerminalsService {
       this.sessions.set(key, session);
       el.replaceChildren(host);
       term.open(host);
+      term.refreshTheme();
       s = session;
     } else if (s.host.parentElement !== el) {
       el.replaceChildren(s.host);

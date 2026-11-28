@@ -1,3 +1,4 @@
+import { withThemeColors } from '../../shared/utils/theme-colors';
 import type { XtermLike } from '../../services/app/terminals.service';
 
 /** xterm.js, loaded on first use so it stays out of the main bundle. Its CSS is a global style (angular.json). */
@@ -12,12 +13,21 @@ export async function loadXterm(): Promise<XtermLike> {
   const FitAddon = pick<typeof import('@xterm/addon-fit').FitAddon>(fitAddon, 'FitAddon');
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
+  const theme = () => withThemeColors(document.documentElement, (read) => ({
+    background: read('--term-bg'), foreground: read('--text'), cursor: read('--accent'),
+    selectionBackground: read('--line-strong'),
+    black: read('--bg'), red: read('--fail'), green: read('--done'), yellow: read('--wait'),
+    blue: read('--run'), magenta: read('--syn-keyword'), cyan: read('--syn-fn'), white: read('--text-2'),
+    brightBlack: read('--muted'), brightRed: read('--fail'), brightGreen: read('--done'),
+    brightYellow: read('--wait'), brightBlue: read('--run'), brightMagenta: read('--syn-keyword'),
+    brightCyan: read('--syn-fn'), brightWhite: read('--text-strong'),
+  }));
   const term = new Terminal({
     fontFamily: v('--mono', 'monospace'),
     fontSize: 12.5,
     cursorBlink: true,
     scrollback: 5000,
-    theme: { background: v('--bg', '#111'), foreground: v('--text', '#ddd'), cursor: v('--text', '#ddd'), selectionBackground: v('--line-strong', '#444') },
+    theme: theme(),
   });
   const fit = new FitAddon();
   term.loadAddon(fit);
@@ -32,6 +42,7 @@ export async function loadXterm(): Promise<XtermLike> {
     fit: () => {
       try { fit.fit(); } catch { /* hidden panel: no size yet */ }
     },
+    refreshTheme: () => { term.options.theme = theme(); },
     focus: () => term.focus(),
     dispose: () => term.dispose(),
   };

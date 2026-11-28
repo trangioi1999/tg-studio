@@ -1,7 +1,7 @@
 import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
 import type * as Monaco from 'monaco-editor/editor/editor.api.js';
 import { AgentBackend } from '../../core/backend';
-import { EDITOR_OPTIONS, EditorStatus, MonacoApi, addWrapToggle, loadMonaco, trackStatus } from './monaco';
+import { EDITOR_OPTIONS, EditorStatus, MonacoApi, MonacoThemeService, addWrapToggle, loadMonaco, trackStatus } from './monaco';
 import { EditorStatusBar } from './editor-status';
 import { errorText } from '../../shared/utils/errors';
 import { copyText } from '../../shared/utils/clipboard';
@@ -29,6 +29,7 @@ import { copyText } from '../../shared/utils/clipboard';
   `,
 })
 export class SourceViewer implements OnDestroy {
+  private readonly themes = inject(MonacoThemeService);
   private readonly backend = inject(AgentBackend);
   readonly root = input.required<string>();
   readonly path = input.required<string>();
@@ -64,6 +65,7 @@ export class SourceViewer implements OnDestroy {
   private async mount(): Promise<void> {
     try {
       this.monaco = await loadMonaco();
+      this.themes.bind(this.monaco);
       this.editor = this.monaco.editor.create(this.host().nativeElement, { ...EDITOR_OPTIONS, readOnly: true, domReadOnly: true });
       trackStatus(this.monaco, this.editor, (s) => this.status.set(s));
       this.toggleWrap = addWrapToggle(this.monaco, this.editor, (on) => this.wrap.set(on));

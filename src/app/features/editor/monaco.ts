@@ -1,3 +1,6 @@
+import { Injectable, effect, inject, signal } from '@angular/core';
+import { ThemeService } from '../../services/app/theme.service';
+import { colorHex, withThemeColors } from '../../shared/utils/theme-colors';
 /** The editor core only; the full `monaco-editor` entry also bundles language services. */
 export type MonacoApi = typeof import('monaco-editor/editor/editor.api.js');
 
@@ -14,7 +17,6 @@ export interface EditorStatus {
 
 /** Options shared by the project viewer and the draft editor, so both feel like one editor. */
 export const EDITOR_OPTIONS: Monaco.editor.IStandaloneEditorConstructionOptions = {
-  theme: 'tg-dark',
   automaticLayout: true,
   fontFamily: "'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace",
   fontSize: 12.5,
@@ -79,7 +81,6 @@ export function loadMonaco(): Promise<MonacoApi> {
       import('monaco-editor/editor/editor.api.js'),
       import('monaco-editor/basic-languages/monaco.contribution.js'),
     ]);
-    defineTheme(api);
     return api;
   })().catch((e) => {
     loading = null;
@@ -101,33 +102,54 @@ function loadStylesheet(href: string): Promise<void> {
   });
 }
 
-/** Colours from docs/06-design-system.md. */
-function defineTheme(monaco: MonacoApi): void {
-  monaco.editor.defineTheme('tg-dark', {
-    base: 'vs-dark',
-    inherit: true,
-    rules: [
-      { token: 'keyword', foreground: 'C4A7FF' },
-      { token: 'identifier.function', foreground: '7CC4FF' },
-      { token: 'string', foreground: 'A5D6FF' },
-      { token: 'type', foreground: 'F2CC8F' },
-      { token: 'type.identifier', foreground: 'F2CC8F' },
-      { token: 'comment', foreground: '7D8590' },
-      { token: 'delimiter', foreground: 'A1A1AA' },
-      { token: 'number', foreground: 'F2CC8F' },
-    ],
-    colors: {
-      'editor.background': '#0a0a0b',
-      'editor.foreground': '#e4e4e7',
-      'editorLineNumber.foreground': '#4a4a52',
-      'editorLineNumber.activeForeground': '#8a8a93',
-      'editor.lineHighlightBackground': '#131316',
-      'editor.selectionBackground': '#2a3550',
-      'editorGutter.background': '#0a0a0b',
-      'editorWidget.background': '#131316',
-      'editorWidget.border': '#1e1e22',
-      'scrollbarSlider.background': '#ffffff14',
-      'scrollbarSlider.hoverBackground': '#ffffff22',
-    },
-  });
+export type MonacoThemeData = Monaco.editor.IStandaloneThemeData;
+
+export function editorTheme(read: (name: string) => string, base: 'vs' | 'vs-dark'): MonacoThemeData {
+  const syntax: Record<string, string> = {
+    keyword: 'keyword', 'identifier.function': 'fn', string: 'string', type: 'type',
+    'type.identifier': 'type', comment: 'comment', delimiter: 'delim', number: 'number',
+  };
+  const colors: Record<string, string> = {
+    'editor.background': '--bg', 'editor.foreground': '--text',
+    'editorLineNumber.foreground': '--faint', 'editorLineNumber.activeForeground': '--muted',
+    'editor.lineHighlightBackground': '--raised', 'editor.selectionBackground': '--active',
+    'editorCursor.foreground': '--accent', 'editorGutter.background': '--bg',
+    'editorWidget.background': '--raised', 'editorWidget.border': '--line',
+    'scrollbarSlider.background': '--line', 'scrollbarSlider.hoverBackground': '--line-strong',
+    'diffEditor.insertedTextBackground': '--add-bg', 'diffEditor.removedTextBackground': '--del-bg',
+  };
+  return {
+    base, inherit: true,
+    rules: Object.entries(syntax).map(([token, name]) => ({ token, foreground: colorHex(read('--syn-' + name)).slice(1, 7) })),
+    colors: Object.fromEntries(Object.entries(colors).map(([key, name]) => [key, colorHex(read(name))])),
+  };
+}
+
+/** Keeps the lazy Monaco API in sync without loading the editor at app startup. */
+@Injectable({ providedIn: 'root' })
+export class MonacoThemeService {
+  private readonly theme = inject(ThemeService);
+  private readonly api = signal<MonacoApi | null>(null);
+  constructor() {
+    effect(() => this.apply(this.api(), this.theme.resolved(), this.theme.accent()));
+  }
+  bind(api: MonacoApi): void {
+    this.api.set(api);
+    // Set before editor.create, including when the import completed after a theme change.
+    this.apply(api, this.theme.resolved(), this.theme.accent());
+  }
+  private apply(api: MonacoApi | null, resolved: 'kiln' | 'bisque', accent: string): void {
+    if (!api) return;
+    const scope = document.createElement('div');
+    scope.hidden = true;
+    scope.dataset['accent'] = accent;
+    document.body.append(scope);
+    try {
+      for (const [theme, name, base] of [['kiln', 'tg-dark', 'vs-dark'], ['bisque', 'tg-light', 'vs']] as const) {
+        scope.dataset['theme'] = theme;
+        api.editor.defineTheme(name, withThemeColors(scope, (read) => editorTheme(read, base)));
+      }
+      api.editor.setTheme(resolved === 'bisque' ? 'tg-light' : 'tg-dark');
+    } finally { scope.remove(); }
+  }
 }

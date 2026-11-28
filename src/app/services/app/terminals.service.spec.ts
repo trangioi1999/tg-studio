@@ -1,3 +1,4 @@
+import { ThemeService } from './theme.service';
 import { TestBed } from '@angular/core/testing';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
@@ -11,6 +12,7 @@ class FakeTerm implements XtermLike {
   input: ((data: string) => void) | null = null;
   opened: HTMLElement | null = null;
   disposed = false;
+  refreshTheme = vi.fn();
   open(el: HTMLElement) { this.opened = el; }
   write(data: string) { this.written += data; }
   onData(cb: (data: string) => void) { this.input = cb; }
@@ -46,6 +48,20 @@ function setup() {
 }
 
 describe('TerminalsService', () => {
+  it('refreshes every open terminal on mode and accent changes', async () => {
+    const { service, terms } = setup();
+    const theme = TestBed.inject(ThemeService);
+    theme.mode.set('dark'); TestBed.tick();
+    await service.attach('one', '/repo', document.createElement('div'));
+    await service.attach('two', '/repo', document.createElement('div'));
+    terms.forEach((t) => t.refreshTheme.mockClear());
+    theme.mode.set('light'); TestBed.tick();
+    terms.forEach((t) => expect(t.refreshTheme).toHaveBeenCalledTimes(1));
+    theme.accent.set('tide'); TestBed.tick();
+    terms.forEach((t) => expect(t.refreshTheme).toHaveBeenCalledTimes(2));
+    await service.close('one'); await service.close('two');
+    localStorage.clear();
+  });
   it('opens a conversation shell only when attached, in the given folder', async () => {
     const { service, backend, terms } = setup();
     expect(backend.opens).toEqual([]);
