@@ -5,7 +5,7 @@ import { WorkspaceService } from '../workspace.service';
 export type Screen = 'chat' | 'mission' | 'usage' | 'settings';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The parts of Cài đặt: agents, MCP and skills, prices and budgets, the diagnostics report. */
-export type SettingsTab = 'agents' | 'connections' | 'prices' | 'diagnostics';
+export type SettingsTab = 'appearance' | 'agents' | 'connections' | 'prices' | 'diagnostics';
 
 /** Below this width the sidebar folds to a rail on its own (spec §6). */
 export const NARROW_QUERY = '(max-width: 1199px)';
@@ -19,7 +19,7 @@ export class UiService {
   private readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
   readonly screen = signal<Screen>('chat');
-  readonly settingsTab = signal<SettingsTab>('agents');
+  readonly settingsTab = signal<SettingsTab>('appearance');
   /** Files and changes beside the chat. Closed until wanted. */
   readonly sideOpen = signal(false);
   /** The panel is narrower than {@link SIDE_COMPACT_PX}: the file tree folds away unless asked for. */
@@ -77,7 +77,7 @@ export class UiService {
     this.sidebarPeek.set(false);
   }
 
-  openSettings(tab: SettingsTab = 'agents'): void {
+  openSettings(tab: SettingsTab = 'appearance'): void {
     this.settingsTab.set(tab);
     this.screen.set('settings');
   }

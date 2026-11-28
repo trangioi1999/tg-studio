@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, in
 import type * as Monaco from 'monaco-editor/editor/editor.api.js';
 import { KEYS } from '../../shared/utils/keys';
 import { lineMarks } from './line-marks';
-import { EDITOR_OPTIONS, EditorStatus, MonacoApi, addWrapToggle, loadMonaco, trackStatus } from './monaco';
+import { EDITOR_OPTIONS, EditorStatus, MonacoApi, MonacoThemeService, addWrapToggle, loadMonaco, trackStatus } from './monaco';
 import { AgentId } from '../../core/protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
@@ -52,6 +52,7 @@ const REMOVED = '#f29b8b';
   `,
 })
 export class CodeEditor implements OnDestroy {
+  private readonly themes = inject(MonacoThemeService);
   private readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
   readonly runId = input.required<string>();
@@ -150,6 +151,7 @@ export class CodeEditor implements OnDestroy {
   private async mount(): Promise<void> {
     try {
       this.monaco = await loadMonaco();
+      this.themes.bind(this.monaco);
     } catch (e) {
       this.error.set(`Không tải được editor: ${errorText(e)}`);
       return;
