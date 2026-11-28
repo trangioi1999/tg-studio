@@ -37,7 +37,7 @@ describe('Bảng agent', () => {
   it('empty_board_shows_sleeping_cat', async () => {
     const { el } = await setup();
     expect(el.textContent).toContain('Chưa có agent nào chạy hôm nay.');
-    expect(el.querySelector('img[src="mascot/sleep.webp"]')).toBeTruthy();
+    expect(el.querySelector('.mascot[data-pose="sleep"] .mascot-strip')).toBeTruthy();
   });
   it('opens the real card button and returns focus to it', async () => {
     const { el, open } = await setup([run()]);

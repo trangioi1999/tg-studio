@@ -2,6 +2,22 @@ import { TestBed } from '@angular/core/testing';
 import { Mascot } from './mascot';
 
 describe('Mascot', () => {
+  it('finishes a wave even when motion emits no animation events', () => {
+    vi.useFakeTimers();
+    try {
+      const f = make('wave');
+      let done = 0;
+      f.componentInstance.waved.subscribe(() => done++);
+      vi.advanceTimersByTime(1000);
+      expect(done).toBe(1);
+      f.nativeElement.querySelector('.mascot-strip').dispatchEvent(new Event('animationend'));
+      expect(done).toBe(1);
+      f.destroy();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
   function make(pose: string, size = 90) {
     const f = TestBed.createComponent(Mascot);
     f.componentRef.setInput('pose', pose);
@@ -10,27 +26,60 @@ describe('Mascot', () => {
     return f;
   }
 
-  it('shows the cut-out of the pose, sized to the 360×400 frame', () => {
-    const el: HTMLElement = make('coding').nativeElement;
-    expect(el.querySelector('img')!.getAttribute('src')).toBe('mascot/coding.webp');
+  it('plays typing at 10 fps inside a square frame', () => {
+    const el: HTMLElement = make('typing').nativeElement;
+    const strip = el.querySelector<HTMLElement>('.mascot-strip')!;
+    expect(strip.style.backgroundImage).toContain('mascot/sprite/typing.webp');
+    expect(strip.style.animationDuration).toBe('0.8s');
     const box = el.querySelector<HTMLElement>('.mascot')!;
     expect(box.style.width).toBe('90px');
-    expect(box.style.height).toBe('100px');
-    expect(box.getAttribute('aria-label')).toBe('Mèo TG đang gõ code');
+    expect(box.style.height).toBe('90px');
   });
 
-  it('plays the wave sprite and says when it is done', () => {
+  it.each([
+    ['typing', 'Mèo TG đang gõ code'],
+    ['running', 'Mèo TG đang chạy lệnh'],
+    ['waiting', 'Mèo TG chờ bạn duyệt'],
+    ['error', 'Mèo TG gặp lỗi'],
+  ])('labels %s accessibly', (pose, label) => {
+    expect(make(pose).nativeElement.querySelector('.mascot').getAttribute('aria-label')).toBe(label);
+  });
+
+  it.each(['animationiteration', 'animationend'])('finishes a wave only once on %s and can wave again', (event) => {
     const f = make('wave');
     let done = 0;
     f.componentInstance.waved.subscribe(() => done++);
-    const sprite = f.nativeElement.querySelector('.mascot-sprite') as HTMLElement;
-    expect(f.nativeElement.querySelector('img')).toBeNull();
-    sprite.dispatchEvent(new Event('animationend'));
+    const strip = () => f.nativeElement.querySelector('.mascot-strip') as HTMLElement;
+    expect(strip().style.backgroundImage).toContain('mascot/sprite/waiting.webp');
+    strip().dispatchEvent(new Event(event));
+    f.componentRef.setInput('size', 100);
+    f.detectChanges();
+    strip().dispatchEvent(new Event('animationend'));
     expect(done).toBe(1);
+    f.componentRef.setInput('pose', 'idle');
+    f.detectChanges();
+    strip().dispatchEvent(new Event(event));
+    expect(done).toBe(1);
+    f.componentRef.setInput('pose', 'wave');
+    f.detectChanges();
+    strip().dispatchEvent(new Event(event));
+    expect(done).toBe(2);
   });
 
-  it('adds the floating z only while asleep', () => {
-    expect(make('sleep').nativeElement.querySelector('.mascot-z')).not.toBeNull();
-    expect(make('idle').nativeElement.querySelector('.mascot-z')).toBeNull();
+  it('marks only the lead cat for light motion and keeps the sprite in off mode', () => {
+    document.documentElement.dataset['motion'] = 'off';
+    try {
+      const f = make('sleep');
+      const box = f.nativeElement.querySelector('.mascot') as HTMLElement;
+      expect(box.hasAttribute('data-lead')).toBe(false);
+      expect(box.querySelector('.mascot-strip')).not.toBeNull();
+      expect(box.hasAttribute('hidden')).toBe(false);
+      f.componentRef.setInput('lead', true);
+      f.detectChanges();
+      expect(box.hasAttribute('data-lead')).toBe(true);
+      expect(box.querySelector('.mascot-z')).toBeNull();
+    } finally {
+      delete document.documentElement.dataset['motion'];
+    }
   });
 });

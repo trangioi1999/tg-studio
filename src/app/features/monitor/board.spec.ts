@@ -28,7 +28,7 @@ describe('boardCards', () => {
     ];
     const cards = boardCards(runs, { work: now, old: now - 2 * hour }, now);
     expect(cards.map(c => c.state)).toEqual(['needs_you', 'running', 'failed', 'done', 'sleep', 'sleep']);
-    expect(cards.find(c => c.runId === 'work')?.pose).toBe('coding');
+    expect(cards.find(c => c.runId === 'work')?.pose).toBe('typing');
     expect(cards[0].permission).toBe(permission);
     for (const c of cards) expect(c.pose).toBe(mascotPose(runs.find(r => r.id === c.runId)!, { now, lastEvent: ({ work: now, old: now - 2 * hour } as Record<string, number>)[c.runId] }).pose);
     expect(boardCounts(cards)).toEqual({ all: 6, needs_you: 1, running: 1, failed: 1, done: 1, sleep: 2 });

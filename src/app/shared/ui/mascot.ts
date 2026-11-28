@@ -1,43 +1,69 @@
-import { Component, computed, input, output } from '@angular/core';
+import { Component, computed, effect, input, output, SimpleChanges } from '@angular/core';
 
-export type MascotPose = 'idle' | 'coding' | 'thinking' | 'success' | 'sleep' | 'wave' | 'oops';
+export type MascotPose = 'idle' | 'thinking' | 'typing' | 'running' | 'waiting' | 'success' | 'error' | 'sleep' | 'wave';
 
-/** No art for a failure yet: the puzzled pose, shaken and greyed by CSS. */
-const IMAGE: Record<Exclude<MascotPose, 'wave'>, string> = { idle: 'idle', coding: 'coding', thinking: 'thinking', success: 'success', sleep: 'sleep', oops: 'thinking' };
+/** Eight horizontal frames per sheet; fps from the mockup's pet/manifest.json. */
+export const SPRITES: Record<Exclude<MascotPose, 'wave'>, { frames: 8; fps: number }> = {
+  idle: { frames: 8, fps: 5 },
+  thinking: { frames: 8, fps: 6 },
+  typing: { frames: 8, fps: 10 },
+  running: { frames: 8, fps: 12 },
+  waiting: { frames: 8, fps: 8 },
+  success: { frames: 8, fps: 10 },
+  error: { frames: 8, fps: 6 },
+  sleep: { frames: 8, fps: 4 },
+};
 
 const LABEL: Record<MascotPose, string> = {
   idle: 'Mèo TG đang đứng chờ',
-  coding: 'Mèo TG đang gõ code',
   thinking: 'Mèo TG đang suy nghĩ',
+  typing: 'Mèo TG đang gõ code',
+  running: 'Mèo TG đang chạy lệnh',
+  waiting: 'Mèo TG chờ bạn duyệt',
   success: 'Mèo TG ăn mừng',
+  error: 'Mèo TG gặp lỗi',
   sleep: 'Mèo TG đang ngủ',
   wave: 'Mèo TG vẫy tay chào',
-  oops: 'Mèo TG gặp lỗi',
 };
 
-/**
- * The app's cat. Each pose is a cut-out in `public/mascot/` (360×400); `wave` is a 5-frame sprite
- * played once, then `waved` fires so the host can go back to another pose. Motion is CSS only.
- */
 @Component({
   selector: 'tg-mascot',
-  template: `<span class="mascot" [attr.data-pose]="pose()" [style.width.px]="size()" [style.height.px]="height()" role="img" [attr.aria-label]="label()">
-  @if (pose() === 'wave') {
-    <span class="mascot-sprite" (animationend)="waved.emit()"></span>
-  } @else {
-    <img class="mascot-img" [src]="'mascot/' + image() + '.webp'" alt="" draggable="false" />
-  }
-  @if (pose() === 'sleep') {
-    <span class="mascot-z" aria-hidden="true"><i>z</i><i>z</i><i>z</i></span>
-  }
-</span>`,
+  template: `<span class="mascot" [attr.data-pose]="pose()" [attr.data-lead]="lead() ? '' : null"
+    [style.width.px]="size()" [style.height.px]="size()" role="img" [attr.aria-label]="label()">
+    @for (p of [pose()]; track p) {
+      <span class="mascot-strip" [style.background-image]="image()" [style.animation-duration]="duration()"
+        (animationiteration)="finishWave()" (animationend)="finishWave()" aria-hidden="true"></span>
+    }
+  </span>`,
 })
 export class Mascot {
   readonly pose = input<MascotPose>('idle');
-  /** Width in px; the height follows the 360×400 frames. */
+  /** Square viewport in px. */
   readonly size = input(120);
+  readonly lead = input(false);
   readonly waved = output<void>();
-  protected readonly height = computed(() => Math.round((this.size() * 400) / 360));
+  private waveDone = false;
   protected readonly label = computed(() => LABEL[this.pose()]);
-  protected readonly image = computed(() => IMAGE[this.pose() as Exclude<MascotPose, 'wave'>]);
+  private readonly sprite = computed(() => this.pose() === 'wave' ? 'waiting' : this.pose() as Exclude<MascotPose, 'wave'>);
+  protected readonly image = computed(() => `url("mascot/sprite/${this.sprite()}.webp")`);
+  protected readonly duration = computed(() => `${SPRITES[this.sprite()].frames / SPRITES[this.sprite()].fps}s`);
+
+  constructor() {
+    effect((onCleanup) => {
+      if (this.pose() !== 'wave') return;
+      // Motion can be disabled in CSS, so a transient greeting must also finish without animation events.
+      const timer = setTimeout(() => this.finishWave(), 1000 * SPRITES.waiting.frames / SPRITES.waiting.fps);
+      onCleanup(() => clearTimeout(timer));
+    });
+  }
+
+  ngOnChanges(changes: SimpleChanges) {
+    if (changes['pose']) this.waveDone = false;
+  }
+
+  protected finishWave() {
+    if (this.pose() !== 'wave' || this.waveDone) return;
+    this.waveDone = true;
+    this.waved.emit();
+  }
 }
