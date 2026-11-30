@@ -13,7 +13,7 @@ import { PROGRESS_KEY } from './describe-line';
 import { UserMessage } from './user-message';
 import { segmentsOf } from './timeline';
 import { middleTruncate } from './tool-step';
-import { TurnStatus, turnStatus } from './turn-status';
+import { TURN_STATUS_LABEL, turnStatus } from './turn-status';
 import { ChatState } from '../chat.state';
 
 /** One run of the conversation: the user's message, then what the agent said and did. */
@@ -128,7 +128,7 @@ export class ChatTurn {
   protected readonly meta = AGENT_META;
   readonly run = input.required<Run>();
   protected readonly usd = fmtUsd;
-  protected readonly turnLabel: Record<TurnStatus, string> = { running: 'Đang chạy', needs_you: 'Chờ duyệt', waiting: 'Xong', failed: 'Lỗi', stopped: 'Đã dừng' };
+  protected readonly turnLabel = TURN_STATUS_LABEL;
   protected readonly turnStatus = turnStatus;
   /** A live progress report already shows as the bar above; the Log keeps its line. */
   protected readonly segments = computed(() => segmentsOf(this.run().lines.filter((l) => l.key !== PROGRESS_KEY), this.run().status === 'running'));

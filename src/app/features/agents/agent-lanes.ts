@@ -129,7 +129,7 @@ export class AgentLanes {
   }
 
   protected label(l: Lane): string {
-    return l.label.charAt(0).toUpperCase() + l.label.slice(1);
+    return l.label;
   }
 
   protected elapsed(id: string): string {

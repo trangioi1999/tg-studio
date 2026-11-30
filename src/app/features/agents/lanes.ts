@@ -1,5 +1,6 @@
 import { AgentId } from '../../core/protocol';
-import { isSubagent, Run, RUN_STATUS_LABEL } from '../../services/runs/run';
+import { isSubagent, Run } from '../../services/runs/run';
+import { TURN_STATUS_LABEL, turnStatus } from '../chat/conversation/turn-status';
 import { MascotPose } from '../../shared/ui/mascot';
 import { ConsoleLine } from '../chat/conversation/describe-line';
 import { mascotPose } from '../chat/dock/dock-mascot';
@@ -69,7 +70,7 @@ function stepText(l: ConsoleLine): string {
 
 function laneOf(run: Run, depth: 0 | 1, now: number, lastEvent: number | undefined): Lane {
   const step = run.lines.filter(isStep).at(-1);
-  const label = run.status === 'running' && run.permissions.length ? 'chờ duyệt' : RUN_STATUS_LABEL[run.status];
+  const label = TURN_STATUS_LABEL[turnStatus(run)];
   return {
     runId: run.id, agent: run.agent, task: run.prompt, depth, sub: isSubagent(run),
     state: mascotPose(run, { now, lastEvent }).pose, label, now: step ? stepText(step) : '', startedAt: run.startedAt,

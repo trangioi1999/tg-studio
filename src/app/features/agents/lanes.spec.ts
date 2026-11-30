@@ -27,6 +27,10 @@ describe('tool step times', () => {
 });
 
 describe('laneRows', () => {
+  it('labels a lane with the same word as the chat header', () => {
+    expect(laneRows([run({ status: 'idle' })], 't', 2000).lanes[0].label).toBe('Xong');
+    expect(laneRows([run({ permissions: [{}] as Run['permissions'] })], 't', 2000).lanes[0].label).toBe('Chờ duyệt');
+  });
   it('a running lane only thinks when its run has really gone quiet', () => {
     const r = run({ lines: [{ key: 'm', text: 'Đang viết', tone: 'text' } as ConsoleLine] });
     const now = 1000 + 120_000;
