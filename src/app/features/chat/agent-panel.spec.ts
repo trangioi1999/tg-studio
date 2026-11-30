@@ -389,11 +389,11 @@ describe('AgentPanel composer', () => {
     it('sends with the cat-coloured button, and stops a running agent', async () => {
       const { el, runs, id, patch } = await running();
       const stop = vi.spyOn(runs, 'stop').mockResolvedValue(undefined as never);
-      expect(el.querySelector('.cx-row .cx-send')?.getAttribute('aria-label')).toBe('Dừng agent');
+      expect(el.querySelector('.cx-row .cx-send')?.getAttribute('aria-label')).toBe('Dừng (Esc)');
       (el.querySelector('.cx-send') as HTMLButtonElement).click();
       expect(stop).toHaveBeenCalledWith(id);
       patch({ status: 'idle' });
-      expect(el.querySelector('.cx-send')?.getAttribute('aria-label')).toBe('Gửi');
+      expect(el.querySelector('.cx-send')?.getAttribute('aria-label')).toBe('Gửi (Enter)');
     });
 
     it('Esc closes an open agent window instead of stopping the agent; with it closed, Esc stops', async () => {
@@ -413,7 +413,7 @@ describe('AgentPanel composer', () => {
       await setup();
       const fixture = TestBed.createComponent(AgentPanel);
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.cx-send[aria-label="Gửi"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.cx-send[aria-label="Gửi (Enter)"]')).not.toBeNull();
     });
 
     it('keeps the cat inside the block, and the plus button in its button row', async () => {

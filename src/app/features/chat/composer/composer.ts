@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ElementRef, effect, viewChild } from '@angular/core';
 import { AgentMenu } from './agent-menu';
 import { Approvals } from '../dock/approvals';
@@ -63,7 +63,7 @@ import { ChatState } from '../chat.state';
   <div class="cx-row">
     <input #picker type="file" multiple hidden (change)="pick(picker)" />
     <span class="pop-anchor">
-      <button class="cx-plus" [class.open]="chat.menu() === 'plus'" aria-label="Thêm tệp, lệnh hoặc skill" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'plus'" title="Thêm tệp, lệnh hoặc skill (cũng dán hoặc kéo thả tệp vào đây)" (click)="chat.toggleMenu('plus')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+      <button class="cx-ib cx-plus" [class.open]="chat.menu() === 'plus'" aria-label="Thêm tệp, lệnh hoặc skill" data-tip="Thêm tệp, lệnh hoặc skill" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'plus'" (click)="chat.toggleMenu('plus')"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
       @if (chat.menu() === 'plus') {
         <div class="pop plus-pop" role="menu" aria-label="Thêm vào tin nhắn" (keydown.escape)="chat.menu.set(null)">
           <button role="menuitem" class="opt" (click)="chat.menu.set(null); picker.click()">
@@ -83,14 +83,17 @@ import { ChatState } from '../chat.state';
       <tg-place-menu />
     }
     @if (chat.team() === 'pipeline') {
-      <button class="chip-btn" [attr.aria-expanded]="chat.editSteps()" (click)="chat.editSteps.set(!chat.editSteps())">{{ chat.editSteps() ? 'Xong' : 'Sửa mẫu' }}</button>
+      <button class="cx-ib" [class.open]="chat.editSteps()" [attr.aria-pressed]="chat.editSteps()" [attr.aria-label]="stepsTip()" [attr.data-tip]="stepsTip()" (click)="chat.editSteps.set(!chat.editSteps())">
+        @if (chat.editSteps()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg> }
+        @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> }
+      </button>
     }
     <span class="cx-end">
     <tg-context-chip />
     @if (chat.run()?.status === 'running') {
-      <button class="cx-send stop" aria-label="Dừng agent" title="Dừng (Esc)" (click)="chat.runs.stop(chat.run()!.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
+      <button class="cx-send stop" aria-label="Dừng (Esc)" data-tip="Dừng (Esc)" (click)="chat.runs.stop(chat.run()!.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
     } @else {
-      <button class="cx-send" aria-label="Gửi" [disabled]="!chat.canRun()" [title]="chat.blocked() ?? 'Gửi (Enter)'" (click)="chat.send()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      <button class="cx-send" aria-label="Gửi (Enter)" data-tip="Gửi (Enter)" [disabled]="!chat.canRun()" (click)="chat.send()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
     }
     </span>
   </div>
@@ -118,6 +121,7 @@ import { ChatState } from '../chat.state';
 })
 export class Composer {
   protected readonly chat = inject(ChatState);
+  protected readonly stepsTip = computed(() => (this.chat.editSteps() ? 'Xong sửa các bước' : 'Sửa mẫu các bước'));
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('box');
   /** A picked command moves the caret in this box. */
   private readonly shareBox = effect(() => {
