@@ -2,7 +2,7 @@ import { toolHead, miniDiff, resultLine } from '../../features/chat/conversation
 import { addLine, ConsoleLine, describeLine, MESSAGE_KEY, PROGRESS_KEY } from '../../features/chat/conversation/describe-line';
 import { planProposal, toolProposal } from '../../features/chat/dock/proposal';
 import { AgentCommand, AgentEvent, AgentId, ContextUsage, Delegation, PermissionRequest, PlanEntry, RunStatus, StoredRun, Usage } from '../../core/protocol';
-import { AGENT_IDS } from '../agents/agent-meta';
+import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
 import { Handoff, MAX_LINES, Run } from './run';
 
 /** What applying an event asks the service to do besides changing the run. */
@@ -119,7 +119,8 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
         const delegations = known ? list.map((x) => (x.id === delegation.id ? delegation : x)) : [...list, delegation];
         // The nested block shows it, where it was made; the work log does not repeat it.
         if (known) return { ...run, delegations };
-        const mark = { text: e.line ?? delegation.task, tone: 'delegate' as const, label: delegation.id };
+        const msg = { key: 'conversation.delegateLine' as const, params: { agent: AGENT_META[delegation.agent].name, task: [...delegation.task].slice(0, 120).join('') } };
+        const mark = { text: e.line ?? delegation.task, msg, tone: 'delegate' as const, label: delegation.id };
         return { ...run, delegations, lines: [...run.lines, mark].slice(-MAX_LINES) };
       }
       if (d['tool'] === 'handoff_to' && typeof d['id'] === 'string' && typeof d['task'] === 'string' && AGENT_IDS.includes(d['agent'] as AgentId)) {
@@ -167,8 +168,9 @@ function toConsoleLine(agent: AgentId, kind: StoredRun['lines'][number]['kind'],
 /** Notes the Claude ACP adapter writes to stderr while opening or resuming a session
  * (`[session/query] sessionId=… phase=…` or `… resume=…`); local work, not errors. */
 const ADAPTER_TIMING = /^\[session\/[\w-]+\] sessionId=\S+/;
-/** The app's own progress notes: shown in the Log tab, not as warnings in the work log. */
-const INFO_NOTE = /^(Đang chuẩn bị adapter|Đang thu gọn phiên cũ|◇ kiro )/;
+/** The app's own progress notes: shown in the Log tab, not as warnings in the work log. The core
+ * writes them in Vietnamese (saved like the CLI's log), so this matches that text, not the UI's. */
+const INFO_NOTE = /^(Đang chuẩn bị adapter|Đang thu gọn phiên cũ|◇ kiro )/; // i18n: agent
 
 /** A tool call has one console line, updated in place as its status changes. */
 function applyTool(lines: ConsoleLine[], update: Json, atMs?: number): ConsoleLine[] {

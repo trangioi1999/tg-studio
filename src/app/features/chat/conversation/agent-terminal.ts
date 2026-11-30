@@ -1,5 +1,6 @@
 import { afterRenderEffect, Component, computed, ElementRef, inject, input, output, signal, untracked, viewChild } from '@angular/core';
-import { Run, isSubagent, turnStart } from '../../../services/runs/run';
+import { Run, isSubagent, labelsOf, turnStart } from '../../../services/runs/run';
+import { t } from '../../../i18n/translate';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { RunsService } from '../../../services/runs/runs.service';
 import { UiService } from '../../../services/app/ui.service';
@@ -13,7 +14,10 @@ import { ToolHead, middleTruncate } from './tool-step';
 import { TurnStatus, turnStatus } from './turn-status';
 
 /** The pill of a run's current turn. */
-export const TURN_LABEL: Record<TurnStatus, string> = { running: 'Đang chạy', needs_you: 'Chờ bạn duyệt', waiting: 'Xong', failed: 'Lỗi', stopped: 'Đã dừng' };
+export const TURN_LABEL = labelsOf<TurnStatus>({
+  running: 'conversation.statusRunning', needs_you: 'conversation.statusNeedsYouLong', waiting: 'conversation.statusDone',
+  failed: 'conversation.statusFailed', stopped: 'conversation.statusStopped',
+});
 
 export interface TermLine {
   kind: 'prompt' | 'step' | 'text' | 'status';
@@ -25,7 +29,7 @@ export interface TermLine {
 
 /** The delegated task without the note TG Studio adds for the agent. */
 export function taskOf(prompt: string): string {
-  return prompt.replace(/\n\n\(Việc được [\s\S]*$/, '').replace(/\n\nTệp liên quan: .*$/, '').trim();
+  return prompt.replace(/\n\n\(Việc được [\s\S]*$/, '').replace(/\n\nTệp liên quan: .*$/, '').trim(); // i18n: agent
 }
 
 /** m:ss, as a terminal clock. */
@@ -72,7 +76,7 @@ export function runEnd(run: Run, now: number): number {
 }
 
 function statusLine(run: Run, body: TermLine[], now: number): TermLine {
-  const step = run.progress?.step ?? [...body].reverse().find((l) => l.kind === 'step' && l.state === 'running')?.text ?? 'đang suy nghĩ…';
+  const step = run.progress?.step ?? [...body].reverse().find((l) => l.kind === 'step' && l.state === 'running')?.text ?? t('conversation.thinking');
   const detail = [clock(now - turnStart(run)), run.live ? liveTokens(run.live) : ''].filter(Boolean).join(' · ');
   return { kind: 'status', text: `${step}${detail ? ` (${detail})` : ''}` };
 }
@@ -91,10 +95,10 @@ export function canMessage(run: Run): boolean {
   imports: [AgentAvatar],
   template: `
     @let r = run();
-    <section class="at" [class.compact]="compact()" [attr.aria-label]="'Terminal của ' + meta[r.agent].name">
+    <section class="at" [class.compact]="compact()" [attr.aria-label]="t('conversation.terminalOf', { name: meta[r.agent].name })">
       @if (!bare()) {
       <header class="at-head">
-        <button class="at-icon" (click)="collapse.emit()" aria-label="Thu lại" title="Thu lại">
+        <button class="at-icon" (click)="collapse.emit()" [attr.aria-label]="t('conversation.collapse')" [title]="t('conversation.collapse')">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
         <tg-agent-avatar [agent]="r.agent" [size]="18" />
@@ -102,15 +106,15 @@ export function canMessage(run: Run): boolean {
         <span class="ellipsis at-task" [title]="task()">{{ task() }}</span>
         <span class="pill" [attr.data-status]="status()">{{ label() }}</span>
         <span class="mono dim at-meta">{{ elapsed() }}@if (cost() !== null) { @if (elapsed()) { · }{{ usd(cost()) }} }@if (r.context?.percent != null) { @if (elapsed() || cost() !== null) { · }ctx {{ r.context!.percent }}% }</span>
-        @if (r.status === 'running' && !subagent(r)) { <button class="btn ghost sm" (click)="runs.stop(r.id)">Dừng</button> }
-        <button class="at-icon" (click)="open($event)" aria-label="Mở to" title="Mở to">
+        @if (r.status === 'running' && !subagent(r)) { <button class="btn ghost sm" (click)="runs.stop(r.id)">{{ t('common.stop') }}</button> }
+        <button class="at-icon" (click)="open($event)" [attr.aria-label]="t('conversation.expand')" [title]="t('conversation.expand')">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M14 4h6v6M10 20H4v-6M20 4l-7 7M4 20l7-7"/></svg>
         </button>
       </header>
       }
       <div class="at-screen mono" #screen (scroll)="onScroll()" role="log" aria-live="off" tabindex="0">
         @if (view().hidden > 0 && !all()) {
-          <button class="at-more" (click)="all.set(true)">Hiện {{ view().hidden }} dòng trước</button>
+          <button class="at-more" (click)="all.set(true)">{{ t('conversation.showEarlier', { n: view().hidden }) }}</button>
         }
         @for (l of view().lines; track $index) {
           @switch (l.kind) {
@@ -129,11 +133,11 @@ export function canMessage(run: Run): boolean {
             }
           }
         }
-        @if (fresh()) { <button class="at-new" (click)="jump()">↓ Dòng mới</button> }
+        @if (fresh()) { <button class="at-new" (click)="jump()">{{ t('conversation.newLines') }}</button> }
       </div>
       @if (dm() && !bare()) {
         <form class="at-dm" (submit)="$event.preventDefault(); send(box)">
-          <input #box class="at-input" [placeholder]="'Nhắn riêng ' + meta[r.agent].name" [attr.aria-label]="'Nhắn riêng ' + meta[r.agent].name" autocomplete="off" />
+          <input #box class="at-input" [placeholder]="t('conversation.messageAgent', { name: meta[r.agent].name })" [attr.aria-label]="t('conversation.messageAgent', { name: meta[r.agent].name })" autocomplete="off" />
         </form>
       }
     </section>
@@ -150,6 +154,7 @@ export class AgentTerminal {
   readonly bare = input(false);
   readonly collapse = output<void>();
   protected readonly meta = AGENT_META;
+  protected readonly t = t;
   protected readonly subagent = isSubagent;
   protected readonly all = signal(false);
   protected readonly fresh = signal(false);

@@ -2,7 +2,7 @@ import { AgentId } from '../../core/protocol';
 import { isSubagent, Run } from '../../services/runs/run';
 import { TURN_STATUS_LABEL, turnStatus } from '../chat/conversation/turn-status';
 import { MascotPose } from '../../shared/ui/mascot';
-import { ConsoleLine } from '../chat/conversation/describe-line';
+import { ConsoleLine, lineText } from '../chat/conversation/describe-line';
 import { mascotPose } from '../chat/dock/dock-mascot';
 
 export type SegKind = 'read' | 'edit' | 'exec' | 'wait';
@@ -65,7 +65,7 @@ function segsOf(run: Run): Seg[] {
 
 function stepText(l: ConsoleLine): string {
   if (l.head) return l.head.arg ? `${l.head.name} ${l.head.arg}` : l.head.name;
-  return l.text.replace(/^›\s*/, '');
+  return lineText(l).replace(/^›\s*/, '');
 }
 
 function laneOf(run: Run, depth: 0 | 1, now: number, lastEvent: number | undefined): Lane {
@@ -75,7 +75,7 @@ function laneOf(run: Run, depth: 0 | 1, now: number, lastEvent: number | undefin
     runId: run.id, agent: run.agent, task: run.prompt, depth, sub: isSubagent(run),
     state: mascotPose(run, { now, lastEvent }).pose, label, now: step ? stepText(step) : '', startedAt: run.startedAt,
     segs: segsOf(run),
-    log: run.lines.filter((l) => l.tone !== 'muted' && l.tone !== 'ok' && l.text.trim()).map((l) => l.text),
+    log: run.lines.filter((l) => l.tone !== 'muted' && l.tone !== 'ok' && l.text.trim()).map(lineText),
   };
 }
 

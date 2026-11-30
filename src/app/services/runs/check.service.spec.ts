@@ -3,6 +3,8 @@ import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
 import { AgentEvent, CheckResult, FileDiff, ProjectSettings } from '../../core/protocol';
 import { CheckService, fixMessage } from './check.service';
+import { segmentsOf } from '../../features/chat/conversation/timeline';
+import { setLang } from '../../i18n/translate';
 import { RunsService } from './runs.service';
 import { Run } from './run';
 
@@ -61,6 +63,25 @@ async function setup(over: Partial<Run> = {}) {
 }
 
 describe('CheckService', () => {
+  afterEach(() => setLang('vi'));
+
+  it('fix_message_stays_vietnamese_in_english_ui', () => {
+    const vi = fixMessage('npm test', FAIL);
+    setLang('en');
+    expect(fixMessage('npm test', FAIL)).toBe(vi);
+  });
+
+  it('note_already_in_chat_follows_language', async () => {
+    const { backend, runs, turn } = await setup();
+    backend.results = [FAIL];
+    await turn([file('a.ts', 3)]);
+    const shown = () => segmentsOf(runs.runs()[0].lines, false).flatMap((s) => (s.kind === 'work' ? s.steps.map((st) => st.text) : []));
+    expect(shown().at(-1)).toContain('hỏng (mã 1)');
+    setLang('en');
+    expect(shown().at(-1)).toContain('failed (code 1)');
+    expect(runs.runs()[0].lines.find((l) => l.msg)!.text).toContain('Kiểm tra');
+  });
+
   it('runs_check_after_turn_with_changes', async () => {
     const { backend, turn, notes } = await setup();
     await turn([file('a.ts', 3)]);

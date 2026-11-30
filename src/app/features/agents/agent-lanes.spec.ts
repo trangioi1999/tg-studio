@@ -7,6 +7,7 @@ import { Run } from '../../services/runs/run';
 import { RunsService } from '../../services/runs/runs.service';
 import { ConsoleLine } from '../chat/conversation/describe-line';
 import { AgentLanes } from './agent-lanes';
+import { setLang } from '../../i18n/translate';
 
 class FakeBackend extends MockBackend {
   override detectAgents(): Promise<DetectedAgent[]> { return Promise.resolve([]); }
@@ -38,6 +39,19 @@ async function setup(list: Run[]) {
 }
 
 describe('AgentLanes', () => {
+  afterEach(() => setLang('vi'));
+
+  it('follows the language: state word, legend and button', async () => {
+    const { el, render } = await setup([run({ id: 'p' })]);
+    expect(el.querySelector('.ln-state b')!.textContent).toBe('Xong');
+    expect(el.querySelector('.ln-legend')!.textContent).toContain('Chạy lệnh');
+    setLang('en');
+    await render();
+    expect(el.querySelector('.ln-state b')!.textContent).toBe('Done');
+    expect(el.querySelector('.ln-legend')!.textContent).toContain('Command');
+    expect(el.querySelector('.ln-big')!.textContent!.trim()).toBe('Expand');
+  });
+
   it('draws one lane per run, children indented under their parent', async () => {
     const { el } = await setup([
       run({ id: 'p' }),

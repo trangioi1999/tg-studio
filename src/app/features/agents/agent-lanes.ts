@@ -8,6 +8,7 @@ import { Mascot, MascotPose } from '../../shared/ui/mascot';
 import { withoutAttachments } from '../../shared/utils/attachments';
 import { fmtDuration } from '../../shared/utils/format';
 import { Lane, laneRows, Seg } from './lanes';
+import { t } from '../../i18n/translate';
 
 /** Log lines drawn in an open lane; the big window has the rest. */
 const LOG_TAIL = 200;
@@ -32,9 +33,9 @@ function stateKind(p: MascotPose): string {
   template: `
     @if (rows().lanes.length) {
       <div class="ln-axis" aria-hidden="true">
-        @for (t of ticks(); track $index) { <span>{{ t }}</span> }
+        @for (tick of ticks(); track $index) { <span>{{ tick }}</span> }
       </div>
-      <div class="ln-body" role="list" aria-label="Agent của cuộc trò chuyện">
+      <div class="ln-body" role="list" [attr.aria-label]="t('conversation.lanes')">
         @for (l of rows().lanes; track l.runId) {
           <article class="ln-lane" role="listitem" [class.ln-child]="l.depth === 1" [class.ln-open]="opened().has(l.runId)"
             [attr.data-run]="l.runId" [attr.data-s]="stateKind(l.state)">
@@ -52,12 +53,12 @@ function stateKind(p: MascotPose): string {
                 </span>
                 <svg class="ln-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" /></svg>
               </button>
-              <button class="ln-big btn sm" type="button" [attr.aria-label]="'Mở to ' + name(l.agent)" title="Mở cửa sổ lớn"
-                (click)="ui.openAgentWindow(l.runId, $any($event.currentTarget))">Mở to</button>
+              <button class="ln-big btn sm" type="button" [attr.aria-label]="t('conversation.expandNamed', { name: name(l.agent) })" [title]="t('conversation.expandTitle')"
+                (click)="ui.openAgentWindow(l.runId, $any($event.currentTarget))">{{ t('conversation.expand') }}</button>
             </div>
             @if (opened().has(l.runId)) {
               <div class="ln-log" [id]="'ln-log-' + l.runId" role="log">
-                @for (line of tail(l.log); track $index) { <div>{{ line }}</div> } @empty { <div class="dim">Chưa có gì.</div> }
+                @for (line of tail(l.log); track $index) { <div>{{ line }}</div> } @empty { <div class="dim">{{ t('conversation.lanesEmptyLog') }}</div> }
               </div>
             } @else {
               <div class="ln-now">{{ l.now || ' ' }}</div>
@@ -70,16 +71,16 @@ function stateKind(p: MascotPose): string {
           </article>
         }
       </div>
-      <div class="ln-legend" aria-label="Chú thích">
-        <span><i data-k="read"></i>Đọc</span>
-        <span><i data-k="edit"></i>Sửa</span>
-        <span><i data-k="exec"></i>Chạy lệnh</span>
-        <span><i data-k="wait"></i>Chờ duyệt</span>
+      <div class="ln-legend" [attr.aria-label]="t('conversation.legend')">
+        <span><i data-k="read"></i>{{ t('conversation.legendRead') }}</span>
+        <span><i data-k="edit"></i>{{ t('conversation.legendEdit') }}</span>
+        <span><i data-k="exec"></i>{{ t('conversation.legendExec') }}</span>
+        <span><i data-k="wait"></i>{{ t('conversation.statusNeedsYou') }}</span>
       </div>
     } @else {
       <div class="ln-empty">
         <tg-mascot pose="sleep" [size]="72" />
-        <p>Chưa có agent nào chạy. Gửi một việc, mỗi agent sẽ có một làn ở đây.</p>
+        <p>{{ t('conversation.lanesEmpty') }}</p>
       </div>
     }
   `,
@@ -88,6 +89,7 @@ export class AgentLanes {
   private readonly runs = inject(RunsService);
   protected readonly ui = inject(UiService);
   protected readonly stateKind = stateKind;
+  protected readonly t = t;
   protected readonly opened = signal<ReadonlySet<string>>(new Set());
 
   readonly rows = computed(() => {

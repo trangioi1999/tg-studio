@@ -1,3 +1,4 @@
+import { t } from '../../../i18n/translate';
 /** One edited file as a few changed lines: counts, the first `max` +/- rows, and how many more were left out. */
 export interface MiniDiff { path: string; added: number; removed: number; lines: { sign: '+' | '-'; text: string }[]; more: number }
 export interface ToolHead { name: string; arg: string | null }
@@ -13,7 +14,7 @@ export function toolHead(update: Json): ToolHead {
   const command = Array.isArray(raw['command']) ? raw['command'].filter(v => typeof v === 'string').join(' ') : raw['command'];
   const locations = update['locations'];
   return {
-    name: str(obj(obj(update['_meta'])['claudeCode'])['toolName']) ?? names[String(update['kind'])] ?? str(update['title']) ?? 'Công cụ',
+    name: str(obj(obj(update['_meta'])['claudeCode'])['toolName']) ?? names[String(update['kind'])] ?? str(update['title']) ?? t('conversation.tool'),
     arg: str(command) ?? str(raw['file_path']) ?? str(raw['path']) ?? str(raw['pattern']) ?? str(raw['url']) ?? (Array.isArray(locations) ? str(obj(locations[0])['path']) : null),
   };
 }
@@ -42,7 +43,7 @@ export function resultLine(update: Json, tool?: string): string | null {
   });
   if (tool === 'Read') {
     const count = split(texts.join('\n')).length;
-    return count ? `${count} dòng` : null;
+    return count ? t('conversation.lineCount', { n: count }) : null;
   }
   const last = texts.join('\n').split(/\r?\n/).map(s => s.trim()).filter(Boolean).at(-1);
   return last ? (last.length > 120 ? last.slice(0, 119) + '…' : last) : null;

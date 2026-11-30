@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { t } from '../../../i18n/translate';
 import { input } from '@angular/core';
 import { Run } from '../../../services/runs/run';
 import { computed } from '@angular/core';
@@ -13,25 +14,26 @@ import { diffStats } from '../../../shared/utils/diff-stats';
   template: `
 @let r = run();
 @if (changed(); as c) {
-  <section class="changes-card" aria-label="Thay đổi của agent">
+  <section class="changes-card" [attr.aria-label]="t('conversation.agentChanges')">
     <header>
       <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg>
-      <strong>{{ c.files }} tệp đã đổi</strong><span class="ok-text mono">+{{ c.added }}</span><span class="err-text mono">−{{ c.removed }}</span>
-      <span class="spacer"></span><span class="dim">{{ r.place === 'direct' ? 'đã ở trong code của bạn · hoàn tác được' : 'trong bản nháp · code thật chưa đổi' }}</span>
+      <strong>{{ t('conversation.filesChanged', { n: c.files }) }}</strong><span class="ok-text mono">+{{ c.added }}</span><span class="err-text mono">−{{ c.removed }}</span>
+      <span class="spacer"></span><span class="dim">{{ r.place === 'direct' ? t('conversation.inYourCode') : t('conversation.inDraft') }}</span>
     </header>
     <ul>
       @for (f of c.list.slice(0, 5); track f.path) {
         <li class="mono"><span class="file-status" [attr.data-status]="f.status">{{ f.status }}</span><span class="ellipsis grow">{{ f.path }}</span></li>
       }
-      @if (c.list.length > 5) { <li class="dim">và {{ c.list.length - 5 }} tệp khác</li> }
+      @if (c.list.length > 5) { <li class="dim">{{ t('conversation.moreFiles', { n: c.list.length - 5 }) }}</li> }
     </ul>
-    <footer><button class="btn primary sm" (click)="review(r.id)">Xem thay đổi</button></footer>
+    <footer><button class="btn primary sm" (click)="review(r.id)">{{ t('conversation.reviewChanges') }}</button></footer>
   </section>
 }
   `,
 })
 export class ChangesCard {
   protected readonly chat = inject(ChatState);
+  protected readonly t = t;
   readonly run = input.required<Run>();
   private readonly ui = inject(UiService);
   protected readonly changed = computed(() => {

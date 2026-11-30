@@ -2,15 +2,17 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { withoutAttachments } from '../../shared/utils/attachments';
 import { AgentId } from '../../core/protocol';
 import { RunsService } from './runs.service';
-import { Run } from './run';
+import { Run, labelsOf } from './run';
+import { t } from '../../i18n/translate';
 import { WorkspaceService } from '../workspace.service';
 import { TerminalsService } from '../app/terminals.service';
 
 export type ThreadStatus = 'needs_you' | 'running' | 'failed' | 'waiting' | 'ended';
 
-export const THREAD_STATUS_LABEL: Record<ThreadStatus, string> = {
-  needs_you: 'Chờ duyệt', running: 'Đang chạy', failed: 'Lỗi', waiting: 'Xong', ended: 'Xong',
-};
+export const THREAD_STATUS_LABEL = labelsOf<ThreadStatus>({
+  needs_you: 'conversation.statusNeedsYou', running: 'conversation.statusRunning', failed: 'conversation.statusFailed',
+  waiting: 'conversation.statusDone', ended: 'conversation.statusDone',
+});
 
 /** What the user sees and chats in. Each of its runs is one agent session. */
 export interface Thread {
@@ -59,7 +61,7 @@ export function buildThreads(runs: Run[]): Thread[] {
       id,
       project: sorted.find((r) => r.project)?.project ?? '',
       scope: talked[0].scope,
-      title: (withoutAttachments(talked[0].prompt) || 'Cuộc trò chuyện').slice(0, 80),
+      title: (withoutAttachments(talked[0].prompt) || t('conversation.untitled')).slice(0, 80),
       agents: [...new Set(talked.map((r) => r.agent))],
       status: statusOf(sorted, latest),
       updatedAt: Math.max(...sorted.map((r) => r.endedAt ?? r.startedAt)),

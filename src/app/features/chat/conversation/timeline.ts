@@ -1,5 +1,5 @@
 import { MiniDiff, ToolHead } from './tool-step';
-import { ConsoleLine } from './describe-line';
+import { ConsoleLine, lineText } from './describe-line';
 
 export type StepState = 'done' | 'running' | 'failed' | 'note';
 
@@ -56,7 +56,7 @@ export function segmentsOf(lines: ConsoleLine[], running: boolean): Segment[] {
       case 'tool':
       case 'error': {
         if (line.tone === 'error' && !line.head) {
-          work().steps.push({ text: line.text.trim(), state: 'note' });
+          work().steps.push({ text: lineText(line).trim(), state: 'note' });
           break;
         }
         const failed = /\s✕$/.test(line.text);

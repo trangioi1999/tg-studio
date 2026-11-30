@@ -7,6 +7,8 @@ import { RunsService } from '../../../services/runs/runs.service';
 import { Run } from '../../../services/runs/run';
 import { AgentTerminal, clock, canMessage, runEnd, terminalLines } from './agent-terminal';
 import { Delegations } from './delegations';
+import { msgLine } from './describe-line';
+import { setLang } from '../../../i18n/translate';
 
 class FakeBackend extends MockBackend {
   handler: (e: AgentEvent) => void = () => {};
@@ -35,6 +37,24 @@ function runOf(over: Partial<Run> = {}): Run {
 }
 
 describe('Agent terminal', () => {
+  afterEach(() => setLang('vi'));
+
+  it('redraws_app_notes_and_labels_when_language_changes', async () => {
+    await setup();
+    const note = { ...msgLine({ key: 'conversation.checkPassed', params: { command: 'npm test', secs: 3 } }), tone: 'error' as const };
+    const fixture = TestBed.createComponent(AgentTerminal);
+    fixture.componentRef.setInput('run', runOf({ status: 'idle', lines: [tool(1), note] }));
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.textContent).toContain('Kiểm tra `npm test`: đạt (3 s)');
+    expect(el.querySelector('.pill')!.textContent).toContain('Xong');
+    setLang('en');
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Check `npm test`: passed (3 s)');
+    expect(el.querySelector('.pill')!.textContent).toContain('Done');
+    expect(el.querySelector('[aria-label="Collapse"]')).toBeTruthy();
+  });
+
   it('terminal_keeps_last_500_lines', async () => {
     const run = runOf({ lines: Array.from({ length: 5000 }, (_, i) => tool(i)) });
     const v = terminalLines(run, 500);
