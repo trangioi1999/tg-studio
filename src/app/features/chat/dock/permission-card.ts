@@ -4,6 +4,7 @@ import { KEYS } from '../../../shared/utils/keys';
 import { errorText } from '../../../shared/utils/errors';
 import { RunsService } from '../../../services/runs/runs.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
+import { t } from '../../../i18n/translate';
 
 /**
  * An approval card. "Always allow" always answers with the once-only option and
@@ -14,25 +15,25 @@ import { AgentAvatar } from '../../../shared/ui/agent-avatar';
   selector: 'tg-permission-card',
   imports: [AgentAvatar],
   template: `
-    <section class="permission" tabindex="-1" role="alertdialog" [attr.aria-label]="'Xin duyệt: ' + title()"
+    <section class="permission" tabindex="-1" role="alertdialog" [attr.aria-label]="t('chat.perm.askLabel', { title: title() })"
       (keydown.meta.enter)="allowOnce()" (keydown.control.enter)="allowOnce()"
       (keydown.meta.backspace)="deny()" (keydown.control.backspace)="deny()">
       <div class="permission-head">
         <tg-agent-avatar [agent]="agent()" [size]="16" />
-        <span>Cần bạn duyệt</span>
+        <span>{{ t('chat.perm.needsYou') }}</span>
       </div>
       <!-- A title that only repeats the command would say it twice. -->
       @if (title().trim() !== command()?.trim()) { <div class="permission-title">{{ title() }}</div> }
       @if (command(); as c) { <code>{{ c }}</code> }
       <div class="permission-actions">
         @if (reject(); as o) {
-          <button class="btn ghost deny" [disabled]="busy()" (click)="answer(o, false)">Từ chối<span class="kbd">{{ keys.backspace }}</span></button>
+          <button class="btn ghost deny" [disabled]="busy()" (click)="answer(o, false)">{{ t('chat.perm.deny') }}<span class="kbd">{{ keys.backspace }}</span></button>
         }
         @if (once(); as o) {
           @if (request().rule; as rule) {
-            <button class="btn ghost" [disabled]="busy()" (click)="answer(o, true)">Luôn cho phép <span class="mono">{{ rule }}</span></button>
+            <button class="btn ghost" [disabled]="busy()" (click)="answer(o, true)">{{ t('chat.perm.always') }} <span class="mono">{{ rule }}</span></button>
           }
-          <button class="btn warn" [disabled]="busy()" (click)="answer(o, false)">Cho phép lần này<span class="kbd">{{ keys.enter }}</span></button>
+          <button class="btn warn" [disabled]="busy()" (click)="answer(o, false)">{{ t('chat.perm.once') }}<span class="kbd">{{ keys.enter }}</span></button>
         }
       </div>
       @if (error()) { <p class="error-text">{{ error() }}</p> }
@@ -40,6 +41,7 @@ import { AgentAvatar } from '../../../shared/ui/agent-avatar';
   `,
 })
 export class PermissionCard {
+  protected readonly t = t;
   protected readonly keys = KEYS;
   private readonly runs = inject(RunsService);
   readonly runId = input.required<string>();
@@ -48,7 +50,7 @@ export class PermissionCard {
 
   protected readonly busy = signal(false);
   protected readonly error = signal<string | null>(null);
-  protected readonly title = computed(() => this.request().toolCall.title ?? 'Agent muốn dùng một công cụ');
+  protected readonly title = computed(() => this.request().toolCall.title ?? t('chat.perm.defaultTitle'));
   protected readonly command = computed(() => {
     const c = this.request().toolCall.rawInput?.command;
     return Array.isArray(c) ? c.join(' ') : (c ?? null);

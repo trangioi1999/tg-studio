@@ -8,6 +8,7 @@ import { AgentsService } from '../../../services/agents/agents.service';
 import { WorkspaceService } from '../../../services/workspace.service';
 import { AgentPanel } from '../agent-panel';
 import { resetText } from './context-panel';
+import { setLang } from '../../../i18n/translate';
 
 const NOW = new Date(2026, 10, 30, 10, 0).getTime();
 const context: ContextUsage = { used: 56_700, size: 1_000_000, percent: 5.67, source: 'claude' };
@@ -71,6 +72,15 @@ describe('resetText', () => {
   it('names the day further out', () => {
     // 30/11/2026 is a Monday; the next day at 09:00 is Tuesday.
     expect(resetText(new Date(2026, 11, 1, 9, 0).getTime() + 86_400_000 * 7, NOW)).toBe('Đặt lại thứ Ba, 09:00');
+  });
+  it('speaks English when the app does', () => {
+    setLang('en');
+    try {
+      expect(resetText(NOW + (2 * 60 + 14) * 60_000, NOW)).toBe('Resets in 2 h 14 min');
+      expect(resetText(new Date(2026, 11, 1, 9, 0).getTime() + 86_400_000 * 7, NOW)).toBe('Resets Tuesday, 09:00');
+    } finally {
+      setLang('vi');
+    }
   });
   it('says when the window already reset', () => {
     expect(resetText(NOW - 1, NOW)).toBe('Đã đặt lại, chờ số mới');

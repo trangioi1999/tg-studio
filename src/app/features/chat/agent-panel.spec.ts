@@ -277,6 +277,25 @@ describe('AgentPanel composer', () => {
     expect(runs.selected()?.thread).toBe(question.thread);
   });
 
+  it('tells the agent to carry out the plan in Vietnamese even with the UI in English', async () => {
+    const { backend, panel } = await setup();
+    const p = panel as unknown as Composer & { setPerm(p: string): void; actOnProposal(r: unknown): Promise<void> };
+    const runs = TestBed.inject(RunsService);
+    p.setPerm('read');
+    p.prompt.set('đổi a.txt');
+    await p.send();
+    const question = runs.selected()!;
+    await vi.waitFor(() => expect(runs.selected()?.status).toBe('idle'), { timeout: 4000 });
+    const sent = vi.spyOn(backend, 'sendMessage');
+    setLang('en');
+    try {
+      await p.actOnProposal({ ...runs.runs().find((r) => r.id === question.id)!, proposal: '- step one' });
+    } finally {
+      setLang('vi');
+    }
+    expect(sent).toHaveBeenCalledWith(question.id, 'Làm theo kế hoạch đã đề xuất:\n\n- step one');
+  });
+
   it('continues a Codex question in its conversation, resuming the CLI session', async () => {
     const { backend, panel } = await setup();
     const calls: { thread: string | null | undefined; resumeFrom: string | null | undefined }[] = [];

@@ -11,7 +11,9 @@ import { errorCode, errorText } from '../../shared/utils/errors';
 import { BudgetService } from '../../services/usage/budget.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AttachmentsService, DraftAttachment } from '../../services/app/attachments.service';
-import { GROUP_LABEL, commandQuery, filterCommands, insertCommand } from './composer/commands';
+import { CommandGroup, GROUP_KEY, commandQuery, filterCommands, insertCommand } from './composer/commands';
+import { I18nKey, I18nParams, t, tryT } from '../../i18n/translate';
+import { vi as viDict } from '../../i18n/vi';
 
 type Mode = 'task' | 'parallel' | 'pipeline' | 'read';
 
@@ -20,7 +22,13 @@ const PIPELINE_KEY = 'tg.pipeline';
  * reloading a closed session costly enough to suggest a fresh one. */
 const LONG_CONVERSATION = 40_000;
 
-const EFFORT_VI: Record<string, string> = { default: 'Mặc định', minimal: 'Rất thấp', low: 'Thấp', medium: 'Vừa', high: 'Cao', xhigh: 'Rất cao', max: 'Tối đa' };
+/**
+ * A note kept in the run's lines stays Vietnamese, like the rest of the log (search, history,
+ * copy). Once lines carry `msg`, the note should also pass its key so it follows the language.
+ */
+function noteText(key: I18nKey, params: I18nParams = {}): string {
+  return viDict[key].replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
+}
 
 /**
  * What the chat panel shares between its parts: the open conversation and the composer
@@ -176,22 +184,22 @@ export class ChatState {
   /** Why Run is disabled, in words. */
   readonly blocked = computed(() => {
     if (this.budget.blockReason()) return this.budget.blockReason();
-    if (this.mode() === 'read' && this.run() && isReadRun(this.run()!) && this.run()!.status === 'running') return 'Agent đang trả lời. Hãy chờ, bấm Dừng, hoặc mở Trò chuyện mới.';
-    if (this.mode() === 'task' && this.run()?.task && this.run()?.status === 'running') return 'Agent đang chạy. Hãy chờ, bấm Dừng, hoặc mở Trò chuyện mới.';
-    if (!this.choices().length) return 'Chưa có agent nào chạy được. Cài một CLI ở cột Agents rồi bấm Dò lại.';
-    if (!this.workspace.folder()) return 'Bấm Mở thư mục ở thanh trên cùng để chọn dự án.';
-    if (this.mode() !== 'read' && !this.workspace.repo()) return 'Sửa code cần một repo Git: bấm Khởi tạo Git, hoặc dùng Chỉ hỏi.';
-    if (this.mode() !== 'read' && this.workspace.project()?.git === 'no_commits') return 'Sửa code cần ít nhất một commit: bấm Tạo commit đầu tiên, hoặc dùng Chỉ hỏi.';
-    if (this.readViaAcp() && this.workspace.project()?.git !== 'ready') return `${AGENT_META[this.agent() as AgentId].name} trả lời câu hỏi trong một bản nháp tạm, nên cần repo Git có ít nhất một commit.`;
-    if (this.mode() === 'parallel' && this.picked().length < 2) return 'Cần chọn ít nhất 2 agent.';
-    if (this.mode() === 'pipeline' && this.steps().some((s) => !this.choices().some((a) => a.id === s.agent))) return 'Có bước dùng agent chưa cài. Chọn agent khác cho bước đó.';
+    if (this.mode() === 'read' && this.run() && isReadRun(this.run()!) && this.run()!.status === 'running') return t('chat.blocked.answering');
+    if (this.mode() === 'task' && this.run()?.task && this.run()?.status === 'running') return t('chat.blocked.running');
+    if (!this.choices().length) return t('chat.blocked.noAgent');
+    if (!this.workspace.folder()) return t('chat.blocked.noFolder');
+    if (this.mode() !== 'read' && !this.workspace.repo()) return t('chat.blocked.noRepo');
+    if (this.mode() !== 'read' && this.workspace.project()?.git === 'no_commits') return t('chat.blocked.noCommit');
+    if (this.readViaAcp() && this.workspace.project()?.git !== 'ready') return t('chat.blocked.readNeedsRepo', { agent: AGENT_META[this.agent() as AgentId].name });
+    if (this.mode() === 'parallel' && this.picked().length < 2) return t('chat.blocked.pickTwo');
+    if (this.mode() === 'pipeline' && this.steps().some((s) => !this.choices().some((a) => a.id === s.agent))) return t('chat.blocked.stepMissing');
     return null;
   });
   /** The agent may still work (an API key, say), so this warns rather than blocks. */
   readonly loginHint = computed(() => {
     const id = this.agent();
     const found = id ? this.agents.agents().find((a) => a.id === id) : null;
-    return found?.auth === 'none' ? `${found.name} có thể chưa đăng nhập. Chạy trong terminal: ${AGENT_META[found.id].login}` : null;
+    return found?.auth === 'none' ? t('chat.loginHint', { agent: found.name, command: AGENT_META[found.id].login }) : null;
   });
   readonly gitPlan = signal<GitPlan | null>(null);
   readonly gitBusy = signal(false);
@@ -203,7 +211,7 @@ export class ChatState {
   readonly needsGit = computed(() => {
     const project = this.workspace.project();
     if (!project || this.mode() === 'read') return null;
-    return project.git === 'none' ? 'Khởi tạo Git…' : project.git === 'no_commits' ? 'Tạo commit đầu tiên…' : null;
+    return project.git === 'none' ? t('chat.gitInit') : project.git === 'no_commits' ? t('chat.gitFirstCommit') : null;
   });
 
   // Composer menus: who works (agent, model, team) and what it may do (permission).
@@ -291,7 +299,7 @@ export class ChatState {
   }
 
   effortLabel(o: ConfigChoice): string {
-    return EFFORT_VI[o.value] ?? o.name;
+    return tryT(`chat.effort.${o.value}`) ?? o.name;
   }
 
   async planGit(): Promise<void> {
@@ -329,10 +337,10 @@ export class ChatState {
   });
   readonly placeholder = computed(() => {
     const r = this.run();
-    if (r?.status === 'running') return this.blocked() ? 'Agent đang chạy' : 'Nhắn thêm, agent đọc sau bước này…';
-    if (this.mode() === 'read' && r && isReadRun(r)) return `Hỏi tiếp ${AGENT_META[r.agent].name}`;
-    if (this.mode() === 'task' && r?.task) return `Nhắn tiếp cho ${AGENT_META[r.agent].name}`;
-    return 'Giao việc hoặc hỏi agent';
+    if (r?.status === 'running') return this.blocked() ? t('chat.ph.running') : t('chat.ph.steer');
+    if (this.mode() === 'read' && r && isReadRun(r)) return t('chat.ph.askMore', { agent: AGENT_META[r.agent].name });
+    if (this.mode() === 'task' && r?.task) return t('chat.ph.tellMore', { agent: AGENT_META[r.agent].name });
+    return t('chat.ph.new');
   });
   readonly sending = signal(false);
   /**
@@ -370,7 +378,7 @@ export class ChatState {
     if (!files.length) return;
     const { drafts, refused } = await this.files.read(files, this.attachments().length);
     this.attachments.update((all) => [...all, ...drafts]);
-    this.error.set(refused.length ? `Không đính kèm được: ${refused.join(', ')}.` : null);
+    this.error.set(refused.length ? t('chat.attachRefused', { files: refused.join(', ') }) : null);
   }
 
   removeAttachment(id: number): void {
@@ -449,7 +457,7 @@ export class ChatState {
   /** The composer's text box, set by the composer, so a picked command can move the caret. */
   box: HTMLTextAreaElement | null = null;
   readonly caret = signal(0);
-  readonly groupLabel = GROUP_LABEL;
+  readonly groupLabel = (g: CommandGroup): string => t(GROUP_KEY[g]);
   private readonly cmdIndex = signal(0);
   /** Closed with Esc until the typed word changes. */
   private readonly cmdDismissed = signal<string | null>(null);
@@ -551,7 +559,7 @@ export class ChatState {
     try {
       await this.runs.sendMessage(runId, '/compact');
     } catch (e) {
-      this.runs.note(runId, `Không thu gọn được: ${errorText(e)}`);
+      this.runs.note(runId, noteText('chat.compactFailed', { error: errorText(e) }));
     }
   }
 
@@ -597,7 +605,7 @@ export class ChatState {
         }
       } else if (this.mode() === 'parallel') {
         const failed = await this.runs.startParallel(this.picked(), text, cwd, this.threads.draftScope(), { base, approval });
-        if (failed.length) this.error.set(`Không chạy được: ${failed.join('; ')}`);
+        if (failed.length) this.error.set(t('chat.startFailed', { list: failed.join('; ') }));
       } else if (agent) {
         // Switching agent or permission keeps the conversation: same thread, with a recap.
         const thread = current?.thread;
@@ -658,13 +666,13 @@ export class ChatState {
     // Claude's question session waits `idle`; a CLI question (Codex) has ended `done`.
     if (!before || before.perm !== 'read' || (before.status !== 'idle' && before.status !== 'done') || before.restored || this.perm() === 'read') return;
     const id = this.runs.selectedId();
-    if (id && id !== before.id) this.runs.note(id, 'Đã mở phiên mới để cho phép sửa code');
+    if (id && id !== before.id) this.runs.note(id, noteText('chat.newSessionForEdit'));
   }
 
   /** Why the plan cannot be carried out here (code tasks need a Git repo with a commit). */
   blockedForEdit(): string | null {
-    if (!this.workspace.repo()) return 'Sửa code cần một repo Git.';
-    if (this.workspace.project()?.git === 'no_commits') return 'Sửa code cần ít nhất một commit.';
+    if (!this.workspace.repo()) return t('chat.blocked.editNoRepo');
+    if (this.workspace.project()?.git === 'no_commits') return t('chat.blocked.editNoCommit');
     return null;
   }
 
@@ -673,7 +681,7 @@ export class ChatState {
     if (!r.proposal) return;
     this.chosen.set(r.agent);
     this.setPerm('ask');
-    this.prompt.set(`Làm theo kế hoạch đã đề xuất:\n\n${r.proposal}`);
+    this.prompt.set(`Làm theo kế hoạch đã đề xuất:\n\n${r.proposal}`); // i18n: agent
     // A live Claude session carries the plan out itself: `send` only changes its mode.
     await this.send();
   }

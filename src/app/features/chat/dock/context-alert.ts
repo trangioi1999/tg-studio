@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { Mascot } from '../../../shared/ui/mascot';
 import { canCompact } from '../../../shared/utils/context';
 import { ChatState } from '../chat.state';
+import { t } from '../../../i18n/translate';
 
 /** The context is nearly full: offer to summarise the conversation before the agent loses its start. */
 @Component({
@@ -11,13 +12,14 @@ import { ChatState } from '../chat.state';
 @if (shown(); as r) {
   <div class="ctx-alert" role="status">
     <tg-mascot pose="thinking" [size]="44" />
-    <span class="ctx-alert-text">Context đã dùng {{ percent() }}%. Thu gọn để agent nhớ tiếp mà không bị cắt ngang?</span>
-    <button class="btn warn sm" (click)="chat.compact(r.id)">Thu gọn</button>
+    <span class="ctx-alert-text">{{ t('chat.dock.contextFull', { n: percent() }) }}</span>
+    <button class="btn warn sm" (click)="chat.compact(r.id)">{{ t('chat.dock.compact') }}</button>
   </div>
 }
   `,
 })
 export class ContextAlert {
+  protected readonly t = t;
   protected readonly chat = inject(ChatState);
   protected readonly percent = computed(() => Math.round(this.chat.run()?.context?.percent ?? 0));
   protected readonly shown = computed(() => {
