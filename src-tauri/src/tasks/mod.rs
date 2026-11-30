@@ -25,37 +25,49 @@ pub struct TaskRuns(Mutex<HashMap<String, Arc<TaskSession>>>);
 
 impl TaskRuns {
     /// The agent is working on a turn, not just waiting for the next message.
-    fn busy(&self, run_id: &str) -> Result<bool, String> {
-        Ok(self.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(run_id).is_some_and(|s| s.is_busy()))
+    fn busy(&self, run_id: &str) -> Result<bool, AppError> {
+        Ok(self.0.lock().map_err(|_| sessions_unreadable())?.get(run_id).is_some_and(|s| s.is_busy()))
     }
 
     /// Some agent is writing in this folder now (every direct run of a repo works in the repo
     /// itself; pipeline steps share a draft).
-    fn writing_in(&self, dir: &Path) -> Result<bool, String> {
+    fn writing_in(&self, dir: &Path) -> Result<bool, AppError> {
         let wanted = dunce::canonicalize(dir).ok();
         let same = |p: &Path| p == dir || (wanted.is_some() && dunce::canonicalize(p).ok() == wanted);
-        Ok(self.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.values().any(|s| s.is_busy() && same(s.root())))
+        Ok(self.0.lock().map_err(|_| sessions_unreadable())?.values().any(|s| s.is_busy() && same(s.root())))
     }
 
     /// Runs `f` with these folders locked, once no agent writes in the ones that carry a
     /// message, and (with `own`) once this run is not busy. Checked under the lock, so the
     /// check and the change it allows are one step for every other review or commit.
     /// A folder without a message is only locked: its writer does not matter to `f`.
-    pub(crate) fn quiet_in<T>(&self, own: Option<(&str, &str)>, dirs: &[(&Path, Option<&str>)], f: impl FnOnce() -> Result<T, String>) -> Result<T, String> {
+    pub(crate) fn quiet_in<T, E: Into<AppError>>(&self, own: Option<(&str, Busy)>, dirs: &[(&Path, Option<Busy>)], f: impl FnOnce() -> Result<T, E>) -> Result<T, AppError> {
         let paths: Vec<&Path> = dirs.iter().map(|(d, _)| *d).collect();
         diff::exclusive_in(&paths, || {
             if let Some((id, why)) = own {
-                if self.busy(id)? { return Err(why.to_owned()); }
+                if self.busy(id)? { return Err(why()); }
             }
             for (dir, why) in dirs {
                 if let Some(why) = why {
-                    if self.writing_in(dir)? { return Err((*why).to_owned()); }
+                    if self.writing_in(dir)? { return Err(why()); }
                 }
             }
-            f()
+            f().map_err(Into::into)
         })
     }
 }
+
+/// Why `quiet_in` refuses: the error shown when the run or folder is busy.
+pub(crate) type Busy = fn() -> AppError;
+
+/// The canonical path of a repository could not be read.
+pub(crate) fn repo_unreadable(e: impl std::fmt::Display) -> AppError { app_err!("task.repoUnreadable", "Không mở được kho Git: {detail}", detail = e) }
+
+/// A message came while the agent still works on the last one.
+pub(crate) fn agent_busy() -> AppError { app_err!("task.agentBusy", "Agent đang chạy. Hãy chờ hoặc dừng trước.") }
+
+/// The lock over open sessions is poisoned.
+pub(crate) fn sessions_unreadable() -> AppError { app_err!("task.sessionsUnreadable", "Không đọc được phiên ACP.") }
 
 /// Marks the session at work, under its folder's lock: a review or commit running there
 /// finishes first, and one that starts after sees the agent busy. False if it already works.
@@ -104,7 +116,7 @@ pub(crate) fn uses_native(agent: AgentKind) -> bool {
 /// its parent. A question works in place when the CLI itself blocks writing (Claude's `plan`
 /// mode, on top of the app refusing every request), so it can switch to Sửa code in the same
 /// session; to any other agent it runs in a throwaway draft.
-fn place_for(agent: AgentKind, approval: Approval, place: Option<&str>, base: Option<String>, child: Option<Option<String>>) -> Result<Place, String> {
+fn place_for(agent: AgentKind, approval: Approval, place: Option<&str>, base: Option<String>, child: Option<Option<String>>) -> Result<Place, AppError> {
     Ok(match (child, approval, place) {
         (Some(Some(snapshot)), _, _) => Place::Snapshot(snapshot),
         (Some(None), _, _) => Place::Direct,
@@ -113,12 +125,12 @@ fn place_for(agent: AgentKind, approval: Approval, place: Option<&str>, base: Op
         (None, _, Some("draft")) => Place::Draft(base.filter(|b| !b.is_empty())),
         (None, _, Some("direct")) => Place::Direct,
         (None, _, None) => Place::Draft(None),
-        (None, _, Some(other)) => return Err(format!("Nơi làm việc không hợp lệ: {other}")),
+        (None, _, Some(other)) => return Err(app_err!("task.invalidPlace", "Nơi làm việc không hợp lệ: {place}", place = other)),
     })
 }
 
 /// The ACP adapter process (or `claude -p`), with piped stdio, started in `dir`.
-pub(crate) fn spawn_adapter(command: &(PathBuf, Vec<String>), dir: &Path) -> Result<Child, String> {
+pub(crate) fn spawn_adapter(command: &(PathBuf, Vec<String>), dir: &Path) -> Result<Child, AppError> {
     let mut process = env::command(&command.0);
     process.args(&command.1).current_dir(dir)
         .env("PATH", env::login_path()).stdin(Stdio::piped()).stdout(Stdio::piped())
@@ -126,7 +138,7 @@ pub(crate) fn spawn_adapter(command: &(PathBuf, Vec<String>), dir: &Path) -> Res
     env::isolate(&mut process);
     // `CLAUDE_CODE_EXECUTABLE` is for claude-agent-acp; `claude` itself needs nothing.
     if !is_claude_cli(&command.0) { env::adapter_env(&mut process); }
-    process.spawn().map_err(|e| format!("Không chạy được {}: {e}", command.0.display()))
+    process.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = command.0.display(), detail = e))
 }
 
 fn is_claude_cli(program: &Path) -> bool {
@@ -149,7 +161,7 @@ impl Drop for NativeLaunch {
 /// The user's MCP servers and tg-bridge (reserved, `child`: without the tools to delegate),
 /// written to a private config file for `claude --mcp-config`. Problems that only cost
 /// tg-bridge come back as notes.
-pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServer>, bridge_on: bool, child: bool, dir: &Path, notes: &mut Vec<String>) -> Result<NativeLaunch, String> {
+pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServer>, bridge_on: bool, child: bool, dir: &Path, notes: &mut Vec<String>) -> Result<NativeLaunch, AppError> {
     let mut launch = NativeLaunch { file: None, token: None, hub: hub.clone() };
     if bridge_on {
         match (hub.address().await, bridge::executable()) {
@@ -167,8 +179,8 @@ pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServe
 }
 
 /// `claude -p` with these settings (`AgentKind::native_args`); effort goes right after `-p`.
-pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_config: Option<&Path>, prefs: &SessionPrefs) -> Result<(PathBuf, Vec<String>), String> {
-    let program = env::which(AgentKind::Claude.binary()).ok_or("Không tìm thấy `claude` trong PATH.")?;
+pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_config: Option<&Path>, prefs: &SessionPrefs) -> Result<(PathBuf, Vec<String>), AppError> {
+    let program = env::which(AgentKind::Claude.binary()).ok_or_else(|| app_err!("task.claudeMissing", "Không tìm thấy `claude` trong PATH."))?;
     let mut args = AgentKind::Claude.native_args(approval, resume, mcp_config, prefs.model.as_deref())
         .expect("Claude có lệnh chạy trực tiếp");
     if let Some(effort) = prefs.effort.as_deref().filter(|e| !e.is_empty() && *e != "default") {
@@ -239,7 +251,7 @@ async fn select_adapter(store: &Store, pool: &warm::WarmPool, agent: AgentKind, 
 }
 
 #[cfg(test)]
-async fn prepare(store: &Store, agent: AgentKind, prompt: &str, repo: &Path, adapter: Adapter, group: Option<&str>, reuse: Option<Worktree>, place: Place) -> Result<(String, Worktree, Child, Option<crate::tasks::warm::Claimed>), String> {
+async fn prepare(store: &Store, agent: AgentKind, prompt: &str, repo: &Path, adapter: Adapter, group: Option<&str>, reuse: Option<Worktree>, place: Place) -> Result<(String, Worktree, Child, Option<crate::tasks::warm::Claimed>), AppError> {
     prepare_with(store, agent, prompt, repo, adapter, group, reuse, place, None, None).await
 }
 
@@ -259,7 +271,7 @@ fn output_tail(output: &str) -> String {
 
 /// Runs the setup script of a draft whose run is already saved. Err: the run has ended
 /// (failed or stopped) and its exit event is sent.
-async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt: &Worktree, setup: Setup<'_>) -> Result<(), String> {
+async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt: &Worktree, setup: Setup<'_>) -> Result<(), AppError> {
     let note = |text: String| {
         let mut event = AgentEvent::new(id, agent, "stderr");
         event.line = Some(text);
@@ -273,50 +285,52 @@ async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt:
         _ = rx => None,
     };
     setup.stops.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
-    let end = |status: &str, message: String| {
-        note(message.clone());
+    let end = |status: &str, error: AppError| {
+        note(error.message.clone());
         if let Err(e) = store.finish_run(id, status, None, crate::system::clock::now_ms()) { eprintln!("Không lưu được trạng thái lượt chạy: {e}"); }
         let mut event = AgentEvent::new(id, agent, "exit");
         event.data = Some(json!({ "status": status }));
         setup.sink.emit(event);
-        Err(message)
+        Err(error)
     };
     match result {
-        None => end("stopped", "Đã dừng khi đang chuẩn bị bản nháp.".into()),
+        None => end("stopped", app_err!("task.setupStopped", "Đã dừng khi đang chuẩn bị bản nháp.")),
         Some(Ok(r)) if r.code == Some(0) => {
             note(format!("Đã chuẩn bị bản nháp ({} s).", r.duration_ms / 1000));
             Ok(())
         }
         Some(Ok(r)) => {
             if !r.output.trim().is_empty() { note(output_tail(&r.output)); }
-            let code = r.code.map_or_else(|| "bị dừng".to_owned(), |c| format!("mã {c}"));
-            end("failed", format!("Script chuẩn bị hỏng ({code}). Sửa script ở Thiết lập dự án rồi gửi lại."))
+            end("failed", match r.code {
+                Some(code) => app_err!("task.setupFailed", "Script chuẩn bị hỏng (mã {code}). Sửa script ở Thiết lập dự án rồi gửi lại.", code = code),
+                None => app_err!("task.setupKilled", "Script chuẩn bị hỏng (bị dừng). Sửa script ở Thiết lập dự án rồi gửi lại."),
+            })
         }
-        Some(Err(e)) => end("failed", format!("Không chạy được script chuẩn bị: {e}")),
+        Some(Err(e)) => end("failed", app_err!("task.setupError", "Không chạy được script chuẩn bị: {detail}", detail = e)),
     }
 }
 
 /// `spawn_in`: start the process in this subfolder of the worktree (`claude -p`, whose
 /// working directory is its session's); an ACP adapter gets its folder in `session/new`.
 #[allow(clippy::too_many_arguments)]
-async fn prepare_with(store: &Store, agent: AgentKind, prompt: &str, repo: &Path, adapter: Adapter, group: Option<&str>, reuse: Option<Worktree>, place: Place, setup: Option<Setup<'_>>, spawn_in: Option<&str>) -> Result<(String, Worktree, Child, Option<crate::tasks::warm::Claimed>), String> {
+async fn prepare_with(store: &Store, agent: AgentKind, prompt: &str, repo: &Path, adapter: Adapter, group: Option<&str>, reuse: Option<Worktree>, place: Place, setup: Option<Setup<'_>>, spawn_in: Option<&str>) -> Result<(String, Worktree, Child, Option<crate::tasks::warm::Claimed>), AppError> {
     let id = uuid::Uuid::new_v4().to_string();
     // Only a new draft lacks the user's ignored files (.env, local settings).
     let setup = setup.filter(|s| reuse.is_none() && matches!(place, Place::Draft(_)) && !s.command.trim().is_empty());
     let agent_name = serde_json::to_value(agent).unwrap();
     let shared = reuse.is_some();
-    let made = (|| match (reuse, place) {
+    let made = (|| -> Result<Worktree, AppError> { match (reuse, place) {
         (Some(wt), _) => Ok(wt),
-        (None, Place::Direct) => worktree::direct(repo, &id),
+        (None, Place::Direct) => Ok(worktree::direct(repo, &id)?),
         (None, Place::Draft(base)) => {
             if let Some(b) = &base {
-                if !worktree::branches(repo)?.iter().any(|x| x == b) { return Err(format!("Không tìm thấy nhánh {b}.")); }
+                if !worktree::branches(repo)?.iter().any(|x| x == b) { return Err(app_err!("task.branchMissing", "Không tìm thấy nhánh {branch}.", branch = b)); }
             }
-            worktree::create_at(repo, agent_name.as_str().unwrap(), prompt, &id, base.as_deref())
+            Ok(worktree::create_at(repo, agent_name.as_str().unwrap(), prompt, &id, base.as_deref())?)
         }
         // A delegated agent: a draft from a snapshot of its parent's folder.
-        (None, Place::Snapshot(commit)) => worktree::create_at(repo, agent_name.as_str().unwrap(), prompt, &id, Some(&commit)),
-    })();
+        (None, Place::Snapshot(commit)) => Ok(worktree::create_at(repo, agent_name.as_str().unwrap(), prompt, &id, Some(&commit))?),
+    } })();
     let wt = match made {
         Ok(wt) => wt,
         Err(e) => {
@@ -330,8 +344,7 @@ async fn prepare_with(store: &Store, agent: AgentKind, prompt: &str, repo: &Path
     if let Some(setup) = setup {
         // Saved first: the script's lines belong to the run, and a stop must find it.
         if let Err(e) = store.insert_run_with_worktree(&new_run, &repo.to_string_lossy(), &wt, group) {
-            let cleanup = cleanup(&wt);
-            return Err(format!("Không lưu được lượt chạy: {e}{}", cleanup.err().map(|e| format!("; {e}")).unwrap_or_default()));
+            return Err(with_cleanup(run_not_saved(e), cleanup(&wt)));
         }
         setup_draft(store, &id, agent, repo, &wt, setup).await?;
     }
@@ -358,10 +371,7 @@ async fn prepare_with(store: &Store, agent: AgentKind, prompt: &str, repo: &Path
                 let _ = store.finish_run(&id, "failed", None, crate::system::clock::now_ms());
                 return Err(e);
             }
-            Err(e) => {
-                let cleanup = cleanup(&wt);
-                return Err(format!("{e}{}", cleanup.err().map(|e| format!("; {e}")).unwrap_or_default()));
-            }
+            Err(e) => return Err(with_cleanup(e, cleanup(&wt))),
         },
     };
     let pid = warm.as_ref().and_then(|w| w.pid).or(child.id());
@@ -371,10 +381,18 @@ async fn prepare_with(store: &Store, agent: AgentKind, prompt: &str, repo: &Path
         let pid = warm.as_ref().and_then(|w| w.pid).or(child.id());
         terminate_adapter(&mut child, pid).await;
         if let Some(warm) = warm { warm.release(); }
-        let cleanup = cleanup(&wt);
-        return Err(format!("Không lưu được lượt chạy: {e}{}", cleanup.err().map(|e| format!("; {e}")).unwrap_or_default()));
+        return Err(with_cleanup(run_not_saved(e), cleanup(&wt)));
     }
     Ok((id, wt, child, warm))
+}
+
+fn run_not_saved(e: impl std::fmt::Display) -> AppError { app_err!("task.runNotSaved", "Không lưu được lượt chạy: {detail}", detail = e) }
+
+/// Adds why the new draft could not be removed after a failed start to the error's message
+/// (the log and diagnostics); the translated text keeps the main error only.
+fn with_cleanup(mut error: AppError, cleanup: Result<(), impl std::fmt::Display>) -> AppError {
+    if let Err(e) = cleanup { error.message = format!("{}; {e}", error.message); }
+    error
 }
 
 // npx is a wrapper: its adapter descendants must stop along with the run.
@@ -539,7 +557,7 @@ async fn drive(client: &dyn AgentConn, session: &TaskSession, cwd: &Path, prompt
 
 #[tauri::command]
 pub async fn start_task(app: AppHandle, agent: AgentKind, prompt: String, repo: String, group: Option<String>, reuse: Option<String>, single_turn: Option<bool>, recap: Option<String>, thread: Option<String>, scope: Option<String>, prefs: Option<SessionPrefs>, place: Option<String>, base: Option<String>, approval: Option<Approval>, fresh: Option<bool>, compact: Option<bool>) -> Result<String, AppError> {
-    start_task_with(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, ..TaskRequest::new(agent, prompt, repo) }).await.map_err(AppError::from)
+    start_task_inner(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, ..TaskRequest::new(agent, prompt, repo) }).await
 }
 
 /// What starting a task needs, from the UI (`start_task`) or from an agent delegating.
@@ -578,7 +596,12 @@ impl TaskRequest {
     }
 }
 
+/// For an agent delegating through tg-bridge, whose errors stay plain text.
 pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Result<String, String> {
+    start_task_inner(app, request).await.map_err(String::from)
+}
+
+async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String, AppError> {
     let TaskRequest { agent, prompt, repo, group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, child, fresh, compact } = request;
     let approval = approval.unwrap_or_default();
     let single_turn = Some(single_turn.unwrap_or(false) || child.is_some());
@@ -590,14 +613,14 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
     let native = uses_native(agent);
     let prefs = prefs.unwrap_or_default();
     if group.as_deref().is_some_and(|g| g.is_empty() || g.len() > 64 || !g.chars().all(|c| c.is_ascii_alphanumeric() || c == '-')) {
-        return Err("Mã nhóm lượt chạy không hợp lệ.".into());
+        return Err(app_err!("task.invalidGroup", "Mã nhóm lượt chạy không hợp lệ."));
     }
     // Normalize the repository identity, including callers selecting a subdirectory.
     let root = worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)
-        .map_err(|e| format!("Thư mục không phải kho Git. {e}"))?;
-    let repo = dunce::canonicalize(root.trim()).map_err(|e| format!("Không mở được kho Git: {e}"))?;
+        .map_err(|e| app_err!("task.notGitRepo", "Thư mục không phải kho Git. {detail}", detail = e))?;
+    let repo = dunce::canonicalize(root.trim()).map_err(|e| repo_unreadable(e))?;
     let acp_command = if native { None } else {
-        Some(agent.acp_command(env::which).ok_or_else(|| format!("Không tìm thấy adapter cho {} hoặc npx trong PATH.", agent.display_name()))?)
+        Some(agent.acp_command(env::which).ok_or_else(|| app_err!("task.adapterMissing", "Không tìm thấy adapter cho {agent} hoặc npx trong PATH.", agent = agent.display_name()))?)
     };
     let previous_run = reuse.clone();
     // A later pipeline step continues in the worktree of a finished earlier step.
@@ -605,17 +628,17 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
         None => None,
         Some(previous) => {
             if app.state::<TaskRuns>().busy(&previous)? {
-                return Err("Bước trước vẫn đang chạy.".into());
+                return Err(app_err!("task.previousRunning", "Bước trước vẫn đang chạy."));
             }
-            let (stored, wt) = app.state::<Store>().run_worktree(&previous).map_err(|e| format!("Không tìm thấy worktree của bước trước: {e}"))?;
-            if stored != repo { return Err("Bước trước thuộc repo khác.".into()); }
+            let (stored, wt) = app.state::<Store>().run_worktree(&previous).map_err(|e| app_err!("task.previousWorktreeMissing", "Không tìm thấy worktree của bước trước: {detail}", detail = e))?;
+            if stored != repo { return Err(app_err!("task.previousOtherRepo", "Bước trước thuộc repo khác.")); }
             Some(wt)
         }
     };
     // Back to the same agent: reopen its session instead of starting over, unless asked not to.
     let resumed = match previous_run.as_deref().filter(|_| !fresh.unwrap_or(false)) {
         Some(previous) => {
-            let (owner, session, cost) = app.state::<Store>().session_of(previous).map_err(|e| format!("Không đọc được phiên cũ: {e}"))?;
+            let (owner, session, cost) = app.state::<Store>().session_of(previous).map_err(|e| app_err!("task.oldSessionUnreadable", "Không đọc được phiên cũ: {detail}", detail = e))?;
             let same = serde_json::to_value(agent).ok().and_then(|v| v.as_str().map(|s| s == owner)).unwrap_or(false);
             session.filter(|_| same).map(|s| (s, cost.unwrap_or(0.0)))
         }
@@ -668,7 +691,7 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
             terminate_adapter(&mut child, pid).await;
             if let Some(warm) = warm { warm.release(); }
             let _ = app.state::<Store>().finish_run(&id, "failed", None, crate::system::clock::now_ms());
-            return Err(e);
+            return Err(e.into());
         }
     };
     let sink = Arc::new(AppSink(app.clone()));
@@ -789,7 +812,7 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
                     (resume, base) = (None, 0.0);
                 }
                 // `drive_session` then fails on the dead launch and ends the run as usual.
-                Err(e) => session.note(e),
+                Err(e) => session.note(e.message),
             }
         }
         session.set_cost_base(base);
@@ -850,7 +873,7 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
 /// Asks an open session for a fresh context table (Claude: `get_context_usage`, 0 token).
 #[tauri::command(async)]
 pub fn refresh_context(tasks: State<'_, TaskRuns>, run_id: String) -> Result<(), AppError> {
-    let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
+    let session = tasks.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned();
     session.ok_or_else(headless::session_closed)?.refresh_context();
     Ok(())
 }
@@ -858,7 +881,7 @@ pub fn refresh_context(tasks: State<'_, TaskRuns>, run_id: String) -> Result<(),
 /// Changes how an open session answers permission requests (Hỏi trước, Tự động, Chỉ hỏi); the session's mode hook (Claude) follows.
 #[tauri::command(async)]
 pub fn set_approval(tasks: State<'_, TaskRuns>, run_id: String, approval: Approval) -> Result<(), AppError> {
-    let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
+    let session = tasks.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned();
     session.ok_or_else(headless::session_closed)?.switch_approval(approval)
 }
 
@@ -870,12 +893,12 @@ pub fn list_branches(repo: String) -> Result<Vec<String>, AppError> {
 
 #[tauri::command(async)]
 pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'_, SessionInboxes>, store: State<'_, Store>, run_id: String, prompt: String) -> Result<(), AppError> {
-    if prompt.trim().is_empty() { return Err("Hãy nhập nội dung tin nhắn.".into()); }
+    if prompt.trim().is_empty() { return Err(app_err!("task.emptyMessage", "Hãy nhập nội dung tin nhắn.")); }
     if let Some(sent) = headless::send_headless(&app, &run_id, &prompt) { return sent; }
-    let inbox = inboxes.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
-    let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
+    let inbox = inboxes.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned();
+    let session = tasks.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned();
     let (Some(inbox), Some(session)) = (inbox, session) else { return Err(headless::session_closed()); };
-    if !start_turn(&session) { return Err("Agent đang chạy. Hãy chờ hoặc dừng trước.".into()); }
+    if !start_turn(&session) { return Err(agent_busy()); }
     if let Err(e) = store.set_run_status(&run_id, "running") { eprintln!("Không lưu được trạng thái: {e}"); }
     let mut event = AgentEvent::new(&run_id, session.agent(), "user");
     event.line = Some(prompt.clone());
@@ -888,8 +911,8 @@ pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'
 
 #[tauri::command(async)]
 pub fn respond_permission(tasks: State<'_, TaskRuns>, run_id: String, request_id: String, option_id: String, always: bool) -> Result<(), AppError> {
-    let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned().ok_or("Lượt chạy này đã kết thúc.")?;
-    session.respond_permission(&request_id, &option_id, always).map_err(AppError::from)
+    let session = tasks.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned().ok_or_else(headless::run_ended)?;
+    session.respond_permission(&request_id, &option_id, always)
 }
 #[cfg(test)]
 mod tests;

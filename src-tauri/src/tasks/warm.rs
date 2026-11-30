@@ -221,7 +221,7 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
 #[tauri::command]
 pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Option<String>) -> Result<(), AppError> {
     let root = crate::workspace::worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)?;
-    let repo = dunce::canonicalize(root.trim()).map_err(|e| e.to_string())?;
+    let repo = dunce::canonicalize(root.trim()).map_err(crate::tasks::repo_unreadable)?;
     let cwd = env::scoped_dir(&repo, scope.as_deref())?;
     let (servers, bridge) = { let store = app.state::<Store>(); (user_servers(&store), crate::tasks::bridge_env::bridge_enabled(&store)) };
     let key = key_of(agent, &cwd, &servers, bridge);

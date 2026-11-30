@@ -10,7 +10,7 @@
     assert_eq!(place_for(codex, Approval::Ask, Some("direct"), None, None).unwrap(), Place::Direct);
     assert_eq!(place_for(codex, Approval::Deny, Some("direct"), None, None).unwrap(), Place::Draft(None));
     assert_eq!(place_for(codex, Approval::Ask, Some("draft"), Some("dev".into()), None).unwrap(), Place::Draft(Some("dev".into())));
-    assert!(place_for(codex, Approval::Ask, Some("x"), None, None).is_err());
+    assert_eq!(place_for(codex, Approval::Ask, Some("x"), None, None).unwrap_err().code, "task.invalidPlace");
 }
 
 /// Claude's questions run in the user's folder: `claude -p` blocks writing itself (`plan`
@@ -69,21 +69,23 @@ async fn delete_direct_keeps_user_files_and_stops_read_only_session() {
     for path in [worktree::direct_files(&wt).unwrap().0, worktree::direct_files(&wt).unwrap().1] { assert!(!path.exists()); }
 }
 
+const BUSY: Busy = || app_err!("task.repoBusy", "bận");
+
 #[test]
 fn edits_wait_for_any_agent_writing_in_the_same_folder() {
     let repo = Repo::new();
     let tasks = TaskRuns::default();
     let writer = Arc::new(TaskSession::new("writer", AgentKind::Codex, &repo.0, Arc::new(Recorder::default()), Arc::new(Rules)).unwrap());
     tasks.0.lock().unwrap().insert("writer".into(), writer.clone());
-    let quiet = |own: Option<(&str, &str)>, dir: &std::path::Path| tasks.quiet_in(own, &[(dir, Some("bận"))], || Ok(()));
+    let quiet = |own: Option<(&str, Busy)>, dir: &std::path::Path| tasks.quiet_in(own, &[(dir, Some(BUSY))], || Ok::<_, AppError>(()));
     // An idle sibling direct run in the same repo: its edits wait while the writer works.
     writer.set_busy(true);
-    assert!(quiet(Some(("idle-sibling", "bận")), &repo.0).is_err());
+    assert!(quiet(Some(("idle-sibling", BUSY)), &repo.0).is_err());
     // Another folder is not affected.
     let elsewhere = Repo::new();
-    assert!(quiet(Some(("idle-sibling", "bận")), &elsewhere.0).is_ok());
+    assert!(quiet(Some(("idle-sibling", BUSY)), &elsewhere.0).is_ok());
     writer.set_busy(false);
-    assert!(quiet(Some(("idle-sibling", "bận")), &repo.0).is_ok());
+    assert!(quiet(Some(("idle-sibling", BUSY)), &repo.0).is_ok());
 }
 
 #[test]
@@ -98,11 +100,11 @@ fn an_agent_starts_writing_only_after_a_running_commit_in_its_folder() {
     let (committing, started) = std::sync::mpsc::channel();
     let commit = {
         let (tasks, root, order) = (tasks.clone(), repo.0.clone(), order.clone());
-        std::thread::spawn(move || tasks.quiet_in(None, &[(&root, Some("bận"))], || {
+        std::thread::spawn(move || tasks.quiet_in(None, &[(&root, Some(BUSY))], || {
             committing.send(()).unwrap();
             std::thread::sleep(Duration::from_millis(300));
             order.lock().unwrap().push("commit");
-            Ok(())
+            Ok::<_, AppError>(())
         }))
     };
     started.recv().unwrap();
@@ -111,7 +113,12 @@ fn an_agent_starts_writing_only_after_a_running_commit_in_its_folder() {
     commit.join().unwrap().unwrap();
     assert_eq!(*order.lock().unwrap(), ["commit", "turn"]);
     // And a commit that comes after sees the agent at work.
-    assert!(tasks.quiet_in(None, &[(&repo.0, Some("bận"))], || Ok(())).is_err());
+    assert_eq!(tasks.quiet_in(None, &[(&repo.0, Some(changes::BUSY_REPO))], || Ok::<_, AppError>(())).unwrap_err().code, "task.repoBusy");
+    // A run's own refusal keeps its code; the work's own error keeps its code too.
+    assert_eq!(tasks.quiet_in(Some(("agent", sessions_unreadable as Busy)), &[], || Ok::<_, AppError>(())).unwrap_err().code, "task.sessionsUnreadable");
+    assert_eq!(TaskRuns::default().quiet_in(None, &[], || Err::<(), _>(app_err!("task.emptyMessage", "x"))).unwrap_err().code, "task.emptyMessage");
+    let store = Store::open_in_memory().unwrap();
+    assert_eq!(stored_worktree(&store, "none").unwrap_err().code, "task.draftMissing");
 }
 
 #[test]
@@ -123,9 +130,9 @@ fn a_draft_agent_still_working_does_not_block_a_commit_in_the_repo() {
     let agent = Arc::new(TaskSession::new(&draft.run_id, AgentKind::Codex, &draft.path, Arc::new(Recorder::default()), Arc::new(Rules)).unwrap());
     agent.set_busy(true);
     tasks.0.lock().unwrap().insert(draft.run_id.clone(), agent);
-    assert!(tasks.quiet_in(None, &[(&draft.path, None), (&repo.0, Some("bận"))], || Ok(())).is_ok());
+    assert!(tasks.quiet_in(None, &[(&draft.path, None), (&repo.0, Some(BUSY))], || Ok::<_, AppError>(())).is_ok());
     // Keeping one of its hunks still waits for it.
-    assert!(tasks.quiet_in(Some((&draft.run_id, "bận")), &[(&draft.path, Some("bận")), (&repo.0, Some("bận"))], || Ok(())).is_err());
+    assert!(tasks.quiet_in(Some((&draft.run_id, BUSY)), &[(&draft.path, Some(BUSY)), (&repo.0, Some(BUSY))], || Ok::<_, AppError>(())).is_err());
 }
 
 #[tokio::test]
@@ -143,7 +150,9 @@ async fn delete_busy_batch_changes_nothing() {
     let (tx, mut rx) = oneshot::channel();
     runs.0.lock().unwrap().insert(wt.run_id.clone(), tx);
     let before = store.list_runs(10).unwrap();
-    assert_eq!(delete_runs_inner(&store, &tasks, &runs, &[wt.run_id.clone(), "busy".into()]).await.unwrap_err().message, "Hãy dừng agent trước khi xoá cuộc trò chuyện.");
+    let error = delete_runs_inner(&store, &tasks, &runs, &[wt.run_id.clone(), "busy".into()]).await.unwrap_err();
+    assert_eq!(error.code, "task.stopBeforeDelete");
+    assert_eq!(error.message, "Hãy dừng agent trước khi xoá cuộc trò chuyện.");
     assert_eq!(store.list_runs(10).unwrap(), before);
     assert!(wt.path.exists());
     assert_eq!(rx.try_recv(), Err(oneshot::error::TryRecvError::Empty));
@@ -860,7 +869,9 @@ async fn failed_spawn_removes_worktree_branch_and_does_not_insert_run() {
     let store = Store::open_in_memory().unwrap();
     let missing = repo.0.join("missing-adapter");
     let result = prepare(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None)).await;
-    assert!(result.err().unwrap().contains("Không chạy được"));
+    let error = result.err().unwrap();
+    assert_eq!(error.code, "task.spawnFailed");
+    assert!(error.message.starts_with("Không chạy được "), "{error}");
     assert!(store.list_runs(10).unwrap().is_empty());
     assert!(worktree::list(&repo.0).unwrap().is_empty());
     assert!(worktree::git(&repo.0, &["branch", "--list", "tg/*"], None).unwrap().is_empty());
@@ -1391,7 +1402,7 @@ async fn direct_place_works_in_the_folder_and_failure_never_deletes_it() {
     let _ = child.wait().await;
     // A draft from a branch that does not exist is refused before anything is created.
     let error = prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((PathBuf::from("true"), vec![])), None, None, Place::Draft(Some("--force".into()))).await.err().unwrap();
-    assert!(error.contains("Không tìm thấy nhánh"), "{error}");
+    assert_eq!(error.code, "task.branchMissing", "{error}");
 }
 
 #[tokio::test]
@@ -1489,10 +1500,10 @@ async fn invalid_and_uncommitted_repos_never_create_runs() {
     let store = Store::open_in_memory().unwrap();
     let missing = path.join("missing");
     let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn((missing.clone(), vec![])), None, None, Place::Draft(None)).await.err().unwrap();
-    assert!(error.contains("Git"));
+    assert!(error.message.contains("Git"));
     worktree::git(&path, &["init"], None).unwrap();
     let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None)).await.err().unwrap();
-    assert!(error.contains("commit"));
+    assert!(error.message.contains("commit"));
     assert!(store.list_runs(10).unwrap().is_empty());
     assert!(!path.join(".tg").exists());
     std::fs::remove_dir_all(path).unwrap();
@@ -1530,8 +1541,8 @@ async fn failed_setup_never_spawns_agent() {
     let missing = repo.0.join("missing-adapter");
     let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None),
         setup("echo broken; exit 3", &sink, &stops), None).await.err().unwrap();
-    assert!(error.contains("mã 3"), "{error}");
-    assert!(!error.contains("Không chạy được"), "the adapter must not be started: {error}");
+    assert_eq!(error.code, "task.setupFailed", "the adapter must not be started: {error}");
+    assert_eq!(error.params["code"], "3");
     let events = sink.0.lock().unwrap();
     assert!(events.iter().any(|e| e.line.as_deref().is_some_and(|l| l.contains("broken"))));
     assert_eq!(events.last().unwrap().kind, "exit");
@@ -1557,7 +1568,7 @@ async fn stop_during_setup_never_spawns_agent() {
     let missing = repo.0.join("missing-adapter");
     let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None),
         setup("sleep 30", &sink, &stops), None).await.err().unwrap();
-    assert!(error.contains("Đã dừng"), "{error}");
+    assert_eq!(error.code, "task.setupStopped", "{error}");
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
     assert_eq!(store.list_runs(10).unwrap()[0].status, "stopped");
     assert_eq!(sink.0.lock().unwrap().last().unwrap().code, None);
@@ -1572,7 +1583,7 @@ async fn direct_and_reuse_skip_setup() {
     let missing = repo.0.join("missing-adapter");
     let error = prepare_with(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Direct,
         setup("exit 3", &sink, &stops), None).await.err().unwrap();
-    assert!(error.contains("Không chạy được"), "direct runs must not run the setup script: {error}");
+    assert_eq!(error.code, "task.spawnFailed", "direct runs must not run the setup script: {error}");
     assert!(sink.0.lock().unwrap().is_empty());
 }
 

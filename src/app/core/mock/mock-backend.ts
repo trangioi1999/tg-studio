@@ -182,7 +182,7 @@ export class MockBackend extends AgentBackend {
 
   async startTask(agent: AgentId, prompt: string, repo: string, _group: string | null = null, reuse: string | null = null, singleTurn = false, _recap: string | null = null, _thread: string | null = null, _scope: string | null = null, _prefs: unknown = null, _place: string | null = null, _base: string | null = null, approval: string | null = null): Promise<string> {
     const previous = reuse ? this.task(reuse) : null;
-    if (reuse && this.runs.get(reuse)?.active) throw appError('unknown', 'Bước trước vẫn đang chạy.');
+    if (reuse && this.runs.get(reuse)?.active) throw appError('task.previousRunning', 'Bước trước vẫn đang chạy.');
     const runId = crypto.randomUUID();
     const run: MockRun = { agent, prompt, timers: [], active: true, open: !singleTurn };
     this.runs.set(runId, run);
@@ -231,7 +231,7 @@ export class MockBackend extends AgentBackend {
   async respondPermission(runId: string, requestId: string, optionId: string, _always: boolean): Promise<void> {
     const run = this.runs.get(runId);
     const task = this.tasks.get(runId);
-    if (!run || !task?.pending) throw appError('unknown', 'Yêu cầu duyệt đã kết thúc.');
+    if (!run || !task?.pending) throw appError('task.permissionEnded', 'Yêu cầu duyệt đã kết thúc.');
     task.pending = false;
     const allowed = optionId !== 'reject';
     const send = (partial: Partial<AgentEvent>, delay: number) => this.later(runId, run, partial, delay);
@@ -340,7 +340,7 @@ export class MockBackend extends AgentBackend {
   async sendMessage(runId: string, prompt: string): Promise<void> {
     const run = this.runs.get(runId);
     if (!run?.open) throw appError('task.sessionClosed', 'Phiên này đã đóng.');
-    if (run.active) throw appError('unknown', 'Agent đang chạy. Hãy chờ hoặc dừng trước.');
+    if (run.active) throw appError('task.agentBusy', 'Agent đang chạy. Hãy chờ hoặc dừng trước.');
     run.active = true;
     this.later(runId, run, { kind: 'user', line: prompt }, 0);
     // A later message can delegate again: its nested agents sit under that message.
@@ -361,7 +361,7 @@ export class MockBackend extends AgentBackend {
 
   async acceptAll(runId: string): Promise<number> {
     const task = this.task(runId);
-    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent vẫn đang chạy. Hãy chờ agent xong rồi mới dùng bản này.');
+    if (this.runs.get(runId)?.active) throw appError('task.busyAccept', 'Agent vẫn đang chạy. Hãy chờ agent xong rồi mới dùng bản này.');
     if (!task.files.length) throw appError('unknown', 'Không còn thay đổi nào để áp dụng.');
     const count = task.files.length;
     task.accepted += task.files.reduce((n, f) => n + f.hunks.length, 0);
@@ -385,7 +385,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async revertFiles(runId: string, paths: string[]): Promise<void> {
-    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới hoàn tác.');
+    if (this.runs.get(runId)?.active) throw appError('task.busyRevert', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới hoàn tác.');
     const task = this.task(runId);
     const missing = paths.find((p) => !task.files.some((f) => f.path === p));
     if (missing) throw appError('unknown', `${missing} không còn trong thay đổi của agent; hãy tải lại.`);
@@ -423,7 +423,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async commitFiles(runId: string, paths: string[], message: string): Promise<string> {
-    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
+    if (this.runs.get(runId)?.active) throw appError('task.busyCommit', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
     if (!paths.length) throw appError('unknown', 'Chưa chọn tệp nào để commit.');
     if (!message.trim()) throw appError('unknown', 'Hãy nhập nội dung commit.');
     const task = this.task(runId);
@@ -442,7 +442,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async deleteRuns(runIds: string[]): Promise<void> {
-    if (runIds.some((id) => this.runs.get(id)?.active)) throw appError('unknown', 'Hãy dừng agent trước khi xoá cuộc trò chuyện.');
+    if (runIds.some((id) => this.runs.get(id)?.active)) throw appError('task.stopBeforeDelete', 'Hãy dừng agent trước khi xoá cuộc trò chuyện.');
     for (const id of runIds) {
       if (this.runs.has(id)) await this.stop(id);
       this.tasks.delete(id);
@@ -462,7 +462,7 @@ export class MockBackend extends AgentBackend {
 
   async writeFile(runId: string, path: string, content: string): Promise<void> {
     const task = this.task(runId);
-    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang chạy. Hãy chờ agent xong rồi mới sửa tệp.');
+    if (this.runs.get(runId)?.active) throw appError('task.busyEdit', 'Agent đang chạy. Hãy chờ agent xong rồi mới sửa tệp.');
     if (!task.contents.has(path)) throw appError('unknown', `${path} không còn trong worktree.`);
     task.contents.set(path, content);
   }
@@ -806,7 +806,7 @@ export class MockBackend extends AgentBackend {
 
   async runDir(runId: string): Promise<string> {
     const run = this.tasks.get(runId);
-    if (!run) throw appError('unknown', 'Không tìm thấy bản nháp của lượt chạy.');
+    if (!run) throw appError('task.draftMissing', 'Không tìm thấy bản nháp của lượt chạy.', { detail: runId });
     return `/mock/.tg/worktrees/${runId}`;
   }
 
