@@ -24,7 +24,9 @@ function readTab(): BottomTab {
 }
 
 /**
- * Bottom panel. Log: the selected conversation's runs, sub-agents included, in one
+ * The side panel's bottom drawer, under whichever tab is open. Folding it only hides the host:
+ * the conversation's xterm element is kept by `TerminalsService` and moved back in. Its height
+ * is `--h-term` (`LayoutService`, pane `term`). Log: the selected conversation's runs, sub-agents included, in one
  * chat-like log with filters (it does not change which conversation is open).
  * Terminal: the user's shell of the selected conversation, where its agent works.
  */
@@ -34,7 +36,7 @@ function readTab(): BottomTab {
   template: `
     <div class="term" [class.collapsed]="collapsed()">
       @if (!collapsed()) { <tg-splitter class="split-edge" pane="term" axis="y" target="parent" [grow]="-1" /> }
-      <div class="term-tabs" role="tablist" aria-label="Khung dưới">
+      <div class="term-tabs" role="tablist" aria-label="Ngăn dưới">
         <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'shell'" [attr.aria-selected]="tab() === 'shell'" (click)="show('shell')">Terminal</button>
         <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" (click)="show('log')">Log</button>
         <span class="tty-sep" aria-hidden="true"></span>
@@ -58,7 +60,10 @@ function readTab(): BottomTab {
             <button class="btn ghost sm" (click)="runs.stop(r.id)">Dừng {{ meta[r.agent].name }}</button>
           }
         }
-        <button class="btn ghost sm" [attr.aria-expanded]="!collapsed()" (click)="collapsed.set(!collapsed())">{{ collapsed() ? 'Mở' : 'Thu gọn' }}</button>
+        <button class="icon-btn sp-drawer-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? 'Mở ngăn dưới' : 'Thu ngăn dưới'"
+          [title]="collapsed() ? 'Mở ngăn dưới' : 'Thu ngăn dưới'" (click)="collapsed.set(!collapsed())">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+        </button>
       </div>
       @if (!collapsed() && tab() === 'shell') {
         @if (key()) {

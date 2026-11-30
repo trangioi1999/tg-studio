@@ -7,20 +7,31 @@ import { SettingsTab, UiService } from '../../services/app/ui.service';
 import { VersionService } from '../../services/app/version.service';
 import { Page } from '../../shared/ui/page';
 import { PriceSettings } from './price-settings';
+import { ResourceMeter } from '../../layout/resource-meter';
+import { UsageScreen } from '../usage/usage-screen';
 
-/** Cài đặt: everything that is set once, apart from the screens used while agents work. */
+/** Cài đặt: every option of the app in one place, sections on the left (spec 5.7). */
 @Component({
   selector: 'tg-settings',
-  imports: [AgentsPanel, Integrations, Page, PriceSettings],
+  imports: [AgentsPanel, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen],
   template: `
-    <tg-page title="Cài đặt" lead="Giao diện, agent trên máy, kết nối đưa vào phiên của agent, ngân sách và giá, gói chẩn đoán.">
-      <nav class="pg-tabs" role="tablist" aria-label="Mục cài đặt">
-        @for (t of tabs; track t.id) {
-          <button role="tab" [id]="'set-' + t.id" [attr.aria-selected]="ui.settingsTab() === t.id" (click)="ui.settingsTab.set(t.id)">{{ t.label }}</button>
-        }
-      </nav>
-      <div role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
+    <tg-page title="Cài đặt" lead="Mọi tuỳ chọn của app ở một chỗ.">
+      <div class="set-layout">
+        <nav class="set-nav" role="tablist" aria-orientation="vertical" aria-label="Mục cài đặt">
+          @for (t of tabs; track t.id) {
+            <button class="set-nav-row" role="tab" [id]="'set-' + t.id" [attr.aria-selected]="ui.settingsTab() === t.id" (click)="ui.settingsTab.set(t.id)">{{ t.label }}</button>
+          }
+        </nav>
+        <div class="set-pane" role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
         @switch (ui.settingsTab()) {
+          @case ('general') {
+            <section class="ap-settings" aria-label="Chung">
+              <div class="ap-description"><h2>Ngôn ngữ</h2><p>Mọi chữ trên giao diện, kể cả lỗi từ lõi. Tiếng Anh sẽ có sau.</p></div>
+              <div class="ap-options" role="group" aria-label="Ngôn ngữ">
+                <button type="button" aria-pressed="true">Tiếng Việt</button>
+              </div>
+            </section>
+          }
           @case ('appearance') {
             <section class="ap-settings" aria-label="Giao diện">
               <div class="ap-description"><h2>Chế độ</h2><p>Theo hệ thống, tối (Kiln) hoặc sáng (Bisque).</p></div>
@@ -54,9 +65,33 @@ import { PriceSettings } from './price-settings';
           }
           @case ('agents') { <tg-agents-panel /> }
           @case ('connections') { <tg-integrations /> }
-          @case ('prices') { <tg-price-settings /> }
-          @case ('diagnostics') {
-            <div class="set-section">
+          @case ('usage') {
+            <tg-usage-screen />
+            <div id="set-prices"><tg-price-settings /></div>
+          }
+          @case ('about') {
+            <div class="set-section set-about">
+              <section class="pg-card set-card" aria-labelledby="set-ver-h">
+                <div class="pg-card-head"><h2 id="set-ver-h">Phiên bản</h2></div>
+                <div class="set-card-body">
+                  @if (version.label()) {
+                    <div class="set-ver-row">
+                      <span class="mono" [title]="version.title()">{{ version.label() }}@if (version.current(); as v) { · commit {{ v.commit }} }</span>
+                      @if (version.latest()?.newer) { <span class="tag warn">có v{{ version.latest()!.latest }}</span> }
+                      <span class="spacer"></span>
+                      <button class="btn sm set-version" [class.newer]="version.latest()?.newer" [disabled]="version.checking()" [title]="version.title()" (click)="version.check()">{{ version.checking() ? 'Đang kiểm tra…' : 'Kiểm tra cập nhật' }}</button>
+                    </div>
+                    <p class="dim set-ver-note">{{ version.title() }}</p>
+                  }
+                </div>
+              </section>
+              <section class="pg-card set-card" aria-labelledby="set-res-h">
+                <div class="pg-card-head"><h2 id="set-res-h">Tài nguyên</h2></div>
+                <div class="set-card-body">
+                  <p class="dim">RAM và CPU mà TG Studio cùng các agent đang dùng. Bấm để xem từng phiên và giải phóng bộ nhớ.</p>
+                  <tg-resource-meter />
+                </div>
+              </section>
               <section class="pg-card set-card" aria-labelledby="set-diag-h">
                 <div class="pg-card-head"><h2 id="set-diag-h">Gói chẩn đoán</h2></div>
                 <div class="set-card-body">
@@ -68,12 +103,10 @@ import { PriceSettings } from './price-settings';
                   @if (diag.failed(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
                 </div>
               </section>
-              @if (version.current(); as v) {
-                <p class="dim mono" [title]="version.title()">TG Studio v{{ v.version }} · commit {{ v.commit }}</p>
-              }
             </div>
           }
         }
+        </div>
       </div>
     </tg-page>
   `,
@@ -89,11 +122,12 @@ export class Settings {
   protected readonly version = inject(VersionService);
   protected readonly busy = signal(false);
   protected readonly tabs: { id: SettingsTab; label: string }[] = [
+    { id: 'general', label: 'Chung' },
     { id: 'appearance', label: 'Giao diện' },
     { id: 'agents', label: 'Agent' },
     { id: 'connections', label: 'Kết nối' },
-    { id: 'prices', label: 'Ngân sách và giá' },
-    { id: 'diagnostics', label: 'Chẩn đoán' },
+    { id: 'usage', label: 'Sử dụng' },
+    { id: 'about', label: 'Giới thiệu' },
   ];
 
   protected async save(): Promise<void> {

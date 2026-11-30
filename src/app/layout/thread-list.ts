@@ -5,13 +5,13 @@ import { KEYS } from '../shared/utils/keys';
 import { AGENT_META } from '../services/agents/agent-meta';
 import { RunsService } from '../services/runs/runs.service';
 import { THREAD_STATUS_LABEL, Thread, ThreadsService } from '../services/runs/threads.service';
+import { QuickOpenService } from '../services/app/quick-open.service';
 import { Screen, UiService } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { errorText } from '../shared/utils/errors';
-import { runningRows } from './running-group';
 
-/** Left column: projects and their conversations, then the screens beyond the chat. */
+/** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 @Component({
   selector: 'tg-thread-list',
   imports: [AgentAvatar, NgTemplateOutlet, ProjectSettingsForm],
@@ -26,19 +26,32 @@ import { runningRows } from './running-group';
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
           @if (needsAll(); as n) { <span class="dot-badge" [attr.aria-label]="n + ' cần bạn'">{{ n }}</span> }
         </button>
+        <button class="rail-btn" aria-label="Tìm kiếm" [title]="'Tìm kiếm (' + keys.search + ')'" (click)="search()">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
+        </button>
+        <button class="rail-btn" [class.active]="ui.screen() === 'mission'" aria-label="Bảng agent" title="Bảng agent" (click)="toggleScreen('mission')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
+          @if (waiting()) { <span class="dot-badge" aria-hidden="true">{{ waiting() }}</span> }
+        </button>
         <span class="spacer"></span>
-        @for (s of screens; track s.id) {
-          <button class="rail-btn" [class.active]="ui.screen() === s.id" [attr.aria-label]="s.label" [title]="s.label" (click)="toggleScreen(s.id)">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="s.icon"/></svg>
-            @if (s.id === 'mission' && waiting()) { <span class="dot-badge" aria-hidden="true">{{ waiting() }}</span> }
-          </button>
-        }
+        <button class="rail-btn" [class.active]="ui.screen() === 'settings'" aria-label="Cài đặt" title="Cài đặt" (click)="toggleScreen('settings')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
+        </button>
       </div>
     } @else {
-    <div class="tl-top">
+    <div class="sb-top">
       <button class="tl-new" [disabled]="!workspace.folder()" [title]="workspace.folder() ? '' : 'Mở một thư mục trước'" (click)="startNew()">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         Trò chuyện mới<span class="spacer"></span><span class="kbd">{{ keys.newChat }}</span>
+      </button>
+      <button class="sb-nav" (click)="search()">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
+        <span class="sb-nav-label">Tìm kiếm</span><span class="kbd">{{ keys.search }}</span>
+      </button>
+      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'mission' ? 'page' : null" (click)="toggleScreen('mission')">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
+        <span class="sb-nav-label">Bảng agent</span>
+        @if (waiting(); as n) { <span class="sb-count" [attr.aria-label]="n + ' yêu cầu chờ duyệt'">{{ n }}</span> }
       </button>
     </div>
     <ng-template #row let-t>
@@ -73,22 +86,6 @@ import { runningRows } from './running-group';
       @if (failed()?.id === t.id) { <p class="error-text tl-err">{{ failed()!.message }}</p> }
     </ng-template>
     <nav class="tl-tree" aria-label="Dự án và cuộc trò chuyện">
-      @if (running().rows.length) {
-        <section class="rn-group" aria-label="Đang chạy">
-          <h2 class="rn-heading">Đang chạy · {{ running().rows.length + running().more }}</h2>
-          @for (r of running().rows; track r.id) {
-            <button class="rn-row" [class.rn-child]="r.child"
-              [title]="r.title + ' · ' + r.project + ' · ' + (r.status === 'needs_you' ? 'Cần bạn' : 'Đang chạy')"
-              (click)="ui.openRun(r.open)">
-              <tg-agent-avatar [agent]="r.agent" [size]="20" />
-              <span class="rn-title">{{ r.title }}</span>
-              <span class="rn-dot" [attr.data-status]="r.status" role="img"
-                [attr.aria-label]="r.status === 'needs_you' ? 'Cần bạn' : 'Đang chạy'"></span>
-            </button>
-          }
-          @if (running().more) { <p class="rn-more">+{{ running().more }} nữa</p> }
-        </section>
-      }
       <!-- On the welcome screen its big button opens a folder; a second one here would only repeat it. -->
       @if (workspace.folder() || threads.projects().length || ui.screen() !== 'chat') {
         <div class="tl-group-head">
@@ -138,15 +135,12 @@ import { runningRows } from './running-group';
         </div>
       }
     </nav>
-    <nav class="tl-screens" aria-label="Màn hình">
-      @for (s of screens; track s.id) {
-        <button class="tl-screen" [class.active]="ui.screen() === s.id" [attr.aria-label]="s.label" [title]="s.label" (click)="toggleScreen(s.id)">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="s.icon"/></svg>
-          <span class="tl-screen-label">{{ s.label }}</span>
-          @if (s.id === 'mission' && waiting()) { <span class="dot-badge" aria-hidden="true">{{ waiting() }}</span> }
-        </button>
-      }
-    </nav>
+    <div class="sb-foot">
+      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'settings' ? 'page' : null" (click)="toggleScreen('settings')">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
+        <span class="sb-nav-label">Cài đặt</span>
+      </button>
+    </div>
     }
   `,
 })
@@ -155,17 +149,17 @@ export class ThreadList {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   private readonly runs = inject(RunsService);
-  protected readonly running = computed(() => runningRows(this.runs.runs()));
+  private readonly quickOpen = inject(QuickOpenService);
   protected readonly settingsOpen = signal(false);
   protected readonly meta = AGENT_META;
   protected readonly label = THREAD_STATUS_LABEL;
   protected readonly hidden = signal(new Set<string>());
   protected readonly keys = KEYS;
-  protected readonly screens: { id: Screen; label: string; icon: string }[] = [
-    { id: 'mission', label: 'Bảng agent', icon: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z' },
-    { id: 'usage', label: 'Chi phí', icon: 'M4 20V10M10 20V4M16 20v-7M22 20H2' },
-    { id: 'settings', label: 'Cài đặt', icon: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6' },
-  ];
+  protected readonly icons = {
+    search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',
+    board: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
+  };
 
   /** Ctrl/⌘+N starts a new conversation from anywhere; Ctrl/⌘+B folds the sidebar. */
   @HostListener('window:keydown', ['$event'])
@@ -195,6 +189,12 @@ export class ThreadList {
     const next = new Set(this.hidden());
     if (!next.delete(root)) next.add(root);
     this.hidden.set(next);
+  }
+
+  /** Tìm kiếm: conversations and files, the same box as ⌘K. */
+  protected search(): void {
+    this.ui.closePeek();
+    this.quickOpen.show('all');
   }
 
   protected toggleScreen(id: Screen): void {

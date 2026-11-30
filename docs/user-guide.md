@@ -22,13 +22,12 @@ Màn chào mừng có nút **Mở thư mục dự án…** và, ngay dưới, c�
 
 | Vùng | Nội dung |
 |---|---|
-| Thanh trên | Nút thu gọn thanh bên, tên dự án và nhánh (bấm để gõ đường dẫn), nút **Tệp & thay đổi** |
-| Cột trái | **Trò chuyện mới**, rồi nhóm **Dự án** (nút thư mục bên cạnh để mở thêm dự án) với các cuộc trò chuyện của từng dự án. Trên cùng có nhóm **Đang chạy** liệt kê các lượt đang làm hoặc chờ duyệt ở mọi dự án (bấm để mở). Dưới cùng là **Bảng agent**, **Chi phí**, **Cài đặt**. Thu gọn thành dải biểu tượng bằng ⌘B / Ctrl+B; cửa sổ hẹp hơn 1200 px thì tự thu gọn, ⌘B mở danh sách đè lên khung chat |
+| Thanh trên | Nút thu gọn thanh bên, tên dự án và nhánh (bấm để gõ đường dẫn), tên cuộc trò chuyện, chip **Giả lập** khi chạy thử trong trình duyệt. Bên phải: chi phí của cuộc trò chuyện, nút **…** (xoá cuộc trò chuyện) và nút ẩn/hiện panel; hai nút này chỉ có ở màn chat |
+| Cột trái | **Trò chuyện mới**, **Tìm kiếm** (⌘K / Ctrl+K: cuộc trò chuyện rồi tệp), **Bảng agent** (số bên cạnh là yêu cầu duyệt đang chờ), rồi nhóm **Dự án** (nút thư mục bên cạnh để mở thêm dự án) với các cuộc trò chuyện của từng dự án. Dưới cùng là **Cài đặt** (gồm cả Chi phí ở mục Sử dụng). Thu gọn thành dải biểu tượng bằng ⌘B / Ctrl+B; cửa sổ hẹp hơn 1200 px thì tự thu gọn, ⌘B mở danh sách đè lên khung chat |
 | Giữa | Cuộc trò chuyện và ô chat. Thẻ duyệt luôn ghim ngay trên ô chat |
-| Bên phải | **Tệp & thay đổi**: tab **Thay đổi** (và **So sánh** khi chạy nhiều agent) luôn đứng đầu, sau đó là tệp đang mở; nút thư mục bật/tắt cây tệp, nút × hoặc Esc đóng panel. Mỗi cuộc trò chuyện giữ tab riêng. Tự mở một lần khi có thay đổi đầu tiên; panel nằm cạnh khung chat, không che thẻ duyệt |
-| Thanh dưới | Số agent đang chạy, **hạn mức 5 giờ và 7 ngày** của từng agent, chi phí hôm nay |
+| Bên phải | Panel ba tab: **Agent** (các agent của cuộc trò chuyện, agent con thụt vào; bấm để mở cửa sổ lớn), **Thay đổi** (số tệp agent sửa; tệp, commit, hoàn tác, push; khi chạy nhiều agent có nút **So sánh**), **Tệp** (cây tệp và editor, nút thư mục bật/tắt cây tệp). Bên dưới là ngăn **Terminal \| Log**, thu/mở bằng nút mũi tên, kéo mép trên để đổi cao. Panel chỉ đổi tab khi bạn bấm hoặc mở thứ gì đó: mở tệp (cây tệp, ⌘P) sang **Tệp**, **Xem thay đổi** sang **Thay đổi**. Esc hoặc nút ẩn/hiện panel đóng panel. Mỗi cuộc trò chuyện giữ tab tệp riêng. Tự mở một lần khi có thay đổi đầu tiên; panel nằm cạnh khung chat, không che thẻ duyệt. Ở Bảng agent và Cài đặt panel ẩn |
 
-Số hạn mức do CLI báo: Codex đọc từ log phiên của nó, Claude có số sau lượt chạy đầu. Rê chuột để xem giờ reset và số cập nhật lúc nào.
+**Hạn mức 5 giờ và 7 ngày** của từng agent nằm ở **Cài đặt › Sử dụng**. Số do CLI báo: Codex đọc từ log phiên của nó, Claude có số sau lượt chạy đầu.
 
 Tệp mở từ **Dự án** chỉ đọc; muốn sửa thì giao cho agent. Tệp trong **Bản nháp** sửa được.
 
@@ -105,7 +104,7 @@ Thay đổi của agent là thay đổi git bình thường, không phải duy�
   - **Bạn tự sửa**: tệp bạn đã đổi trước khi agent bắt đầu, mặc định không chọn.
 - **Commit N tệp** chỉ commit các tệp được chọn. Phần bạn đã tự stage ở tệp khác vẫn giữ nguyên.
 - **↶** ở mỗi tệp, hoặc **Hoàn tác tất cả**, trả tệp về đúng như trước khi agent sửa (không về commit cuối), nên phần bạn sửa dở trước đó không mất. Tệp agent tạo mới bị xoá.
-- Bấm một tệp để mở trong editor; dòng agent sửa có vạch màu. Giữ hay bỏ là theo cả tệp, không theo từng đoạn.
+- Bấm một tệp để mở trong editor (panel chuyển sang tab **Tệp**); dòng agent sửa có vạch màu. Giữ hay bỏ là theo cả tệp, không theo từng đoạn.
 - Khi agent đang sửa, tab vẫn xem được nhưng Commit và Hoàn tác bị khoá.
 - Bản nháp: **Áp vào thư mục** đưa toàn bộ thay đổi vào code thật một lần, rồi Commit.
 - **Bỏ bản nháp** khi không cần nữa, hoặc xoá cả cuộc trò chuyện ở cột trái.
@@ -113,7 +112,7 @@ Thay đổi của agent là thay đổi git bình thường, không phải duy�
 
 ### Terminal
 
-Khung dưới của panel phải có hai tab: **Terminal** và **Log**. Mỗi cuộc trò chuyện có một terminal riêng (zsh/bash trên macOS, PowerShell trên Windows), mở ở đúng thư mục agent đang làm: bản nháp nếu làm trong bản nháp, thư mục dự án nếu làm thẳng. Đổi cuộc trò chuyện thì terminal đổi theo, terminal cũ vẫn chạy ngầm. Shell thoát thì bấm **Mở lại**. Xoá cuộc trò chuyện thì terminal của nó đóng theo.
+Ngăn dưới của panel phải có hai tab: **Terminal** và **Log**, dùng được ở cả ba tab trên. Thu ngăn lại không tắt terminal: mở lại vẫn thấy đúng màn hình và lệnh đang chạy. Mỗi cuộc trò chuyện có một terminal riêng (zsh/bash trên macOS, PowerShell trên Windows), mở ở đúng thư mục agent đang làm: bản nháp nếu làm trong bản nháp, thư mục dự án nếu làm thẳng. Đổi cuộc trò chuyện thì terminal đổi theo, terminal cũ vẫn chạy ngầm. Shell thoát thì bấm **Mở lại**. Xoá cuộc trò chuyện thì terminal của nó đóng theo.
 
 ### Thiết lập dự án: script chuẩn bị và lệnh kiểm tra
 
@@ -146,7 +145,7 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 - **reported**: chi phí do CLI tự báo (Claude Code). **estimated**: token × bảng giá bạn nhập. **chưa có giá**: chỉ có token.
 - **Bảng giá** (USD / 1 triệu token): giá mới áp dụng từ lúc bấm, lượt cũ giữ giá cũ. Đánh dấu *Áp dụng cho cả các lượt trước* để định giá dữ liệu cũ chưa có giá.
 - **Ngân sách**: mỗi task và mỗi ngày. Vượt mức task thì run đó dừng; chạm mức ngày thì mọi run dừng và không giao việc mới được. Nhiều agent chỉ báo chi phí khi xong, nên việc dừng chỉ xảy ra khi đã có số.
-- **Hạn mức gói** (5 giờ, 7 ngày) ở thanh dưới cùng: Claude đọc bằng lệnh `/usage` của Claude Code (không tốn token) lúc mở app và mỗi 5 phút; Codex đọc từ nhật ký phiên của Codex, cả khi bạn chạy Codex ngoài app. Bấm vào số để cập nhật ngay. Với gói Pro/Max, "chi phí" chỉ là giá API quy đổi; phần bị trừ thật là hạn mức gói.
+- **Hạn mức gói** (5 giờ, 7 ngày) ở **Cài đặt › Sử dụng**: Claude đọc bằng lệnh `/usage` của Claude Code (không tốn token) lúc mở app và mỗi 5 phút; Codex đọc từ nhật ký phiên của Codex, cả khi bạn chạy Codex ngoài app. Bấm vào số để cập nhật ngay. Với gói Pro/Max, "chi phí" chỉ là giá API quy đổi; phần bị trừ thật là hạn mức gói.
 
 ## 10. Kết nối: MCP và Skills
 
@@ -170,7 +169,7 @@ Mỗi task Sửa code nhận thêm một MCP server `tg-bridge` do TG Studio cun
 **Agent con.** Khi task có phần làm độc lập được, agent đang làm (ví dụ Claude) có thể tự giao phần đó cho Codex hoặc một Claude khác:
 
 - Ở **Tự làm**, agent tự chia việc, tự giao, tự đợi và tự gộp kết quả, không hỏi gì. Ở **Hỏi trước**, app hiện thẻ "Giao cho Codex: …" để bạn cho phép. Ở **Chỉ hỏi** không giao được.
-- Mỗi agent con là một dòng lồng trong tin nhắn của agent đã giao: avatar, việc được giao, trạng thái, thời gian, chi phí và bước đang làm. Bấm vào dòng để mở khung nhật ký trực tiếp ngay trong chat; mỗi tin nhắn chỉ mở một khung, mở cái khác thì cái trước gập lại, và agent con xong thì khung tự gập về dòng tóm tắt. Nút **Mở to** mở cửa sổ lớn với danh sách agent, nhật ký, tệp thay đổi và việc được giao; **Ghim xuống khung dưới** lọc tab Log chỉ còn agent đó. Có nút **Dừng** khi đang chạy. Dừng agent cha thì các agent con cũng dừng. Subagent mà Claude tự mở cũng hiện thành dòng như vậy, nhưng không có nút Dừng riêng: dừng Claude thì subagent dừng theo.
+- Mỗi agent con là một dòng lồng trong tin nhắn của agent đã giao: avatar, việc được giao, trạng thái, thời gian, chi phí và bước đang làm. Bấm vào dòng để mở khung nhật ký trực tiếp ngay trong chat; mỗi tin nhắn chỉ mở một khung, mở cái khác thì cái trước gập lại, và agent con xong thì khung tự gập về dòng tóm tắt. Nút **Mở to** mở cửa sổ lớn với danh sách agent, nhật ký, tệp thay đổi và việc được giao; **Ghim xuống khung dưới** lọc tab Log ở ngăn dưới của panel phải chỉ còn agent đó. Có nút **Dừng** khi đang chạy. Dừng agent cha thì các agent con cũng dừng. Subagent mà Claude tự mở cũng hiện thành dòng như vậy, nhưng không có nút Dừng riêng: dừng Claude thì subagent dừng theo.
 - Agent con làm trong bản nháp riêng chụp từ thư mục của agent cha, nên không đè tệp agent cha đang sửa. Xong việc, các tệp của nó được gộp về thư mục của agent cha (gộp từng dòng khi cả hai cùng sửa một tệp) và hiện trong tab Thay đổi như mọi thay đổi khác. Tệp xung đột thì agent cha tự gộp; dòng của agent con ghi rõ tệp nào.
 - Tối đa 3 agent con chạy cùng lúc; agent con không giao tiếp được cho agent khác. Agent chưa cài thì agent cha tự làm phần đó.
 - Subagent có sẵn của Claude Code (khi Claude tự chia việc bằng tool Task/Agent) cũng hiện thành dòng lồng như vậy, thay vì trộn vào nhật ký của Claude.

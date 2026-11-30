@@ -43,7 +43,7 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
       effects.push({ kind: 'track', update: dataOf(e), at: e.atMs });
       // Claude's Chỉ hỏi is a task: its plan arrives as the tool call that writes it.
       const proposal = run.perm === 'read' ? toolProposal(run.agent, dataOf(e)) : null;
-      return { ...run, task: true, ...(proposal ? { proposal } : {}), lines: applyTool(run.lines, dataOf(e)).slice(-MAX_LINES) };
+      return { ...run, task: true, ...(proposal ? { proposal } : {}), lines: applyTool(run.lines, dataOf(e), e.atMs).slice(-MAX_LINES) };
     }
     case 'plan': {
       const entries = dataOf(e)['entries'];
@@ -171,7 +171,7 @@ const ADAPTER_TIMING = /^\[session\/[\w-]+\] sessionId=\S+/;
 const INFO_NOTE = /^(Đang chuẩn bị adapter|Đang thu gọn phiên cũ|◇ kiro )/;
 
 /** A tool call has one console line, updated in place as its status changes. */
-function applyTool(lines: ConsoleLine[], update: Json): ConsoleLine[] {
+function applyTool(lines: ConsoleLine[], update: Json, atMs?: number): ConsoleLine[] {
   const id = update['toolCallId'];
   if (typeof id !== 'string') return lines;
   const key = `tool:${id}`;
@@ -189,11 +189,16 @@ function applyTool(lines: ConsoleLine[], update: Json): ConsoleLine[] {
   const diff = miniDiff(update, 6, previous?.diff) ?? previous?.diff;
   // Older title-only events retain the original ConsoleLine shape.
   const rich = previous?.head || hasName || head.arg !== null || result || diff;
+  const time = typeof atMs === 'number' && Number.isFinite(atMs) ? atMs : undefined;
+  const at = index < 0 ? time : previous?.at;
+  const end = (status === 'completed' || failed) && previous?.end === undefined ? time : previous?.end;
   const line: ConsoleLine = {
     key, label, text: `› ${label}${suffix}`, tone: failed ? 'error' : 'tool',
     ...(rich ? { head: { name: tool, arg: head.arg ?? previous?.head?.arg ?? null } } : {}),
     ...(result ? { result } : {}),
     ...(diff ? { diff } : {}),
+    ...(at !== undefined ? { at } : {}),
+    ...(end !== undefined ? { end } : {}),
   };
   if (index < 0) return [...lines, line];
   return lines.map((l, i) => (i === index ? line : l));

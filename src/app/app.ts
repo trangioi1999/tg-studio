@@ -1,6 +1,6 @@
 import { ThemeService } from './services/app/theme.service';
 import { CheckService } from './services/runs/check.service';
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { AgentsService } from './services/agents/agents.service';
 import { BudgetService } from './services/usage/budget.service';
 import { DiagnosticsService } from './services/app/diagnostics.service';
@@ -11,10 +11,9 @@ import { AgentPanel } from './features/chat/agent-panel';
 import { AgentBoard } from './features/monitor/agent-board';
 import { Settings } from './features/settings/settings';
 import { SidePanel } from './layout/side-panel';
-import { StatusBar } from './layout/status-bar';
+import { Notices } from './layout/notices';
 import { ThreadList } from './layout/thread-list';
 import { TitleBar } from './layout/title-bar';
-import { UsageScreen } from './features/usage/usage-screen';
 import { Splitter } from './shared/ui/splitter';
 import { QuickOpen } from './features/files/quick-open';
 import { AgentWindow } from './features/chat/agent-window/agent-window';
@@ -22,7 +21,7 @@ import { LayoutService } from './services/app/layout';
 
 @Component({
   selector: 'app-root',
-  imports: [TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, UsageScreen, Settings, StatusBar, Splitter, QuickOpen, AgentWindow],
+  imports: [TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow],
   templateUrl: './app.html',
 })
 export class App {
@@ -43,6 +42,15 @@ export class App {
     // Show the code panel once per conversation, when its first changes appear. Closing it stays closed.
     const runs = inject(RunsService);
     const workspace = inject(WorkspaceService);
+    // Plan limits: a window can reset, and another CLI session can spend, while nothing runs here.
+    const timer = setInterval(() => void runs.refreshLimits(), 60_000);
+    // Coming back to the app after using a CLI elsewhere: the numbers may be stale.
+    const onFocus = () => void runs.refreshLimits();
+    window.addEventListener('focus', onFocus);
+    inject(DestroyRef).onDestroy(() => {
+      clearInterval(timer);
+      window.removeEventListener('focus', onFocus);
+    });
     const shown = new Set<string>();
     effect(() => {
       const run = runs.selected();

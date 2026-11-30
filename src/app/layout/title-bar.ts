@@ -7,10 +7,13 @@ import { costOf } from '../services/usage/pricing';
 import { RunsService } from '../services/runs/runs.service';
 import { UiService } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
+import { ThreadsService } from '../services/runs/threads.service';
+import { errorText } from '../shared/utils/errors';
 
 /**
- * The app's own title bar: project, branch and conversation on the left, cost and the
- * side panel toggle on the right, then the window buttons (Windows and Linux).
+ * The app's own title bar: project, branch and conversation on the left; on the right the cost,
+ * the conversation's `…` menu and the side panel toggle (chat only), then the window buttons
+ * (Windows and Linux).
  */
 @Component({
   selector: 'tg-title-bar',
@@ -47,10 +50,34 @@ import { WorkspaceService } from '../services/workspace.service';
         </nav>
       }
       @if (workspace.folderError(); as e) { <span class="error-text ellipsis" role="alert" [title]="e">{{ e }}</span> }
+      @if (mock) { <span class="tb-chip" title="Chế độ giả lập: mở bằng npm run dev để chạy agent thật">Giả lập</span> }
       <span class="spacer" data-tauri-drag-region></span>
       @if (cost(); as c) { <span class="tb-cost mono" title="Chi phí của cuộc trò chuyện này">{{ c }}</span> }
+      @if (threadId(); as id) {
+        <div class="tb-more">
+          <button class="icon-btn" aria-label="Thao tác cuộc trò chuyện" title="Thao tác cuộc trò chuyện" aria-haspopup="menu"
+            [attr.aria-expanded]="menuOpen()" (click)="toggleMenu()">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="5" cy="12" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/></svg>
+          </button>
+          @if (menuOpen()) {
+            <div class="tb-menu-scrim" (pointerdown)="closeMenu()"></div>
+            <div class="tb-menu" role="menu" aria-label="Thao tác cuộc trò chuyện" (keydown.escape)="closeMenu()">
+              @if (confirming()) {
+                <p class="tb-menu-note">{{ confirmText() }}</p>
+                @if (failed(); as f) { <p class="error-text tb-menu-note" role="alert">{{ f }}</p> }
+                <div class="tb-menu-actions">
+                  <button class="btn ghost sm" (click)="closeMenu()">Huỷ</button>
+                  <button class="btn danger sm" [disabled]="removing()" (click)="remove(id)">Xoá</button>
+                </div>
+              } @else {
+                <button class="tb-menu-item" role="menuitem" (click)="confirming.set(true)">Xoá cuộc trò chuyện…</button>
+              }
+            </div>
+          }
+        </div>
+      }
       @if (ui.screen() === 'chat') {
-        <button class="icon-btn" [class.on]="ui.sideOpen()" [attr.aria-pressed]="ui.sideOpen()" aria-label="Tệp và thay đổi" title="Tệp và thay đổi" (click)="ui.sideOpen.set(!ui.sideOpen())">
+        <button class="icon-btn" [class.on]="ui.sideOpen()" [attr.aria-pressed]="ui.sideOpen()" aria-label="Panel" [title]="ui.sideOpen() ? 'Ẩn panel' : 'Hiện panel'" (click)="ui.sideOpen.set(!ui.sideOpen())">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M15 4v16"/></svg>
         </button>
       }
@@ -70,6 +97,7 @@ export class TitleBar {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   protected readonly isMac = IS_MAC;
+  protected readonly mock = this.backend.mode === 'mock';
   protected readonly keys = KEYS;
   protected readonly editing = signal(false);
   protected readonly draft = signal('');
@@ -91,6 +119,46 @@ export class TitleBar {
     const tok = all.reduce((n, x) => n + x.usage!.inputTokens + x.usage!.cachedInputTokens + x.usage!.outputTokens, 0);
     return `${fmtUsd(usd)} · ${fmtTokens(tok)} tok`;
   });
+
+  private readonly threads = inject(ThreadsService);
+  protected readonly menuOpen = signal(false);
+  protected readonly confirming = signal(false);
+  protected readonly removing = signal(false);
+  protected readonly failed = signal<string | null>(null);
+  /** The open conversation, which the `…` menu acts on. Deleting is all `ThreadsService` offers. */
+  protected readonly threadId = computed(() => (this.ui.screen() === 'chat' ? (this.runs.selected()?.thread ?? null) : null));
+
+  /** Only a draft loses work; changes made in the folder itself stay there. */
+  protected confirmText(): string {
+    const id = this.threadId();
+    const drafts = this.runs.runs().some((r) => r.thread === id && r.task && r.perm !== 'read' && r.place !== 'direct');
+    return drafts ? 'Xoá cuộc trò chuyện? Bản nháp chưa nhận sẽ mất.' : 'Xoá cuộc trò chuyện? Code của bạn giữ nguyên.';
+  }
+
+  protected toggleMenu(): void {
+    if (this.menuOpen()) return this.closeMenu();
+    this.confirming.set(false);
+    this.failed.set(null);
+    this.menuOpen.set(true);
+  }
+
+  protected closeMenu(): void {
+    this.menuOpen.set(false);
+    this.confirming.set(false);
+  }
+
+  protected async remove(id: string): Promise<void> {
+    this.removing.set(true);
+    this.failed.set(null);
+    try {
+      await this.threads.remove(id);
+      this.closeMenu();
+    } catch (e) {
+      this.failed.set(errorText(e));
+    } finally {
+      this.removing.set(false);
+    }
+  }
 
   protected win(action: 'minimize' | 'maximize' | 'close'): void {
     void this.backend.windowAction(action).catch((e) => console.warn('Không điều khiển được cửa sổ', e));

@@ -41,9 +41,10 @@ export class UsageState {
   readonly error = signal<string | null>(null);
   readonly saved = signal<string | null>(null);
   readonly busy = signal(false);
-  /** Prices and budgets live in Cài đặt. */
+  /** Prices and budgets sit below the ledger, in the same Cài đặt › Sử dụng tab. */
   openPrices(): void {
-    this.ui.openSettings('prices');
+    this.ui.openSettings('usage');
+    setTimeout(() => document.getElementById('set-prices')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   readonly backfill = signal(false);
   readonly draftTask = signal<string | null>(null);
