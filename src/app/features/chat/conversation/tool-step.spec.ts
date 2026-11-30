@@ -185,7 +185,7 @@ describe('Dòng công cụ CLI', () => {
   });
   it('giữ cấu trúc dòng cũ khi event chỉ có tiêu đề', () => {
     const run = applyEvent(base(), { runId: 'r', agent: 'claude', kind: 'tool', atMs: 0, line: null, usage: null, code: null, data: { toolCallId: 't', title: 'Chạy test', status: 'completed' } }, { stopping: false }).run;
-    expect(run.lines).toEqual([{ key: 'tool:t', label: 'Chạy test', text: '› Chạy test ✓', tone: 'tool' }]);
+    expect(run.lines).toEqual([{ key: 'tool:t', label: 'Chạy test', text: '› Chạy test ✓', tone: 'tool', at: 0, end: 0 }]);
   });
   it('hiện ba bước cuối, gộp hai bước trước và giữ title đầy đủ', async () => {
     TestBed.configureTestingModule({ providers: [{ provide: ChatState, useValue: { runs: { now: () => 1 } } }] });
