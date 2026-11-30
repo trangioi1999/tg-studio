@@ -1,16 +1,22 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { AccountLimits, LimitWindow } from '../../core/protocol';
+import { AccountLimits, AgentId, LimitWindow } from '../../core/protocol';
+import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 
-/** Plan limits (Claude Pro/Max, Codex) as a card on the cost screen. */
+/** Agents with a known source of plan limits. Gemini has none yet. */
+const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
+
+/** Plan limits (Claude Pro/Max, Codex, Kiro) as a card in Cài đặt › Sử dụng. */
 @Component({
   selector: 'tg-usage-panel',
   host: { class: 'pg-card cost-limits' },
   imports: [AgentAvatar],
   template: `
-    <div class="pg-card-head"><h2>Hạn mức gói</h2></div>
+    <div class="pg-card-head"><h2>Hạn mức gói</h2>
+      <button class="btn ghost sm" [disabled]="runs.refreshingLimits()" (click)="runs.refreshLimits(true)">{{ runs.refreshingLimits() ? 'Đang đọc…' : 'Cập nhật' }}</button>
+    </div>
     <div class="limits">
       @for (l of limits(); track l.agent) {
         <div class="limit-agent">
@@ -38,7 +44,19 @@ import { AgentAvatar } from '../../shared/ui/agent-avatar';
             </div>
           }
         </div>
-      } @empty {
+      }
+      @for (m of missing(); track m.agent) {
+        <div class="limit-agent">
+          <div class="limit-title">
+            <tg-agent-avatar [agent]="m.agent" [size]="16" />
+            <span>{{ meta[m.agent].name }}</span>
+            <span class="spacer"></span>
+            <span class="dim">{{ runs.refreshingLimits() ? 'đang đọc…' : 'chưa có số' }}</span>
+          </div>
+          <p class="dim limit-reset">{{ m.note }}</p>
+        </div>
+      }
+      @if (!limits().length && !missing().length) {
         <p class="dim pad">Chưa có số liệu hạn mức. Hạn mức gói Claude Pro/Max (5 giờ và 7 ngày) hiện sau một lượt chạy Claude ở chế độ <strong>Chỉ đọc</strong>. Chế độ Sửa code (qua adapter ACP) hiện chưa nhận được số này. Đăng nhập Claude bằng API key thì không có hạn mức gói, chỉ có chi phí.</p>
       }
     </div>
@@ -47,6 +65,7 @@ import { AgentAvatar } from '../../shared/ui/agent-avatar';
 })
 export class UsagePanel implements OnDestroy {
   protected readonly runs = inject(RunsService);
+  private readonly agents = inject(AgentsService);
   protected readonly meta = AGENT_META;
 
   /** Re-render "x phút trước" once a minute. */
@@ -54,6 +73,15 @@ export class UsagePanel implements OnDestroy {
   private readonly timer = setInterval(() => this.now.set(Date.now()), 60_000);
   protected readonly limits = computed(() =>
     AGENT_IDS.map((a) => this.runs.limits()[a]).filter((l): l is AccountLimits => !!l && l.windows.length > 0));
+  /** Installed agents with a known source of limits but no number yet: say so, with the last error. */
+  protected readonly missing = computed(() => {
+    const installed = new Set<AgentId>(this.agents.agents().filter((a) => a.path).map((a) => a.id));
+    return LIMIT_SOURCES.filter((a) => installed.has(a) && !this.runs.limits()[a]?.windows.length).map((agent) => {
+      const error = this.runs.limitErrors()[agent];
+      const fallback = agent === 'claude' ? 'Chưa đọc được hạn mức từ Claude Code.' : agent === 'kiro' ? 'Chưa đọc được credit của gói từ Kiro CLI (lệnh /usage).' : 'Số hạn mức có sau lượt chạy đầu tiên của agent này.';
+      return { agent, note: error ? `Lần đọc gần nhất lỗi: ${error}` : fallback };
+    });
+  });
 
   ngOnDestroy(): void {
     clearInterval(this.timer);

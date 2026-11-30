@@ -47,6 +47,7 @@ import { WorkspaceService } from '../services/workspace.service';
         </nav>
       }
       @if (workspace.folderError(); as e) { <span class="error-text ellipsis" role="alert" [title]="e">{{ e }}</span> }
+      @if (mock) { <span class="tb-chip" title="Chế độ giả lập: mở bằng npm run dev để chạy agent thật">Giả lập</span> }
       <span class="spacer" data-tauri-drag-region></span>
       @if (cost(); as c) { <span class="tb-cost mono" title="Chi phí của cuộc trò chuyện này">{{ c }}</span> }
       @if (ui.screen() === 'chat') {
@@ -70,6 +71,7 @@ export class TitleBar {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   protected readonly isMac = IS_MAC;
+  protected readonly mock = this.backend.mode === 'mock';
   protected readonly keys = KEYS;
   protected readonly editing = signal(false);
   protected readonly draft = signal('');

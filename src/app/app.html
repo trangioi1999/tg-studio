@@ -6,7 +6,6 @@
     @if (!ui.sidebarCollapsed() && !ui.narrow()) { <tg-splitter pane="sidebar" /> }
     @switch (ui.screen()) {
       @case ('mission') { <tg-agent-board class="center screen" /> }
-      @case ('usage') { <tg-usage-screen class="center screen" /> }
       @case ('settings') { <tg-settings class="center screen" /> }
       @default {
         <tg-agent-panel class="center chat" />
@@ -15,7 +14,7 @@
     <!-- Stays alive while closed: it keeps files and diffs fresh and follows the agent. -->
     <tg-side-panel class="side" [class.closed]="ui.screen() !== 'chat' || !ui.sideOpen()" />
   </div>
-  <tg-status-bar />
+  <tg-notices />
   <tg-quick-open />
   <tg-agent-window />
 </div>

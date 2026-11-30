@@ -36,9 +36,9 @@ describe('UiService sidebar', () => {
 
   it('opens Cài đặt on the asked tab', () => {
     const ui = setup();
-    ui.openSettings('prices');
+    ui.openSettings('usage');
     expect(ui.screen()).toBe('settings');
-    expect(ui.settingsTab()).toBe('prices');
+    expect(ui.settingsTab()).toBe('usage');
   });
 
   it('folds the file tree in a narrow code panel unless the user asks for it', () => {
