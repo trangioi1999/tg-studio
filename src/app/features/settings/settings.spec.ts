@@ -5,6 +5,8 @@ import { UiService } from '../../services/app/ui.service';
 import { DiagnosticsService } from '../../services/app/diagnostics.service';
 import { VersionService } from '../../services/app/version.service';
 import { Settings } from './settings';
+import { I18nService } from '../../services/app/i18n.service';
+import { setLang } from '../../i18n/translate';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
 import { AgentsService } from '../../services/agents/agents.service';
@@ -66,7 +68,7 @@ describe('Settings sections', () => {
     backend = new MockBackend();
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
   });
-  afterEach(() => { TestBed.resetTestingModule(); localStorage.clear(); });
+  afterEach(() => { TestBed.resetTestingModule(); localStorage.clear(); setLang('vi'); document.documentElement.lang = 'vi'; });
   async function open(tab: 'general' | 'usage' | 'about') {
     await TestBed.inject(AgentsService).refresh();
     TestBed.inject(UiService).openSettings(tab);
@@ -130,5 +132,20 @@ describe('Settings sections', () => {
     backend.latestVersion = () => Promise.reject(new Error('Không kết nối được GitHub để kiểm tra bản mới.'));
     check().click(); await new Promise((r) => setTimeout(r)); fixture.detectChanges();
     expect(check().title).toContain('Không kiểm tra được bản mới: Không kết nối được GitHub');
+  });
+  it('Chung offers three languages and switches at once, without recreating the screen', async () => {
+    const { root, fixture } = await open('general');
+    const group = root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')!;
+    const options = [...group.querySelectorAll('button')];
+    expect(options.map((b) => b.textContent?.trim())).toEqual(['Theo hệ thống', 'Tiếng Việt', 'English']);
+    expect(options.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    const section = root.querySelector('section[aria-label="Chung"]');
+    options[2].click(); TestBed.tick(); fixture.detectChanges();
+    expect(TestBed.inject(I18nService).pref()).toBe('en');
+    expect(localStorage.getItem('tg.lang')).toBe('en');
+    expect(root.querySelector('section[aria-label="General"]')).toBe(section);
+    expect(root.querySelector('.set-pane h2')?.textContent).toBe('Language');
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('General');
+    expect(root.querySelector('[role="group"][aria-label="Language"] button[aria-pressed="true"]')?.textContent?.trim()).toBe('English');
   });
 });

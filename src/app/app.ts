@@ -1,4 +1,5 @@
 import { ThemeService } from './services/app/theme.service';
+import { I18nService } from './services/app/i18n.service';
 import { CheckService } from './services/runs/check.service';
 import { Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { AgentsService } from './services/agents/agents.service';
@@ -32,6 +33,8 @@ export class App {
 
   constructor() {
     inject(ThemeService);
+    // Applies the language choice before the first render.
+    inject(I18nService);
     // Detect CLIs at startup: the composer needs them whatever screen is open.
     void inject(AgentsService).refresh();
     // Loads prices and budgets, and enforces budgets from the start.
