@@ -49,7 +49,7 @@ import { UiService } from '../../../services/app/ui.service';
     }
     <!-- In a project the composer's agent picker already says which agents work: list only those that need something. -->
     @if (chat.workspace.folder() && !chat.pending() && !attention().length && ready().length) {
-      <p class="dim home-agents-line">{{ ready().length }} agent sẵn sàng · <button class="link" (click)="ui.openSettings('agents')">Xem trong Cài đặt</button></p>
+      <p class="dim home-agents-line">{{ ready().length }} agent sẵn sàng<span aria-hidden="true">·</span><button class="link" (click)="ui.openSettings('agents')">Xem trong Cài đặt</button></p>
     }
     @if (showList()) {
     <section class="home-agents" aria-label="Agent trên máy">
