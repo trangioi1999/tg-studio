@@ -30,10 +30,8 @@ const LABEL: Record<MascotPose, string> = {
   selector: 'tg-mascot',
   template: `<span class="mascot" [attr.data-pose]="pose()" [attr.data-lead]="lead() ? '' : null"
     [style.width.px]="size()" [style.height.px]="size()" role="img" [attr.aria-label]="label()">
-    @for (p of [pose()]; track p) {
-      <span class="mascot-strip" [style.background-image]="image()" [style.animation-duration]="duration()"
-        (animationiteration)="finishWave()" (animationend)="finishWave()" aria-hidden="true"></span>
-    }
+    <span class="mascot-strip" [style.background-image]="image()" [style.animation-duration]="duration()"
+      (animationiteration)="finishWave()" (animationend)="finishWave()" aria-hidden="true"></span>
   </span>`,
 })
 export class Mascot {
