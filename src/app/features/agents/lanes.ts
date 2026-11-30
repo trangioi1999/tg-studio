@@ -67,12 +67,12 @@ function stepText(l: ConsoleLine): string {
   return l.text.replace(/^›\s*/, '');
 }
 
-function laneOf(run: Run, depth: 0 | 1, now: number): Lane {
+function laneOf(run: Run, depth: 0 | 1, now: number, lastEvent: number | undefined): Lane {
   const step = run.lines.filter(isStep).at(-1);
   const label = run.status === 'running' && run.permissions.length ? 'chờ duyệt' : RUN_STATUS_LABEL[run.status];
   return {
     runId: run.id, agent: run.agent, task: run.prompt, depth, sub: isSubagent(run),
-    state: mascotPose(run, { now }).pose, label, now: step ? stepText(step) : '', startedAt: run.startedAt,
+    state: mascotPose(run, { now, lastEvent }).pose, label, now: step ? stepText(step) : '', startedAt: run.startedAt,
     segs: segsOf(run),
     log: run.lines.filter((l) => l.tone !== 'muted' && l.tone !== 'ok' && l.text.trim()).map((l) => l.text),
   };
@@ -82,7 +82,8 @@ function laneOf(run: Run, depth: 0 | 1, now: number): Lane {
  * The lanes of a conversation on one time axis: every run of `thread`, each child right after
  * the run that started it (a subagent too, even when it reached the list first).
  */
-export function laneRows(runs: Run[], thread: string, now: number): { lanes: Lane[]; from: number; to: number } {
+/** `lastEvent`: `RunsService.lastEvent()`, so a lane's cat only thinks when its run has really gone quiet. */
+export function laneRows(runs: Run[], thread: string, now: number, lastEvent: Record<string, number> = {}): { lanes: Lane[]; from: number; to: number } {
   const mine = runs.filter((r) => r.thread === thread).sort((a, b) => a.startedAt - b.startedAt);
   const ids = new Set(mine.map((r) => r.id));
   const lanes: Lane[] = [];
@@ -90,7 +91,7 @@ export function laneRows(runs: Run[], thread: string, now: number): { lanes: Lan
   const place = (r: Run, depth: 0 | 1) => {
     if (placed.has(r.id)) return;
     placed.add(r.id);
-    lanes.push(laneOf(r, depth, now));
+    lanes.push(laneOf(r, depth, now, lastEvent[r.id]));
     for (const c of mine) if (parentOf(c) === r.id) place(c, 1);
   };
   for (const r of mine) {

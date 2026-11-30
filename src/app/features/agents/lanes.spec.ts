@@ -27,6 +27,12 @@ describe('tool step times', () => {
 });
 
 describe('laneRows', () => {
+  it('a running lane only thinks when its run has really gone quiet', () => {
+    const r = run({ lines: [{ key: 'm', text: 'Đang viết', tone: 'text' } as ConsoleLine] });
+    const now = 1000 + 120_000;
+    expect(laneRows([r], 't', now, { r: now - 1000 }).lanes[0].state).toBe('typing');
+    expect(laneRows([r], 't', now).lanes[0].state).toBe('thinking');
+  });
   it('puts children right after their parent, even a subagent listed first', () => {
     const runs = [
       run({ id: 'p~1', startedAt: 1500, parent: 'p' }),
