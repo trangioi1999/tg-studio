@@ -42,33 +42,36 @@ pub struct Composites(Mutex<HashMap<String, (PathBuf, Worktree)>>);
 
 /// Applies each picked hunk, in order, to a new worktree at the sources' common base.
 /// Any hunk that does not apply removes the composite and names the hunk.
-pub fn compose(repo: &Path, id: &str, sources: &HashMap<String, Worktree>, picks: &[Pick]) -> Result<Worktree, String> {
-    if picks.is_empty() { return Err("Hãy chọn ít nhất một thay đổi để ghép.".into()); }
+pub fn compose(repo: &Path, id: &str, sources: &HashMap<String, Worktree>, picks: &[Pick]) -> Result<Worktree, AppError> {
+    if picks.is_empty() { return Err(nothing_picked()); }
     let mut bases = sources.values().map(|w| w.base.as_str());
-    let base = bases.next().ok_or("Không có bản nào để ghép.")?;
-    if bases.any(|b| b != base) { return Err("Các bản không cùng commit gốc nên không ghép được.".into()); }
+    let base = bases.next().ok_or_else(|| app_err!("workspace.composeNoSource", "Không có bản nào để ghép."))?;
+    if bases.any(|b| b != base) { return Err(app_err!("workspace.composeBaseMismatch", "Các bản không cùng commit gốc nên không ghép được.")); }
     // Read every patch first: a missing hunk should not leave a half-built worktree behind.
     let patches = picks.iter().map(|p| {
-        let wt = sources.get(&p.run_id).ok_or_else(|| format!("Không tìm thấy lượt chạy {}.", p.run_id))?;
+        let wt = sources.get(&p.run_id).ok_or_else(|| app_err!("workspace.runNotFound", "Không tìm thấy lượt chạy {id}.", id = &p.run_id))?;
         diff::selected_patch(wt, &p.path, &p.hunk_id).map(|patch| (p, patch))
-    }).collect::<Result<Vec<_>, String>>()?;
-    let wt = worktree::create_at(repo, "mix", "ban-ghep", id, Some(base))?;
+    }).collect::<Result<Vec<_>, AppError>>()?;
+    let wt = worktree::create_at_coded(repo, "mix", "ban-ghep", id, Some(base))?;
     for (pick, patch) in patches {
         if let Err(e) = worktree::git(&wt.path, &["apply", "--recount"], Some(patch.as_bytes())) {
             let _ = worktree::remove(repo, &wt, true);
-            return Err(format!("Thay đổi ở {} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa). {e}", pick.path));
+            return Err(app_err!("workspace.composeConflict", "Thay đổi ở {path} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa). {detail}", path = &pick.path, detail = e));
         }
     }
     Ok(wt)
 }
 
 /// Runs the user's own command (e.g. `npm test`) through the system shell in `cwd`.
-pub async fn run_check(cwd: &Path, command: &str) -> Result<CheckResult, String> {
+pub async fn run_check(cwd: &Path, command: &str) -> Result<CheckResult, AppError> {
     super::hooks::run_script(cwd, command, &[], CHECK_TIMEOUT).await
 }
 
-fn get(state: &Composites, id: &str) -> Result<(PathBuf, Worktree), String> {
-    state.0.lock().map_err(|_| "Không đọc được bản ghép.")?.get(id).cloned().ok_or_else(|| "Bản ghép không còn. Hãy tạo lại.".into())
+fn nothing_picked() -> AppError { app_err!("workspace.composeEmpty", "Hãy chọn ít nhất một thay đổi để ghép.") }
+
+fn get(state: &Composites, id: &str) -> Result<(PathBuf, Worktree), AppError> {
+    state.0.lock().map_err(|_| app_err!("workspace.compositeReadFailed", "Không đọc được bản ghép."))?
+        .get(id).cloned().ok_or_else(|| app_err!("workspace.compositeGone", "Bản ghép không còn. Hãy tạo lại."))
 }
 
 #[tauri::command(async)]
@@ -77,23 +80,23 @@ pub fn compose_runs(store: State<'_, Store>, state: State<'_, Composites>, picks
     let mut sources = HashMap::new();
     for pick in &picks {
         if sources.contains_key(&pick.run_id) { continue; }
-        let (r, wt) = store.run_worktree(&pick.run_id).map_err(|e| format!("Không tìm thấy bản nháp của lượt chạy: {e}"))?;
-        if repo.as_ref().is_some_and(|known| known != &r) { return Err("Các bản thuộc những repo khác nhau.".into()); }
+        let (r, wt) = store.run_worktree(&pick.run_id).map_err(|e| app_err!("workspace.runDraftMissing", "Không tìm thấy bản nháp của lượt chạy: {detail}", detail = e))?;
+        if repo.as_ref().is_some_and(|known| known != &r) { return Err(app_err!("workspace.composeRepoMismatch", "Các bản thuộc những repo khác nhau.")); }
         repo = Some(r);
         sources.insert(pick.run_id.clone(), wt);
     }
-    let repo = repo.ok_or("Hãy chọn ít nhất một thay đổi để ghép.")?;
+    let repo = repo.ok_or_else(nothing_picked)?;
     let id = uuid::Uuid::new_v4().to_string();
     let wt = compose(&repo, &id, &sources, &picks)?;
     let files = diff::pending(&wt)?;
-    state.0.lock().map_err(|_| "Không lưu được bản ghép.")?.insert(id.clone(), (repo, wt));
+    state.0.lock().map_err(|_| app_err!("workspace.compositeSaveFailed", "Không lưu được bản ghép."))?.insert(id.clone(), (repo, wt));
     Ok(Composite { id, files })
 }
 
 #[tauri::command]
 pub async fn check_composite(state: State<'_, Composites>, id: String, command: String) -> Result<CheckResult, AppError> {
     let (_, wt) = get(&state, &id)?;
-    run_check(&wt.path, &command).await.map_err(AppError::from)
+    run_check(&wt.path, &command).await
 }
 
 #[tauri::command(async)]
@@ -111,8 +114,8 @@ pub fn commit_composite(state: State<'_, Composites>, tasks: State<'_, crate::ta
 #[tauri::command(async)]
 pub fn discard_composite(state: State<'_, Composites>, id: String) -> Result<(), AppError> {
     let (repo, wt) = get(&state, &id)?;
-    worktree::remove(&repo, &wt, true)?;
-    state.0.lock().map_err(|_| "Không cập nhật được bản ghép.")?.remove(&id);
+    worktree::remove_coded(&repo, &wt, true)?;
+    state.0.lock().map_err(|_| app_err!("workspace.compositeUpdateFailed", "Không cập nhật được bản ghép."))?.remove(&id);
     Ok(())
 }
 
@@ -186,9 +189,10 @@ mod tests {
         let (a, b) = two_runs(&r);
         let sources = HashMap::from([(a.run_id.clone(), a.clone()), (b.run_id.clone(), b.clone())]);
         let err = compose(&r.0, "mix-2", &sources, &[hunk(&a, "A top"), hunk(&b, "B top")]).unwrap_err();
-        assert!(err.contains("file.txt"), "{err}");
+        assert_eq!(err.code, "workspace.composeConflict");
+        assert!(err.message.contains("file.txt"), "{err}");
         assert_eq!(worktree::list(&r.0).unwrap().len(), 2);
-        assert!(compose(&r.0, "mix-3", &sources, &[]).is_err());
+        assert_eq!(compose(&r.0, "mix-3", &sources, &[]).unwrap_err().code, "workspace.composeEmpty");
         let missing = Pick { run_id: a.run_id.clone(), path: "file.txt".into(), hunk_id: "nope".into() };
         assert!(compose(&r.0, "mix-4", &sources, &[missing]).is_err());
         assert_eq!(worktree::list(&r.0).unwrap().len(), 2);
@@ -204,7 +208,13 @@ mod tests {
         let b = worktree::create(&r.0, "codex", "t", "bbbbbbbb-2").unwrap();
         edit(&a, "line 2\n", "A\n");
         let sources = HashMap::from([(a.run_id.clone(), a.clone()), (b.run_id.clone(), b)]);
-        assert!(compose(&r.0, "mix", &sources, &[hunk(&a, "A")]).unwrap_err().contains("gốc"));
+        assert_eq!(compose(&r.0, "mix", &sources, &[hunk(&a, "A")]).unwrap_err().code, "workspace.composeBaseMismatch");
+    }
+
+    #[tokio::test]
+    async fn empty_check_and_missing_composite_have_codes() {
+        assert_eq!(run_check(&std::env::temp_dir(), "  ").await.unwrap_err().code, "workspace.emptyCommand");
+        assert_eq!(get(&Composites::default(), "gone").unwrap_err().code, "workspace.compositeGone");
     }
 
     #[tokio::test]

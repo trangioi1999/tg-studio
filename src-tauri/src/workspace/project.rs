@@ -93,15 +93,15 @@ pub fn normalize_path(input: &str, home: Option<&Path>) -> PathBuf {
     normalized.components().collect()
 }
 
-fn path_error(path: &Path, error: io::Error) -> String {
+fn path_error(path: &Path, error: io::Error) -> AppError {
     match error.kind() {
-        io::ErrorKind::NotFound => format!("Đường dẫn không tồn tại: {}", path.display()),
-        io::ErrorKind::PermissionDenied => format!("Không có quyền truy cập: {}", path.display()),
-        _ => format!("Không truy cập được đường dẫn {}: {error}", path.display()),
+        io::ErrorKind::NotFound => app_err!("workspace.pathMissing", "Đường dẫn không tồn tại: {path}", path = path.display()),
+        io::ErrorKind::PermissionDenied => app_err!("workspace.pathDenied", "Không có quyền truy cập: {path}", path = path.display()),
+        _ => app_err!("workspace.pathFailed", "Không truy cập được đường dẫn {path}: {detail}", path = path.display(), detail = error),
     }
 }
 
-pub fn open(input: &str) -> Result<Project, String> {
+pub fn open(input: &str) -> Result<Project, AppError> {
     let home = crate::agents::detect::home_dir();
     let path = normalize_path(input, home.as_deref().map(Path::new));
     let metadata = fs::metadata(&path).map_err(|e| path_error(&path, e))?;
@@ -143,17 +143,19 @@ pub fn open(input: &str) -> Result<Project, String> {
 }
 
 /// Only exact roots returned by a successful open are authorized.
-fn check_opened(opened: &HashSet<PathBuf>, root: &str) -> Result<PathBuf, String> {
+fn check_opened(opened: &HashSet<PathBuf>, root: &str) -> Result<PathBuf, AppError> {
     let root = PathBuf::from(root);
-    if opened.contains(&root) { Ok(root) } else { Err("Dự án này chưa được mở.".into()) }
+    if opened.contains(&root) { Ok(root) } else { Err(app_err!("workspace.notOpened", "Dự án này chưa được mở.")) }
 }
 
 impl OpenedProjects {
-    pub(crate) fn root(&self, root: &str) -> Result<PathBuf, String> {
-        let opened = self.0.lock().map_err(|_| "Không truy cập được danh sách dự án.".to_string())?;
+    pub(crate) fn root(&self, root: &str) -> Result<PathBuf, AppError> {
+        let opened = self.0.lock().map_err(|_| projects_locked())?;
         check_opened(&opened, root)
     }
 }
+
+fn projects_locked() -> AppError { app_err!("workspace.projectsLocked", "Không truy cập được danh sách dự án.") }
 
 fn has_identity(root: &Path) -> bool {
     let set = |key: &str| crate::workspace::worktree::git(root, &["config", key], None).is_ok_and(|v| !v.trim().is_empty());
@@ -172,7 +174,7 @@ fn sensitive_pattern(path: &str) -> Option<String> {
 }
 
 /// Files Git would add, from a folder that may not be a repository yet.
-fn untracked(root: &Path) -> Result<Vec<String>, String> {
+fn untracked(root: &Path) -> Result<Vec<String>, AppError> {
     if crate::workspace::worktree::git(root, &["rev-parse", "--git-dir"], None).is_ok() {
         let out = crate::workspace::worktree::git(root, &["ls-files", "-z", "--others", "--exclude-standard"], None)?;
         return Ok(out.split('\0').filter(|p| !p.is_empty()).map(String::from).collect());
@@ -186,7 +188,7 @@ fn untracked(root: &Path) -> Result<Vec<String>, String> {
     Ok(listed?.split('\0').filter(|p| !p.is_empty()).map(String::from).collect())
 }
 
-pub fn plan_git(root: &Path) -> Result<GitPlan, String> {
+pub fn plan_git(root: &Path) -> Result<GitPlan, AppError> {
     let files = untracked(root)?;
     let mut ignore: Vec<String> = files.iter().filter_map(|f| sensitive_pattern(f)).collect();
     ignore.sort();
@@ -197,7 +199,7 @@ pub fn plan_git(root: &Path) -> Result<GitPlan, String> {
 
 /// Makes a folder usable for code tasks: a repository with a first commit. Secrets and
 /// dependencies found are ignored first, so they cannot end up in the commit.
-pub fn prepare_git(root: &Path, name: Option<&str>, email: Option<&str>) -> Result<Project, String> {
+pub fn prepare_git(root: &Path, name: Option<&str>, email: Option<&str>) -> Result<Project, AppError> {
     let plan = plan_git(root)?;
     let git = |args: &[&str]| crate::workspace::worktree::git(root, args, None);
     if git(&["rev-parse", "--git-dir"]).is_err() { git(&["init"])?; }
@@ -205,14 +207,14 @@ pub fn prepare_git(root: &Path, name: Option<&str>, email: Option<&str>) -> Resu
         git(&["config", "--local", "user.name", name.trim()])?;
         git(&["config", "--local", "user.email", email.trim()])?;
     }
-    if !has_identity(root) { return Err("Git chưa có tên và email để commit. Hãy nhập cả hai.".into()); }
+    if !has_identity(root) { return Err(app_err!("workspace.noGitIdentity", "Git chưa có tên và email để commit. Hãy nhập cả hai.")); }
     if !plan.ignore.is_empty() {
         let path = root.join(".gitignore");
         let mut text = fs::read_to_string(&path).unwrap_or_default();
         if !text.is_empty() && !text.ends_with('\n') { text.push('\n'); }
         text.push_str(&plan.ignore.join("\n"));
         text.push('\n');
-        fs::write(&path, text).map_err(|e| format!("Không ghi được .gitignore: {e}"))?;
+        fs::write(&path, text).map_err(|e| app_err!("workspace.gitignoreFailed", "Không ghi được .gitignore: {detail}", detail = e))?;
     }
     git(&["add", "-A"])?;
     git(&["commit", "--allow-empty", "-m", "Khởi tạo dự án"])?;
@@ -222,23 +224,23 @@ pub fn prepare_git(root: &Path, name: Option<&str>, email: Option<&str>) -> Resu
 #[tauri::command]
 pub async fn git_plan(opened: State<'_, OpenedProjects>, root: String) -> Result<GitPlan, AppError> {
     let root = opened.root(&root)?;
-    tauri::async_runtime::spawn_blocking(move || plan_git(&root)).await.map_err(|e| format!("Không đọc được thư mục: {e}"))?.map_err(AppError::from)
+    tauri::async_runtime::spawn_blocking(move || plan_git(&root)).await.map_err(|e| app_err!("workspace.planFailed", "Không đọc được thư mục: {detail}", detail = e))?
 }
 
 #[tauri::command]
 pub async fn git_prepare(opened: State<'_, OpenedProjects>, root: String, name: Option<String>, email: Option<String>) -> Result<Project, AppError> {
     let root = opened.root(&root)?;
     let project = tauri::async_runtime::spawn_blocking(move || prepare_git(&root, name.as_deref(), email.as_deref())).await
-        .map_err(|e| format!("Không chuẩn bị được Git: {e}"))??;
-    opened.0.lock().map_err(|_| "Không truy cập được danh sách dự án.".to_string())?.insert(PathBuf::from(&project.root));
+        .map_err(|e| app_err!("workspace.prepareFailed", "Không chuẩn bị được Git: {detail}", detail = e))??;
+    opened.0.lock().map_err(|_| projects_locked())?.insert(PathBuf::from(&project.root));
     Ok(project)
 }
 
 #[tauri::command]
 pub async fn open_project(opened: State<'_, OpenedProjects>, path: String) -> Result<Project, AppError> {
     let project = tauri::async_runtime::spawn_blocking(move || open(&path)).await
-        .map_err(|e| format!("Không mở được dự án: {e}"))??;
-    opened.0.lock().map_err(|_| "Không truy cập được danh sách dự án.".to_string())?
+        .map_err(|e| app_err!("workspace.openFailed", "Không mở được dự án: {detail}", detail = e))??;
+    opened.0.lock().map_err(|_| projects_locked())?
         .insert(PathBuf::from(&project.root));
     Ok(project)
 }
@@ -247,14 +249,14 @@ pub async fn open_project(opened: State<'_, OpenedProjects>, path: String) -> Re
 pub async fn list_project_files(opened: State<'_, OpenedProjects>, root: String) -> Result<Vec<String>, AppError> {
     let root = opened.root(&root)?;
     tauri::async_runtime::spawn_blocking(move || crate::workspace::files::list_root(&root)).await
-        .map_err(|e| format!("Không liệt kê được tệp dự án: {e}"))?.map_err(AppError::from)
+        .map_err(|e| app_err!("workspace.listFilesFailed", "Không liệt kê được tệp dự án: {detail}", detail = e))?
 }
 
 #[tauri::command]
 pub async fn read_project_file(opened: State<'_, OpenedProjects>, root: String, path: String) -> Result<String, AppError> {
     let root = opened.root(&root)?;
     tauri::async_runtime::spawn_blocking(move || crate::workspace::files::read_root(&root, &path)).await
-        .map_err(|e| format!("Không đọc được tệp dự án: {e}"))?.map_err(AppError::from)
+        .map_err(|e| app_err!("workspace.readFileFailed", "Không đọc được tệp dự án: {detail}", detail = e))?
 }
 
 #[cfg(test)]
@@ -344,8 +346,7 @@ mod tests {
         let folder = Folder::new();
         let root = dunce::canonicalize(&folder.0).unwrap();
         let mut opened = std::collections::HashSet::new();
-        assert_eq!(check_opened(&opened, root.to_str().unwrap()).unwrap_err(),
-            "Dự án này chưa được mở.");
+        assert_eq!(check_opened(&opened, root.to_str().unwrap()).unwrap_err().code, "workspace.notOpened");
         opened.insert(root.clone());
         assert_eq!(check_opened(&opened, root.to_str().unwrap()).unwrap(), root);
         assert!(check_opened(&opened, root.join("child").to_str().unwrap()).is_err());
@@ -405,9 +406,9 @@ mod tests {
         let folder = Folder::new();
         let missing = folder.0.join("missing");
         let error = open(missing.to_str().unwrap()).unwrap_err();
-        assert!(error.contains("không tồn tại"), "{error}");
-        assert!(error.contains(missing.to_str().unwrap()), "{error}");
-        assert!(!error.contains("Git"), "{error}");
+        assert_eq!(error.code, "workspace.pathMissing");
+        assert_eq!(error.message, format!("Đường dẫn không tồn tại: {}", missing.display()));
+        assert_eq!(error.params["path"], missing.to_str().unwrap());
     }
 
     #[test]
@@ -435,7 +436,7 @@ mod tests {
         let result = open(folder.0.to_str().unwrap());
         fs::set_permissions(&folder.0, permissions).unwrap();
         let error = result.unwrap_err();
-        assert!(error.contains("quyền"), "{error}");
+        assert_eq!(error.code, "workspace.pathDenied", "{error}");
     }
 
     #[test]

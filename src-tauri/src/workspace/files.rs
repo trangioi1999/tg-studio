@@ -3,17 +3,17 @@
 
 use std::{fs, path::{Component, Path, PathBuf}};
 
-use crate::{acp::handlers::Sandbox, workspace::worktree::{self, Worktree}};
+use crate::{acp::handlers::Sandbox, workspace::worktree::{self, Worktree}, AppError};
 
 pub const MAX_FILES: usize = 5000;
 pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
 
 /// Tracked and untracked (not ignored) files that exist on disk, sorted.
-pub fn list_files(wt: &Worktree) -> Result<Vec<String>, String> {
+pub fn list_files(wt: &Worktree) -> Result<Vec<String>, AppError> {
     list_git(&wt.path)
 }
 
-fn list_git(root: &Path) -> Result<Vec<String>, String> {
+fn list_git(root: &Path) -> Result<Vec<String>, AppError> {
     let out = worktree::git(root, &["ls-files", "-z", "--cached", "--others", "--exclude-standard"], None)?;
     let files: Vec<String> = out.split('\0')
         .filter(|p| !p.is_empty() && root.join(p).is_file())
@@ -30,11 +30,11 @@ fn finish_listing(mut files: Vec<String>) -> Vec<String> {
 }
 
 /// List source files in Git (including an unborn repository) or an ordinary folder.
-pub fn list_root(root: &Path) -> Result<Vec<String>, String> {
+pub fn list_root(root: &Path) -> Result<Vec<String>, AppError> {
     if worktree::git(root, &["rev-parse", "--git-dir"], None).is_ok() {
         return list_git(root);
     }
-    let entries = fs::read_dir(root).map_err(|e| format!("Không đọc được thư mục {}: {e}", root.display()))?;
+    let entries = fs::read_dir(root).map_err(|e| app_err!("workspace.dirReadFailed", "Không đọc được thư mục {path}: {detail}", path = root.display(), detail = e))?;
     let mut files = Vec::new();
     let mut pending = vec![(entries, String::new())];
     while let Some((entries, prefix)) = pending.pop() {
@@ -59,35 +59,40 @@ pub fn list_root(root: &Path) -> Result<Vec<String>, String> {
     Ok(finish_listing(files))
 }
 
-pub(crate) fn resolve(root: &Path, path: &str) -> Result<PathBuf, String> {
+pub(crate) fn resolve(root: &Path, path: &str) -> Result<PathBuf, AppError> {
     let relative = Path::new(path);
     let bad = path.is_empty() || path.contains('\0') || relative.is_absolute()
         || relative.components().any(|c| !matches!(c, Component::Normal(_)) || c.as_os_str() == ".git");
-    if bad { return Err(format!("Đường dẫn không hợp lệ: {path}")); }
+    if bad { return Err(app_err!("workspace.invalidPath", "Đường dẫn không hợp lệ: {path}", path = path)); }
     let sandbox = Sandbox::new(root)?;
-    sandbox.resolve(&root.join(relative).to_string_lossy()).map_err(|e| e.message)
+    sandbox.resolve(&root.join(relative).to_string_lossy()).map_err(|e| AppError::from(e.message))
 }
 
-pub fn read_file(wt: &Worktree, path: &str) -> Result<String, String> {
+pub fn read_file(wt: &Worktree, path: &str) -> Result<String, AppError> {
     read_root(&wt.path, path)
 }
 
-pub fn read_root(root: &Path, path: &str) -> Result<String, String> {
+pub fn read_root(root: &Path, path: &str) -> Result<String, AppError> {
     let file = resolve(root, path)?;
-    let meta = fs::metadata(&file).map_err(|e| format!("Không mở được {path}: {e}"))?;
-    if !meta.is_file() { return Err(format!("{path} không phải là tệp.")); }
-    if meta.len() > MAX_BYTES { return Err(format!("{path} lớn hơn 2 MB, không mở trong editor.")); }
-    let bytes = fs::read(&file).map_err(|e| format!("Không đọc được {path}: {e}"))?;
-    if bytes.contains(&0) { return Err(format!("{path} là tệp nhị phân, không mở trong editor.")); }
-    String::from_utf8(bytes).map_err(|_| format!("{path} không phải văn bản UTF-8, không mở trong editor."))
+    let meta = fs::metadata(&file).map_err(|e| app_err!("workspace.fileOpenFailed", "Không mở được {path}: {detail}", path = path, detail = e))?;
+    if !meta.is_file() { return Err(app_err!("workspace.notAFile", "{path} không phải là tệp.", path = path)); }
+    if meta.len() > MAX_BYTES { return Err(app_err!("workspace.fileTooLarge", "{path} lớn hơn 2 MB, không mở trong editor.", path = path)); }
+    let bytes = fs::read(&file).map_err(|e| app_err!("workspace.fileReadFailed", "Không đọc được {path}: {detail}", path = path, detail = e))?;
+    if bytes.contains(&0) { return Err(app_err!("workspace.binaryFile", "{path} là tệp nhị phân, không mở trong editor.", path = path)); }
+    String::from_utf8(bytes).map_err(|_| app_err!("workspace.notUtf8File", "{path} không phải văn bản UTF-8, không mở trong editor.", path = path))
 }
 
 /// Overwrites an existing file. New files come from the agent, not from the editor.
+/// Text error: `TaskRuns::quiet_in` still takes `String`; `write_coded` keeps the code.
 pub fn write_file(wt: &Worktree, path: &str, content: &str) -> Result<(), String> {
+    write_coded(wt, path, content).map_err(String::from)
+}
+
+pub fn write_coded(wt: &Worktree, path: &str, content: &str) -> Result<(), AppError> {
     let file = resolve(&wt.path, path)?;
-    if !file.is_file() { return Err(format!("{path} không còn trong worktree.")); }
-    if content.len() as u64 > MAX_BYTES { return Err("Nội dung lớn hơn 2 MB, không lưu được.".into()); }
-    fs::write(&file, content).map_err(|e| format!("Không lưu được {path}: {e}"))
+    if !file.is_file() { return Err(app_err!("workspace.fileGone", "{path} không còn trong worktree.", path = path)); }
+    if content.len() as u64 > MAX_BYTES { return Err(app_err!("workspace.contentTooLarge", "Nội dung lớn hơn 2 MB, không lưu được.")); }
+    fs::write(&file, content).map_err(|e| app_err!("workspace.fileSaveFailed", "Không lưu được {path}: {detail}", path = path, detail = e))
 }
 
 #[cfg(test)]
@@ -152,12 +157,12 @@ mod tests {
             assert!(read_root(&folder.0, path).is_err(), "{path}");
         }
         for (path, bytes, message) in [
-            ("binary", vec![0], "nhị phân"),
-            ("invalid", vec![0xff], "UTF-8"),
-            ("large", vec![b'a'; MAX_BYTES as usize + 1], "2 MB"),
+            ("binary", vec![0], "workspace.binaryFile"),
+            ("invalid", vec![0xff], "workspace.notUtf8File"),
+            ("large", vec![b'a'; MAX_BYTES as usize + 1], "workspace.fileTooLarge"),
         ] {
             folder.write(path, &bytes);
-            assert!(read_root(&folder.0, path).unwrap_err().contains(message));
+            assert_eq!(read_root(&folder.0, path).unwrap_err().code, message);
         }
     }
 
@@ -266,8 +271,8 @@ mod tests {
         fs::write(wt.path.join("bin.dat"), [1u8, 0, 2]).unwrap();
         fs::write(wt.path.join("latin1.txt"), [0xE9u8, b'\n']).unwrap();
         fs::write(wt.path.join("big.txt"), vec![b'a'; MAX_BYTES as usize + 1]).unwrap();
-        assert!(read_file(&wt, "bin.dat").unwrap_err().contains("nhị phân"));
-        assert!(read_file(&wt, "latin1.txt").unwrap_err().contains("UTF-8"));
-        assert!(read_file(&wt, "big.txt").unwrap_err().contains("2 MB"));
+        assert_eq!(read_file(&wt, "bin.dat").unwrap_err().message, "bin.dat là tệp nhị phân, không mở trong editor.");
+        assert_eq!(read_file(&wt, "latin1.txt").unwrap_err().code, "workspace.notUtf8File");
+        assert_eq!(read_file(&wt, "big.txt").unwrap_err().code, "workspace.fileTooLarge");
     }
 }

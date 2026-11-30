@@ -1,4 +1,4 @@
-use crate::workspace::worktree::{git, Worktree};
+use crate::{workspace::worktree::{git, Worktree}, AppError};
 use serde::Serialize;
 use std::path::Path;
 
@@ -114,7 +114,7 @@ pub fn parse_unified(text: &str) -> Vec<FileDiff> {
     files
 }
 
-fn accepted_path(wt: &Worktree) -> Result<std::path::PathBuf, String> {
+fn accepted_path(wt: &Worktree) -> Result<std::path::PathBuf, AppError> {
     if wt.is_direct() { return Ok(crate::workspace::worktree::direct_files(wt)?.1); }
     let path = git(&wt.path, &["rev-parse", "--git-path", "tg-accepted"], None)?;
     Ok(wt.path.join(path.trim()))
@@ -122,7 +122,7 @@ fn accepted_path(wt: &Worktree) -> Result<std::path::PathBuf, String> {
 
 /// Git in the run's own index: the worktree's, or a private one for a direct run so the
 /// user's index only changes when they keep a change.
-fn run_git(wt: &Worktree, args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
+fn run_git(wt: &Worktree, args: &[&str], stdin: Option<&[u8]>) -> Result<String, AppError> {
     if wt.is_direct() {
         let (index, _) = crate::workspace::worktree::direct_files(wt)?;
         crate::workspace::worktree::git_index(&wt.path, &index, args, stdin)
@@ -131,10 +131,10 @@ fn run_git(wt: &Worktree, args: &[&str], stdin: Option<&[u8]>) -> Result<String,
     }
 }
 
-fn save_accepted(wt: &Worktree) -> Result<(), String> {
+fn save_accepted(wt: &Worktree) -> Result<(), AppError> {
     let tree = run_git(wt, &["write-tree"], None)?;
     std::fs::write(accepted_path(wt)?, tree)
-        .map_err(|e| format!("Không lưu được phần thay đổi đã nhận: {e}"))
+        .map_err(|e| app_err!("workspace.acceptedSaveFailed", "Không lưu được phần thay đổi đã nhận: {detail}", detail = e))
 }
 
 /// Runs `f` while no other review or commit runs in the same folder. Reading the changes
@@ -161,7 +161,7 @@ pub fn exclusive_in<T>(dirs: &[&Path], f: impl FnOnce() -> T) -> T {
     f()
 }
 
-pub fn pending(wt: &Worktree) -> Result<Vec<FileDiff>, String> {
+pub fn pending(wt: &Worktree) -> Result<Vec<FileDiff>, AppError> {
     if !wt.is_direct() && git(&wt.path, &["rev-parse", "HEAD"], None)?.trim() != wt.base {
         git(&wt.path, &["reset", "--soft", &wt.base], None)?;
     }
@@ -177,12 +177,12 @@ pub fn pending(wt: &Worktree) -> Result<Vec<FileDiff>, String> {
     Ok(parse_unified(&patch))
 }
 
-pub(crate) fn selected_patch(wt: &Worktree, path: &str, id: &str) -> Result<String, String> {
+pub(crate) fn selected_patch(wt: &Worktree, path: &str, id: &str) -> Result<String, AppError> {
     let files = pending(wt)?;
-    let file = files.iter().find(|f| f.path == path).ok_or("Không tìm thấy tệp trong thay đổi đang chờ.")?;
-    if file.binary { return Err("Không thể duyệt từng hunk của tệp nhị phân.".into()); }
+    let file = files.iter().find(|f| f.path == path).ok_or_else(|| app_err!("workspace.fileNotPending", "Không tìm thấy tệp trong thay đổi đang chờ."))?;
+    if file.binary { return Err(app_err!("workspace.binaryHunk", "Không thể duyệt từng hunk của tệp nhị phân.")); }
     let matches: Vec<_> = file.hunks.iter().filter(|h| h.id == id).collect();
-    if matches.len() != 1 { return Err("Hunk đã thay đổi, không tồn tại hoặc có nội dung trùng lặp; hãy tải lại diff.".into()); }
+    if matches.len() != 1 { return Err(app_err!("workspace.hunkChanged", "Hunk đã thay đổi, không tồn tại hoặc có nội dung trùng lặp; hãy tải lại diff.")); }
     let hunk = matches[0];
     Ok(format!("{}{}\n{}\n", file.patch_header, hunk.header, hunk.lines.join("\n")))
 }
@@ -196,14 +196,19 @@ fn already_staged(repo: &Path, patch: &str, extra: &[&str]) -> bool {
 
 /// "Use this" in the compare view: every pending change of the run, binary files
 /// included, applied to the user's repo in one go. Nothing is applied if any part fails.
+/// Text error: `TaskRuns::quiet_in` still takes `String`; `accept_all_coded` keeps the code.
 pub fn accept_all(repo: &Path, wt: &Worktree) -> Result<usize, String> {
+    accept_all_coded(repo, wt).map_err(String::from)
+}
+
+pub fn accept_all_coded(repo: &Path, wt: &Worktree) -> Result<usize, AppError> {
     let files = pending(wt)?;
-    if files.is_empty() { return Err("Không còn thay đổi nào để áp dụng.".into()); }
+    if files.is_empty() { return Err(app_err!("workspace.nothingToApply", "Không còn thay đổi nào để áp dụng.")); }
     let patch = run_git(wt, &["diff", "--binary", "--no-color", "--no-ext-diff", "--no-textconv", "--no-renames", "--src-prefix=a/", "--dst-prefix=b/"], None)?;
     if wt.is_direct() {
         if !already_staged(repo, &patch, &[]) {
             git(repo, &["apply", "--check", "--cached"], Some(patch.as_bytes()))
-                .map_err(|e| format!("Không đưa được các thay đổi vào commit (có thể bạn đã stage nội dung khác cùng chỗ): {e}"))?;
+                .map_err(|e| app_err!("workspace.stageConflict", "Không đưa được các thay đổi vào commit (có thể bạn đã stage nội dung khác cùng chỗ): {detail}", detail = e))?;
             git(repo, &["apply", "--cached"], Some(patch.as_bytes()))?;
         }
         run_git(wt, &["apply", "--cached"], Some(patch.as_bytes()))?;
@@ -211,12 +216,12 @@ pub fn accept_all(repo: &Path, wt: &Worktree) -> Result<usize, String> {
         return Ok(files.len());
     }
     git(repo, &["apply", "--check", "--index"], Some(patch.as_bytes()))
-        .map_err(|e| format!("Bản này không áp được vào repo (có thể bạn đã sửa cùng chỗ hoặc đã nhận bản khác): {e}"))?;
+        .map_err(|e| app_err!("workspace.applyConflict", "Bản này không áp được vào repo (có thể bạn đã sửa cùng chỗ hoặc đã nhận bản khác): {detail}", detail = e))?;
     git(&wt.path, &["apply", "--check", "--cached"], Some(patch.as_bytes()))?;
     git(repo, &["apply", "--index"], Some(patch.as_bytes()))?;
     if let Err(error) = git(&wt.path, &["apply", "--cached"], Some(patch.as_bytes())) {
         if let Err(rollback) = git(repo, &["apply", "-R", "--index"], Some(patch.as_bytes())) {
-            return Err(format!("{error}; Không hoàn tác được thay đổi đã duyệt: {rollback}"));
+            return Err(app_err!("workspace.rollbackFailed", "{error}; Không hoàn tác được thay đổi đã duyệt: {rollback}", error = error, rollback = rollback));
         }
         return Err(error);
     }
@@ -226,14 +231,19 @@ pub fn accept_all(repo: &Path, wt: &Worktree) -> Result<usize, String> {
 
 /// What the user's index holds: tests check that reviewing never touches it.
 #[cfg(test)]
-pub fn staged(repo: &Path) -> Result<Vec<String>, String> {
+pub fn staged(repo: &Path) -> Result<Vec<String>, AppError> {
     let names = git(repo, &["diff", "--cached", "--name-only", "--no-renames", "-z"], None)?;
     let mut files: Vec<String> = names.split('\0').filter(|s| !s.is_empty()).map(str::to_owned).collect();
     files.sort();
     Ok(files)
 }
 
+/// Text error like `accept_all`.
 pub fn commit(repo: &Path, message: &str) -> Result<String, String> {
+    commit_coded(repo, message).map_err(String::from)
+}
+
+pub fn commit_coded(repo: &Path, message: &str) -> Result<String, AppError> {
     git(repo, &["commit", "-m", message], None)?;
     Ok(git(repo, &["rev-parse", "HEAD"], None)?.trim().into())
 }
@@ -255,13 +265,13 @@ pub struct OwnChanges {
     pub files: Vec<OwnChange>,
 }
 
-pub fn own_changes(wt: &Worktree) -> Result<OwnChanges, String> {
+pub fn own_changes(wt: &Worktree) -> Result<OwnChanges, AppError> {
     Ok(OwnChanges { direct: wt.is_direct(), files: own_files(wt)? })
 }
 
 /// Uncommitted files of a direct run's folder that are not among the run's own changes.
 /// A draft has none.
-fn own_files(wt: &Worktree) -> Result<Vec<OwnChange>, String> {
+fn own_files(wt: &Worktree) -> Result<Vec<OwnChange>, AppError> {
     if !wt.is_direct() { return Ok(Vec::new()); }
     let agent: std::collections::HashSet<String> = pending(wt)?.into_iter().map(|f| f.path).collect();
     let out = git(&wt.path, &["status", "--porcelain=v1", "-z", "--untracked-files=all", "--no-renames"], None)?;
@@ -275,23 +285,28 @@ fn own_files(wt: &Worktree) -> Result<Vec<OwnChange>, String> {
     Ok(files)
 }
 
-fn accepted_tree(wt: &Worktree) -> Result<String, String> {
+fn accepted_tree(wt: &Worktree) -> Result<String, AppError> {
     match std::fs::read_to_string(accepted_path(wt)?) {
         Ok(tree) => Ok(tree.trim().to_owned()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound && wt.is_direct() => Ok(wt.base.clone()),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(git(&wt.path, &["rev-parse", &format!("{}^{{tree}}", wt.base)], None)?.trim().to_owned()),
-        Err(e) => Err(format!("Không đọc được phần thay đổi đã nhận: {e}")),
+        Err(e) => Err(app_err!("workspace.acceptedReadFailed", "Không đọc được phần thay đổi đã nhận: {detail}", detail = e)),
     }
 }
 
 /// Puts files back as they were before the agent changed them (or as last committed from
 /// the app), in the draft or, for a direct run, in the user's folder. Files the agent
 /// created are deleted. Only files that are among the run's changes can be reverted.
+/// Text error like `accept_all`.
 pub fn revert_files(wt: &Worktree, paths: &[String]) -> Result<(), String> {
+    revert_coded(wt, paths).map_err(String::from)
+}
+
+pub fn revert_coded(wt: &Worktree, paths: &[String]) -> Result<(), AppError> {
     let files = pending(wt)?;
     for path in paths {
         if !files.iter().any(|f| &f.path == path) {
-            return Err(format!("{path} không còn trong thay đổi của agent; hãy tải lại."));
+            return Err(app_err!("workspace.notPendingAnymore", "{path} không còn trong thay đổi của agent; hãy tải lại.", path = path));
         }
     }
     let accepted = accepted_tree(wt)?;
@@ -302,7 +317,7 @@ pub fn revert_files(wt: &Worktree, paths: &[String]) -> Result<(), String> {
         } else {
             let file = crate::workspace::files::resolve(&wt.path, path)?;
             if let Err(e) = std::fs::remove_file(&file) {
-                if e.kind() != std::io::ErrorKind::NotFound { return Err(format!("Không xoá được {path}: {e}")); }
+                if e.kind() != std::io::ErrorKind::NotFound { return Err(app_err!("workspace.deleteFailed", "Không xoá được {path}: {detail}", path = path, detail = e)); }
             }
             run_git(wt, &["--literal-pathspecs", "rm", "--cached", "--quiet", "--ignore-unmatch", "--", path], None)?;
         }
@@ -316,9 +331,9 @@ fn nul_list(paths: &[String]) -> Vec<u8> {
 
 /// Commits these files as they are in the user's folder, and only them: whatever the user
 /// staged for other files stays staged and out of the commit.
-pub fn commit_files(repo: &Path, paths: &[String], message: &str) -> Result<String, String> {
-    if paths.is_empty() { return Err("Chưa chọn tệp nào để commit.".into()); }
-    if message.trim().is_empty() { return Err("Hãy nhập nội dung commit.".into()); }
+pub fn commit_files(repo: &Path, paths: &[String], message: &str) -> Result<String, AppError> {
+    if paths.is_empty() { return Err(app_err!("workspace.noFilesToCommit", "Chưa chọn tệp nào để commit.")); }
+    if message.trim().is_empty() { return Err(app_err!("workspace.emptyCommitMessage", "Hãy nhập nội dung commit.")); }
     let list = nul_list(paths);
     // `commit --only` takes only files Git knows: new files go in as intent-to-add first.
     let mut args = vec!["--literal-pathspecs", "ls-files", "-z", "--"];
@@ -330,13 +345,13 @@ pub fn commit_files(repo: &Path, paths: &[String], message: &str) -> Result<Stri
         git(repo, &["--literal-pathspecs", "add", "-N", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&nul_list(&new)))?;
     }
     git(repo, &["--literal-pathspecs", "commit", "--only", "-m", message, "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&list))
-        .map_err(|e| format!("Không commit được: {e}"))?;
+        .map_err(|e| app_err!("workspace.commitFailed", "Không commit được: {detail}", detail = e))?;
     Ok(git(repo, &["rev-parse", "HEAD"], None)?.trim().into())
 }
 
 /// After a commit from the app: a direct run counts these files as they now are in HEAD,
 /// so they leave its changes and a later revert goes back to the committed version.
-pub fn mark_committed(wt: &Worktree, paths: &[String]) -> Result<(), String> {
+pub fn mark_committed(wt: &Worktree, paths: &[String]) -> Result<(), AppError> {
     if !wt.is_direct() || paths.is_empty() { return Ok(()); }
     pending(wt)?;
     run_git(wt, &["--literal-pathspecs", "reset", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&nul_list(paths)))?;
@@ -653,7 +668,9 @@ mod tests {
         assert!(!r.0.join("gone.txt").exists());
         commit(&r.0, "use this").unwrap();
         assert!(git(&r.0, &["status", "--porcelain"], None).unwrap().is_empty());
-        assert!(accept_all(&r.0, &w).unwrap_err().contains("Không còn"));
+        let err = accept_all_coded(&r.0, &w).unwrap_err();
+        assert_eq!(err.code, "workspace.nothingToApply");
+        assert_eq!(err.message, "Không còn thay đổi nào để áp dụng.");
     }
 
     #[test] fn accept_all_conflict_changes_nothing() {
@@ -689,7 +706,7 @@ mod tests {
         fs::write(w.path.join("binary"), [0, 1, 2]).unwrap();
         let f = pending(&w).unwrap();
         assert!(f[0].binary);
-        assert!(selected_patch(&w, "binary", "unknown").unwrap_err().contains("nhị phân"));
+        assert_eq!(selected_patch(&w, "binary", "unknown").unwrap_err().code, "workspace.binaryHunk");
         assert!(selected_patch(&w, "missing", "unknown").is_err());
     }
     #[test] fn no_newline_accept_and_reject() {

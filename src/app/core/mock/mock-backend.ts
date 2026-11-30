@@ -64,7 +64,7 @@ export class MockBackend extends AgentBackend {
   /** Path words imitate each state: missing, nogit, nocommit. */
   async openProject(path: string): Promise<Project> {
     const root = path.trim().replace(/[\\/]+$/, '');
-    if (!root || root.includes('missing')) throw appError('unknown', `Thư mục không tồn tại: ${path.trim()}`);
+    if (!root || root.includes('missing')) throw appError('workspace.pathMissing', `Đường dẫn không tồn tại: ${path.trim()}`, { path: path.trim() });
     const name = root.split(/[\\/]/).pop() ?? root;
     const git = root.includes('nogit') ? 'none' : root.includes('nocommit') ? 'no_commits' : 'ready';
     const prepared = this.prepared.has(root);
@@ -81,7 +81,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async gitPrepare(root: string, name: string | null, _email: string | null): Promise<Project> {
-    if (root.includes('noname') && !name?.trim()) throw appError('unknown', 'Git chưa có tên và email để commit. Hãy nhập cả hai.');
+    if (root.includes('noname') && !name?.trim()) throw appError('workspace.noGitIdentity', 'Git chưa có tên và email để commit. Hãy nhập cả hai.');
     this.prepared.add(root);
     return this.openProject(root);
   }
@@ -404,7 +404,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async push(root: string): Promise<SyncStatus> {
-    if (root.includes('noremote')) throw appError('unknown', 'Repo chưa có remote để push.');
+    if (root.includes('noremote')) throw appError('workspace.noRemote', 'Repo chưa có remote để push.');
     await new Promise((r) => setTimeout(r, 400));
     this.ahead = 0;
     this.pushed = true;
@@ -412,7 +412,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async createPr(root: string, title: string, _body: string): Promise<string> {
-    if (!title.trim()) throw appError('unknown', 'Hãy nhập tiêu đề PR.');
+    if (!title.trim()) throw appError('workspace.prTitleEmpty', 'Hãy nhập tiêu đề PR.');
     await this.push(root);
     this.pr = 'https://github.com/example/demo/pull/1';
     return this.pr;
@@ -468,16 +468,16 @@ export class MockBackend extends AgentBackend {
   }
 
   async composeRuns(picks: Pick[]): Promise<Composite> {
-    if (!picks.length) throw appError('unknown', 'Hãy chọn ít nhất một thay đổi để ghép.');
+    if (!picks.length) throw appError('workspace.composeEmpty', 'Hãy chọn ít nhất một thay đổi để ghép.');
     const byPath = new Map<string, FileDiff>();
     for (const p of picks) {
       const file = this.task(p.runId).files.find((f) => f.path === p.path);
       const hunk = file?.hunks.find((h) => h.id === p.hunkId);
-      if (!file || !hunk) throw appError('unknown', 'Hunk đã thay đổi hoặc không tồn tại; hãy tải lại.');
+      if (!file || !hunk) throw appError('workspace.hunkChanged', 'Hunk đã thay đổi, không tồn tại hoặc có nội dung trùng lặp; hãy tải lại diff.');
       const into = byPath.get(p.path) ?? { ...file, hunks: [] };
       // Two hunks for the same lines cannot both apply, like `git apply` in the core.
       if (into.hunks.some((h) => h.oldStart === hunk.oldStart)) {
-        throw appError('unknown', `Thay đổi ở ${p.path} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa).`);
+        throw appError('workspace.composeConflict', `Thay đổi ở ${p.path} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa). `, { path: p.path, detail: '' });
       }
       into.hunks = [...into.hunks, hunk];
       byPath.set(p.path, into);
@@ -490,7 +490,7 @@ export class MockBackend extends AgentBackend {
 
   async checkComposite(id: string, command: string): Promise<CheckResult> {
     this.composite(id);
-    if (!command.trim()) throw appError('unknown', 'Hãy nhập lệnh kiểm tra, ví dụ npm test.');
+    if (!command.trim()) throw appError('workspace.emptyCommand', 'Hãy nhập lệnh kiểm tra, ví dụ npm test.');
     const failed = command.includes('fail');
     await new Promise((r) => setTimeout(r, 300));
     return {
@@ -507,7 +507,7 @@ export class MockBackend extends AgentBackend {
 
   async commitComposite(id: string, message: string): Promise<string> {
     this.composite(id);
-    if (!message.trim()) throw appError('unknown', 'Cần nhập nội dung commit.');
+    if (!message.trim()) throw appError('workspace.emptyCommitMessage', 'Hãy nhập nội dung commit.');
     return 'mix5678def1234';
   }
 
@@ -518,7 +518,7 @@ export class MockBackend extends AgentBackend {
 
   private composite(id: string): FileDiff[] {
     const c = this.composites.get(id);
-    if (!c) throw appError('unknown', 'Bản ghép không còn. Hãy tạo lại.');
+    if (!c) throw appError('workspace.compositeGone', 'Bản ghép không còn. Hãy tạo lại.');
     return c;
   }
 
