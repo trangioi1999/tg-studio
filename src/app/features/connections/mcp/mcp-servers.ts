@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { IntegrationsState } from '../integrations.state';
+import { t } from '../../../i18n/translate';
 
 /** The MCP tab: tg-bridge, presets, and each server with the agents it is on for. */
 @Component({
@@ -22,41 +23,41 @@ import { IntegrationsState } from '../integrations.state';
       </svg>
     </div>
     <div class="conn-grow">
-      <h2>tg-bridge <span class="tag ok">Tích hợp sẵn</span></h2>
-      <div class="dim" title="Chỉ nghe trên 127.0.0.1, mỗi task một token riêng">
-        Kênh phối hợp giữa các agent. Tool có tác động đều phải qua bạn duyệt.
+      <h2>tg-bridge <span class="tag ok">{{ t('connections.builtIn') }}</span></h2>
+      <div class="dim" [title]="t('connections.bridgeTitle')">
+        {{ t('connections.bridgeLead') }}
       </div>
       <div class="conn-chips">
         @for (tool of conn.bridgeTools; track tool.name) {
-          <span class="conn-tool mono" [title]="tool.description">{{ tool.name }}</span>
+          <span class="conn-tool mono" [title]="t(tool.description)">{{ tool.name }}</span>
         }
       </div>
     </div>
     <div class="conn-bridge-switch">
       <div class="conn-row">
-        <span>Bật cho task Sửa code</span
+        <span>{{ t('connections.bridgeSwitch') }}</span
         ><button
           class="switch"
           role="switch"
-          aria-label="Bật cho task Sửa code"
+          [attr.aria-label]="t('connections.bridgeSwitch')"
           [attr.aria-checked]="conn.bridgeOn()"
           [disabled]="conn.busy()"
           (click)="conn.setBridge(!conn.bridgeOn())"
         ></button>
       </div>
-      <span class="dim">Áp dụng cho lượt chạy mới</span>
+      <span class="dim">{{ t('connections.newRuns') }}</span>
     </div>
   </div>
   <div class="conn-section-head">
-    <h2>Server của bạn</h2>
+    <h2>{{ t('connections.yourServers') }}</h2>
     <span
       class="dim"
-      title="stdio chạy với mọi agent qua ACP và Claude ở chế độ Chỉ đọc; http chỉ gửi khi agent hỗ trợ, nếu không sẽ ghi log bỏ qua. Biến môi trường và header lưu trong máy này, không mã hoá."
-      >stdio chạy lệnh · http khi agent hỗ trợ · lưu cục bộ, không mã hoá</span
+      [title]="t('connections.serversTitle')"
+      >{{ t('connections.serversNote') }}</span
     >
   </div>
   @if (!conn.servers().length) {
-    <p class="dim">Chưa có server nào. Chọn mẫu bên dưới để thêm công cụ cho agent.</p>
+    <p class="dim">{{ t('connections.noServers') }}</p>
   }
   <div class="conn-servers">
     @for (s of conn.servers(); track s.id) {
@@ -69,17 +70,17 @@ import { IntegrationsState } from '../integrations.state';
               {{ s.transport }} ·
               {{
                 s.transport === 'stdio'
-                  ? s.env.length + ' biến môi trường'
-                  : s.headers.length + ' header'
+                  ? t('connections.envCount', { n: s.env.length })
+                  : t('connections.headerCount', { n: s.headers.length })
               }}
             </div>
           </div>
           <button
             class="btn sm"
             (click)="conn.edit(s)"
-            [attr.aria-label]="'Sửa server ' + s.name"
+            [attr.aria-label]="t('connections.editServer', { name: s.name })"
           >
-            Sửa
+            {{ t('connections.edit') }}
           </button>
         </div>
         <div class="conn-command mono" [title]="conn.target(s)">{{ conn.target(s) }}</div>
@@ -88,7 +89,7 @@ import { IntegrationsState } from '../integrations.state';
             <button
               class="fchip conn-agent"
               [attr.aria-pressed]="s.agents.includes(a)"
-              [attr.aria-label]="s.name + ' cho ' + conn.meta[a].name"
+              [attr.aria-label]="t('connections.serverFor', { server: s.name, agent: conn.meta[a].name })"
               [disabled]="conn.busy()"
               (click)="conn.toggle(s, a)"
             >
@@ -97,27 +98,27 @@ import { IntegrationsState } from '../integrations.state';
           }
         </div>
         @if (conn.confirming() === 'server:' + s.id) {
-          <div class="conn-confirm" role="group" [attr.aria-label]="'Xoá ' + s.name">
-            <span>Xoá server này?</span
-            ><button class="btn sm" (click)="conn.confirming.set(null)">Huỷ</button
+          <div class="conn-confirm" role="group" [attr.aria-label]="t('connections.deleteName', { name: s.name })">
+            <span>{{ t('connections.deleteServerQ') }}</span
+            ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('connections.cancel') }}</button
             ><button class="btn sm conn-danger" [disabled]="conn.busy()" (click)="conn.remove(s)">
-              Xoá
+              {{ t('connections.delete') }}
             </button>
           </div>
         } @else {
           <button class="btn sm conn-delete" (click)="conn.confirming.set('server:' + s.id)">
-            Xoá
+            {{ t('connections.delete') }}
           </button>
         }
       </article>
     }
     <article class="pg-card conn-server conn-add">
       <button class="conn-add-button" (click)="conn.preset('custom')">
-        <span aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>Thêm server
+        <span aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></span>{{ t('connections.addServer') }}
       </button>
       <div class="conn-chips">
         @for (p of conn.presets; track p.id) {
-          <button class="fchip" (click)="conn.preset(p.id)">{{ p.label }}</button>
+          <button class="fchip" (click)="conn.preset(p.id)">{{ p.key ? t(p.key) : p.label }}</button>
         }
       </div>
     </article>
@@ -126,5 +127,6 @@ import { IntegrationsState } from '../integrations.state';
   `,
 })
 export class McpServers {
+  protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
 }

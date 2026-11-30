@@ -1,6 +1,7 @@
 import { Component, inject } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { IntegrationsState } from '../integrations.state';
+import { t } from '../../../i18n/translate';
 
 /** The Skill tab: the SKILL.md library, where each is installed, and the skills agents already see. */
 @Component({
@@ -16,14 +17,14 @@ import { IntegrationsState } from '../integrations.state';
           [attr.aria-pressed]="conn.skillFilter() === f.id"
           (click)="conn.skillFilter.set(f.id)"
         >
-          {{ f.label }}
+          {{ t(f.label) }}
         </button>
       }
     </div>
     <span class="dim">{{
       conn.folderName()
-        ? 'Dự án: ' + conn.folderName() + ' · đọc từ agent, không tốn token'
-        : 'Mở một thư mục để xem skill của dự án.'
+        ? t('connections.projectSkills', { name: conn.folderName()! })
+        : t('connections.openFolder')
     }}</span>
   </div>
   <div class="pg-card conn-skills">
@@ -33,7 +34,7 @@ import { IntegrationsState } from '../integrations.state';
         <div class="conn-row">
           <tg-agent-avatar [agent]="a" [size]="16" />{{ conn.meta[a].name }}
           @if (conn.loading(a)) {
-            <span class="dim"><span class="spin"></span> đang đọc…</span>
+            <span class="dim"><span class="spin"></span> {{ t('connections.reading') }}</span>
           }
         </div>
       }
@@ -48,36 +49,35 @@ import { IntegrationsState } from '../integrations.state';
         @for (a of conn.skillAgents; track a) {
           <div class="conn-chips conn-skill-status" [attr.aria-label]="conn.meta[a].name">
             @if (row.visible.includes(a)) {
-              <span class="tag ok"><span class="pill-dot" aria-hidden="true"></span>đang thấy</span>
+              <span class="tag ok"><span class="pill-dot" aria-hidden="true"></span>{{ t('connections.seeing') }}</span>
             }
             @if (row.library; as k) {
               @if (a === 'claude') {
-                @for (t of conn.targets()[k.name] ?? []; track t.scope) {
-                  @if (t.state === 'same') {
-                    <span class="tag ok" [title]="t.path"
-                      ><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{{ t.scope === 'project' ? 'repo' : 'máy' }}</span
+                @for (target of conn.targets()[k.name] ?? []; track target.scope) {
+                  @if (target.state === 'same') {
+                    <span class="tag ok" [title]="target.path"
+                      ><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{{ target.scope === 'project' ? 'repo' : t('connections.scopeMachine') }}</span
                     >
                   } @else {
                     <button
                       class="btn sm"
-                      [class.conn-update]="t.state === 'different'"
-                      [title]="t.path"
+                      [class.conn-update]="target.state === 'different'"
+                      [title]="target.path"
                       [disabled]="conn.busy()"
-                      (click)="conn.install(k, t)"
+                      (click)="conn.install(k, target)"
                     >
-                      {{ t.state === 'different' ? 'Cập nhật ' : 'Cài vào '
-                      }}{{ t.scope === 'project' ? 'repo' : 'máy' }}
+                      {{ t(target.state === 'different' ? 'connections.updateIn' : 'connections.installTo', { scope: target.scope === 'project' ? 'repo' : t('connections.scopeMachine') }) }}
                     </button>
                   }
                 }
                 @if (!conn.targets()[k.name]?.length) {
-                  <span class="dim">Chưa đọc được nơi cài</span>
+                  <span class="dim">{{ t('connections.noTargets') }}</span>
                 }
               } @else {
                 <span
                   class="dim"
-                  title="Chưa có vị trí chuẩn đã kiểm chứng để đặt SKILL.md cho agent này"
-                  >chưa hỗ trợ</span
+                  [title]="t('connections.unsupportedTitle')"
+                  >{{ t('connections.unsupported') }}</span
                 >
               }
             } @else if (!row.visible.includes(a)) {
@@ -91,22 +91,22 @@ import { IntegrationsState } from '../integrations.state';
               <div
                 class="conn-confirm"
                 role="group"
-                [attr.aria-label]="'Xoá skill ' + k.name"
+                [attr.aria-label]="t('connections.deleteSkillName', { name: k.name })"
               >
-                <span>Xoá skill?</span
-                ><button class="btn sm" (click)="conn.confirming.set(null)">Huỷ</button
+                <span>{{ t('connections.deleteSkillQ') }}</span
+                ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('connections.cancel') }}</button
                 ><button
                   class="btn sm conn-danger"
                   [disabled]="conn.busy()"
                   (click)="conn.removeSkill(k)"
                 >
-                  Xoá
+                  {{ t('connections.delete') }}
                 </button>
               </div>
             } @else {
-              <button class="btn sm" (click)="conn.editSkill(k.content)">Sửa</button
+              <button class="btn sm" (click)="conn.editSkill(k.content)">{{ t('connections.edit') }}</button
               ><button class="btn sm" (click)="conn.confirming.set('skill:' + k.name)">
-                Xoá
+                {{ t('connections.delete') }}
               </button>
             }
           }
@@ -116,18 +116,18 @@ import { IntegrationsState } from '../integrations.state';
       <p class="conn-empty dim">
         {{
           conn.skillFilter() === 'library'
-            ? 'Thư viện trống. Thêm skill để bắt đầu.'
-            : 'Chưa có skill trong bộ lọc này.'
+            ? t('connections.libraryEmpty')
+            : t('connections.noSkills')
         }}
       </p>
     }
     <footer class="conn-legend dim">
-      <span class="conn-row"><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>đã cài, trùng thư viện</span
-      ><span class="conn-row conn-update"><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>bản cài khác thư viện</span
-      ><span class="conn-row"><span class="pill-dot" aria-hidden="true"></span>agent tự tìm thấy</span
+      <span class="conn-row"><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg>{{ t('connections.legendSame') }}</span
+      ><span class="conn-row conn-update"><svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg>{{ t('connections.legendDiff') }}</span
+      ><span class="conn-row"><span class="pill-dot" aria-hidden="true"></span>{{ t('connections.legendFound') }}</span
       ><span
-        title="Claude đọc .claude/skills trong repo và ~/.claude/skills; bản cũ được sao lưu trước khi cập nhật. Codex đọc .agents/skills và skill của máy."
-        >Gõ / ở ô chat (Codex: $) để gọi</span
+        [title]="t('connections.legendTitle')"
+        >{{ t('connections.legendCall') }}</span
       >
     </footer>
   </div>
@@ -135,5 +135,6 @@ import { IntegrationsState } from '../integrations.state';
   `,
 })
 export class SkillLibrary {
+  protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
 }

@@ -5,6 +5,7 @@ import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { AgentsService } from '../../services/agents/agents.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 
 const EMPTY: McpServer = {
   id: '',
@@ -18,16 +19,6 @@ const EMPTY: McpServer = {
   agents: ['claude'],
 };
 
-const SKILL_TEMPLATE = `---
-name: ten-skill
-description: Một câu nói khi nào agent nên dùng skill này.
----
-
-# Hướng dẫn
-
-- Bước 1
-`;
-
 /** What the Connections screen's parts share: MCP servers, the skill library, the open drawer, messages. Provided by Integrations. */
 @Injectable()
 export class IntegrationsState {
@@ -40,37 +31,34 @@ export class IntegrationsState {
   readonly confirming = signal<string | null>(null);
   readonly skillAgents: AgentId[] = ['claude', 'codex'];
   readonly filters = [
-    { id: 'all', label: 'Tất cả' },
-    { id: 'library', label: 'Thư viện của bạn' },
-    { id: 'seen', label: 'Chỉ agent thấy' },
+    { id: 'all', label: 'connections.filterAll' },
+    { id: 'library', label: 'connections.filterLibrary' },
+    { id: 'seen', label: 'connections.filterSeen' },
   ] as const;
   readonly presets = [
-    { id: 'github', label: 'GitHub' },
-    { id: 'filesystem', label: 'Filesystem' },
-    { id: 'playwright', label: 'Playwright' },
-    { id: 'custom', label: 'Tự nhập' },
+    { id: 'github', label: 'GitHub', key: null },
+    { id: 'filesystem', label: 'Filesystem', key: null },
+    { id: 'playwright', label: 'Playwright', key: null },
+    { id: 'custom', label: '', key: 'connections.presetCustom' },
   ] as const;
   readonly bridgeTools = [
-    { name: 'report_progress', description: 'Tiến độ hiện ở cuộc trò chuyện và màn Giám sát' },
-    {
-      name: 'write_note',
-      description: 'Ghi chú chung giữa các agent cùng task, xem ở tab Kế hoạch & ghi chú',
-    },
-    {
-      name: 'read_notes',
-      description: 'Đọc ghi chú chung giữa các agent cùng task, xem ở tab Kế hoạch & ghi chú',
-    },
-    { name: 'handoff_to', description: 'Đề xuất chuyển việc, bạn quyết định' },
-    { name: 'request_approval', description: 'Hiện thẻ duyệt' },
-    { name: 'get_task_context', description: 'Đọc ngữ cảnh của task hiện tại' },
-  ];
+    { name: 'report_progress', description: 'connections.tool.reportProgress' },
+    { name: 'write_note', description: 'connections.tool.writeNote' },
+    { name: 'read_notes', description: 'connections.tool.readNotes' },
+    { name: 'handoff_to', description: 'connections.tool.handoff' },
+    { name: 'request_approval', description: 'connections.tool.requestApproval' },
+    { name: 'get_task_context', description: 'connections.tool.taskContext' },
+  ] as const;
   private returnFocus: HTMLElement | null = null;
   private readonly dismissInfo = effect((onCleanup) => {
     if (!this.info()) return;
     const timer = setTimeout(() => this.info.set(null), 4000);
     onCleanup(() => clearTimeout(timer));
   });
-  readonly skillTemplate = SKILL_TEMPLATE;
+  /** The SKILL.md a new skill starts from, in the language of the interface. */
+  get skillTemplate(): string {
+    return t('connections.skillTemplate');
+  }
   readonly servers = signal<McpServer[]>([]);
   readonly draft = signal<McpServer | null>(null);
   readonly skills = signal<Skill[]>([]);
@@ -280,7 +268,7 @@ export class IntegrationsState {
       };
       const saved = await this.backend.saveMcpServer(clean);
       this.closeDrawer();
-      this.info.set(`Đã lưu ${saved.name}. Áp dụng cho các lượt chạy mới.`);
+      this.info.set(t('connections.savedServer', { name: saved.name }));
     });
   }
 
@@ -300,7 +288,7 @@ export class IntegrationsState {
     await this.guard(async () => {
       const skill = await this.backend.saveSkill(content);
       this.closeDrawer();
-      this.info.set(`Đã lưu skill ${skill.name} vào thư viện.`);
+      this.info.set(t('connections.savedSkill', { name: skill.name }));
     });
   }
 
@@ -308,11 +296,13 @@ export class IntegrationsState {
     await this.guard(() => this.backend.deleteSkill(k.name));
   }
 
-  async install(k: Skill, t: SkillTarget): Promise<void> {
+  async install(k: Skill, target: SkillTarget): Promise<void> {
     await this.guard(async () => {
-      const done = await this.backend.installSkill(k.name, t.scope, this.repo());
+      const done = await this.backend.installSkill(k.name, target.scope, this.repo());
       this.info.set(
-        `Đã cài ${k.name} vào ${done.path}${done.backup ? ` (bản cũ lưu ở ${done.backup})` : ''}.`,
+        done.backup
+          ? t('connections.installedBackup', { name: k.name, path: done.path, backup: done.backup })
+          : t('connections.installed', { name: k.name, path: done.path }),
       );
     });
   }
@@ -321,7 +311,7 @@ export class IntegrationsState {
     await this.guard(async () => {
       await this.backend.setSetting('bridge', JSON.stringify({ enabled: on }));
       this.info.set(
-        on ? 'Đã bật tg-bridge cho các task mới.' : 'Đã tắt tg-bridge cho các task mới.',
+        on ? t('connections.bridgeOn') : t('connections.bridgeOff'),
       );
     });
   }

@@ -3,6 +3,7 @@ import { fmtTokens, fmtUsd } from '../../shared/utils/format';
 import { RunsService } from '../../services/runs/runs.service';
 import { Run } from '../../services/runs/run';
 import { ConsoleView } from '../../services/app/ui.service';
+import { t } from '../../i18n/translate';
 
 interface QueueItem {
   key: string;
@@ -17,7 +18,7 @@ interface QueueItem {
   selector: 'tg-mission-control',
   template: `
     @if (stats().length) {
-      <dl class="ab-stats" aria-label="Tổng quan phiên">
+      <dl class="ab-stats" [attr.aria-label]="t('board.sessionAria')">
         @for (s of stats(); track s.label) {
           <div [class.ab-attention]="s.attention"><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div>
         }
@@ -26,19 +27,20 @@ interface QueueItem {
   `,
 })
 export class MissionControl {
+  protected readonly t = t;
   protected readonly runs = inject(RunsService);
   private readonly pending = signal<Record<string, number>>({});
   protected readonly waiting = computed(() => this.runs.sessionRuns().reduce((n, r) => n + r.permissions.length, 0));
   protected readonly reviewCount = computed(() => this.queue().filter(q => q.kind === 'review').length);
   protected readonly stats = computed(() => {
-    const t = this.runs.totals();
+    const totals = this.runs.totals();
     return [
-      { label: 'Đang chạy', n: this.runs.running().length, value: String(this.runs.running().length), attention: false },
-      { label: 'Chờ duyệt', n: this.waiting(), value: String(this.waiting()), attention: true },
-      { label: 'Chờ xem', n: this.reviewCount(), value: String(this.reviewCount()), attention: false },
-      { label: 'Lượt chạy', n: this.runs.sessionRuns().length, value: String(this.runs.sessionRuns().length), attention: false },
-      { label: 'Token', n: t.tokens, value: fmtTokens(t.tokens), attention: false },
-      { label: 'Chi phí', n: t.costUsd ?? 0, value: fmtUsd(t.costUsd), attention: false },
+      { label: t('board.running'), n: this.runs.running().length, value: String(this.runs.running().length), attention: false },
+      { label: t('board.waitingApproval'), n: this.waiting(), value: String(this.waiting()), attention: true },
+      { label: t('board.toReview'), n: this.reviewCount(), value: String(this.reviewCount()), attention: false },
+      { label: t('board.runs'), n: this.runs.sessionRuns().length, value: String(this.runs.sessionRuns().length), attention: false },
+      { label: t('board.tokens'), n: totals.tokens, value: fmtTokens(totals.tokens), attention: false },
+      { label: t('board.cost'), n: totals.costUsd ?? 0, value: fmtUsd(totals.costUsd), attention: false },
     ].filter(s => s.n > 0);
   });
   protected readonly queue = computed<QueueItem[]>(() => {
@@ -46,7 +48,7 @@ export class MissionControl {
     const session = this.runs.sessionRuns();
     for (const r of session) {
       if (r.permissions.length) {
-        const title = r.permissions[0].toolCall.title ?? 'công cụ';
+        const title = r.permissions[0].toolCall.title ?? t('board.tool');
         items.push({ key: `a:${r.id}`, kind: 'approve', run: r, detail: title, view: 'log' });
       }
     }
@@ -56,15 +58,15 @@ export class MissionControl {
       const files = this.pending()[r.id] ?? 0;
       const decided = r.group && choices[r.group];
       if (files > 0 && !decided && r.status !== 'running') {
-        items.push({ key: `r:${r.id}`, kind: 'review', run: r, detail: `${files} tệp`, view: r.group ? 'compare' : 'changes' });
+        items.push({ key: `r:${r.id}`, kind: 'review', run: r, detail: t('board.files', { n: files }), view: r.group ? 'compare' : 'changes' });
       }
     }
     for (const [group, choice] of Object.entries(choices)) {
       // A composite has no run of its own: show it under the group's first run.
       const run = session.find((r) => (choice.runId ? r.id === choice.runId : r.group === group));
       if (run && !choice.commit) {
-        const what = choice.compositeId ? 'bản ghép' : 'đã áp dụng';
-        items.push({ key: `c:${group}`, kind: 'commit', run, detail: `${choice.files} tệp ${what}`, view: 'compare' });
+        const detail = t(choice.compositeId ? 'board.filesComposite' : 'board.filesApplied', { n: choice.files });
+        items.push({ key: `c:${group}`, kind: 'commit', run, detail, view: 'compare' });
       }
     }
     // A parallel group needs one review, not one per agent.
@@ -74,7 +76,7 @@ export class MissionControl {
       if (seen.has(q.run.group) || chosen.has(q.run.id)) return false;
       seen.add(q.run.group);
       const ready = items.filter((i) => i.kind === 'review' && i.run.group === q.run.group).length;
-      q.detail = `${ready} bản để so sánh`;
+      q.detail = t('board.toCompare', { n: ready });
       return true;
     });
   });

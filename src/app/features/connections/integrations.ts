@@ -4,6 +4,7 @@ import { McpEditor } from './mcp/mcp-editor';
 import { McpServers } from './mcp/mcp-servers';
 import { SkillEditor } from './skills/skill-editor';
 import { SkillLibrary } from './skills/skill-library';
+import { t } from '../../i18n/translate';
 
 /** MCP servers (enabled once, handed to every agent's sessions) and the SKILL.md library. */
 @Component({
@@ -12,9 +13,9 @@ import { SkillLibrary } from './skills/skill-library';
   providers: [IntegrationsState],
   template: `
     <div class="conn-page">
-      <p class="dim set-lead">Công cụ và kỹ năng TG Studio đưa vào phiên của agent, không sửa file cấu hình của agent.</p>
+      <p class="dim set-lead">{{ t('connections.lead') }}</p>
       <div class="conn-bar">
-        <div class="segmented" role="tablist" aria-label="Loại kết nối">
+        <div class="segmented" role="tablist" [attr.aria-label]="t('connections.kind')">
           <button
             id="conn-mcp-tab"
             role="tab"
@@ -38,13 +39,13 @@ import { SkillLibrary } from './skills/skill-library';
         </div>
         <div class="conn-actions">
           @if (conn.tab() === 'skills') {
-            <button class="btn sm icon-text" (click)="conn.rescan()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg>Đọc lại</button>
+            <button class="btn sm icon-text" (click)="conn.rescan()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg>{{ t('connections.rescan') }}</button>
           }
           <button
             class="btn primary sm"
             (click)="conn.tab() === 'mcp' ? conn.preset('custom') : conn.editSkill(conn.skillTemplate)"
           >
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ conn.tab() === 'mcp' ? 'Thêm server' : 'Thêm skill' }}
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ conn.tab() === 'mcp' ? t('connections.addServer') : t('connections.addSkill') }}
           </button>
         </div>
       </div>
@@ -60,7 +61,7 @@ import { SkillLibrary } from './skills/skill-library';
       @if (conn.error()) {
         <div class="conn-toast conn-toast-error" role="alert">
           <span>{{ conn.error() }}</span
-          ><button class="icon-btn" aria-label="Đóng thông báo lỗi" (click)="conn.error.set(null)">
+          ><button class="icon-btn" [attr.aria-label]="t('connections.closeError')" (click)="conn.error.set(null)">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
           </button>
         </div>
@@ -68,13 +69,14 @@ import { SkillLibrary } from './skills/skill-library';
       @if (conn.info()) {
         <div class="conn-toast" role="status">
           <span>{{ conn.info() }}</span
-          ><button class="icon-btn" aria-label="Đóng thông báo" (click)="conn.info.set(null)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+          ><button class="icon-btn" [attr.aria-label]="t('connections.closeInfo')" (click)="conn.info.set(null)"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
       }
     </div>
   `,
 })
 export class Integrations implements OnInit {
+  protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
 
   ngOnInit(): void {

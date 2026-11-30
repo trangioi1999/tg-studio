@@ -1,5 +1,6 @@
 import { Component, inject, ElementRef, ViewChild } from '@angular/core';
 import { IntegrationsState } from '../integrations.state';
+import { t } from '../../../i18n/translate';
 
 /** The drawer that writes a SKILL.md into the library. */
 @Component({
@@ -18,12 +19,12 @@ import { IntegrationsState } from '../integrations.state';
       (submit)="$event.preventDefault(); conn.saveSkill()"
     >
       <div class="sheet-head">
-        <h3 id="conn-skill-title">Chỉnh sửa skill</h3>
+        <h3 id="conn-skill-title">{{ t('connections.editSkill') }}</h3>
         <span class="spacer"></span
         ><button
           type="button"
           class="icon-btn"
-          aria-label="Đóng ngăn kéo"
+          [attr.aria-label]="t('connections.closeDrawer')"
           (click)="conn.closeDrawer()"
         >
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
@@ -40,8 +41,8 @@ import { IntegrationsState } from '../integrations.state';
       </label>
       <div class="sheet-foot">
         <span class="spacer"></span
-        ><button class="btn" type="button" (click)="conn.closeDrawer()">Huỷ</button
-        ><button class="btn primary" type="submit" [disabled]="conn.busy()">Lưu skill</button>
+        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('connections.cancel') }}</button
+        ><button class="btn primary" type="submit" [disabled]="conn.busy()">{{ t('connections.saveSkill') }}</button>
       </div>
     </form>
   </div>
@@ -49,6 +50,7 @@ import { IntegrationsState } from '../integrations.state';
   `,
 })
 export class SkillEditor {
+  protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
   /** The drawer takes the focus when it opens. */
   @ViewChild('drawerFocus') set drawerFocus(element: ElementRef<HTMLElement> | undefined) {

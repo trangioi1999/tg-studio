@@ -1,6 +1,7 @@
 import { Component, inject, ElementRef, ViewChild } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { IntegrationsState } from '../integrations.state';
+import { t } from '../../../i18n/translate';
 
 /** The drawer that adds or edits an MCP server. */
 @Component({
@@ -19,24 +20,24 @@ import { IntegrationsState } from '../integrations.state';
       (submit)="$event.preventDefault(); conn.save()"
     >
       <div class="sheet-head">
-        <h3 id="conn-server-title">{{ d.id ? 'Sửa MCP server' : 'Thêm MCP server' }}</h3>
+        <h3 id="conn-server-title">{{ d.id ? t('connections.editMcp') : t('connections.addMcp') }}</h3>
         <span class="spacer"></span
         ><button
           type="button"
           class="icon-btn"
-          aria-label="Đóng ngăn kéo"
+          [attr.aria-label]="t('connections.closeDrawer')"
           (click)="conn.closeDrawer()"
         >
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
         </button>
       </div>
-      <div class="conn-segment" role="group" aria-label="Kiểu kết nối">
+      <div class="conn-segment" role="group" [attr.aria-label]="t('connections.transport')">
         <button
           type="button"
           [attr.aria-pressed]="d.transport === 'stdio'"
           (click)="conn.patch({ transport: 'stdio' })"
         >
-          stdio · chạy lệnh</button
+          {{ t('connections.stdio') }}</button
         ><button
           type="button"
           [attr.aria-pressed]="d.transport === 'http'"
@@ -46,7 +47,7 @@ import { IntegrationsState } from '../integrations.state';
         </button>
       </div>
       <label class="field"
-        >Tên<input
+        >{{ t('connections.name') }}<input
           #drawerFocus
           class="mono"
           [value]="d.name"
@@ -55,14 +56,14 @@ import { IntegrationsState } from '../integrations.state';
       /></label>
       @if (d.transport === 'stdio') {
         <label class="field"
-          >Lệnh<input
+          >{{ t('connections.command') }}<input
             class="mono"
             [value]="d.command ?? ''"
             (input)="conn.patch({ command: $any($event.target).value })"
             placeholder="npx"
         /></label>
         <label class="field"
-          >Tham số (mỗi dòng một tham số)<textarea
+          >{{ t('connections.args') }}<textarea
             class="mono"
             rows="3"
             [value]="d.args.join('\\n')"
@@ -79,7 +80,7 @@ import { IntegrationsState } from '../integrations.state';
         /></label>
       }
       <div class="field">
-        <span>{{ d.transport === 'stdio' ? 'Biến môi trường' : 'Header' }}</span>
+        <span>{{ d.transport === 'stdio' ? t('connections.env') : t('connections.headers') }}</span>
         @for (
           pair of d.transport === 'stdio' ? d.env : d.headers;
           track $index;
@@ -88,21 +89,21 @@ import { IntegrationsState } from '../integrations.state';
           <div class="conn-pair">
             <input
               class="mono"
-              aria-label="Tên biến hoặc header"
-              placeholder="Tên"
+              [attr.aria-label]="t('connections.pairName')"
+              [placeholder]="t('connections.name')"
               [value]="pair.name"
               (input)="conn.patchPair(i, { name: $any($event.target).value })"
             /><input
               [type]="d.transport === 'stdio' ? 'password' : 'text'"
-              aria-label="Giá trị"
-              placeholder="Giá trị"
+              [attr.aria-label]="t('connections.value')"
+              [placeholder]="t('connections.value')"
               autocomplete="off"
               [value]="pair.value"
               (input)="conn.patchPair(i, { value: $any($event.target).value })"
             /><button
               class="icon-btn"
               type="button"
-              [attr.aria-label]="'Xoá dòng ' + (i + 1)"
+              [attr.aria-label]="t('connections.removeRow', { n: i + 1 })"
               (click)="conn.removePair(i)"
             >
               <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
@@ -110,11 +111,11 @@ import { IntegrationsState } from '../integrations.state';
           </div>
         }
         <button type="button" class="btn sm conn-pair-add" (click)="conn.addPair()">
-          <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ d.transport === 'stdio' ? 'Thêm biến' : 'Thêm header' }}
+          <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ d.transport === 'stdio' ? t('connections.addVar') : t('connections.addHeader') }}
         </button>
       </div>
       <div class="field">
-        <span>Bật cho</span>
+        <span>{{ t('connections.enableFor') }}</span>
         <div class="conn-chips">
           @for (a of conn.agents; track a) {
             <button
@@ -128,11 +129,11 @@ import { IntegrationsState } from '../integrations.state';
           }
         </div>
       </div>
-      <p class="dim">ⓘ Lưu trong máy này, không mã hoá.</p>
+      <p class="dim">{{ t('connections.localNote') }}</p>
       <div class="sheet-foot">
         <span class="spacer"></span
-        ><button class="btn" type="button" (click)="conn.closeDrawer()">Huỷ</button
-        ><button class="btn primary" type="submit" [disabled]="conn.busy()">Lưu server</button>
+        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('connections.cancel') }}</button
+        ><button class="btn primary" type="submit" [disabled]="conn.busy()">{{ t('connections.saveServer') }}</button>
       </div>
     </form>
   </div>
@@ -140,6 +141,7 @@ import { IntegrationsState } from '../integrations.state';
   `,
 })
 export class McpEditor {
+  protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
   /** The drawer takes the focus when it opens. */
   @ViewChild('drawerFocus') set drawerFocus(element: ElementRef<HTMLElement> | undefined) {

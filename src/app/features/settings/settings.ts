@@ -39,20 +39,20 @@ import { t, type I18nKey } from '../../i18n/translate';
             </section>
           }
           @case ('appearance') {
-            <section class="ap-settings" aria-label="Giao diện">
-              <div class="ap-description"><h2>Chế độ</h2><p>Theo hệ thống, tối (Kiln) hoặc sáng (Bisque).</p></div>
-              <div class="ap-options" role="group" aria-label="Chế độ">
+            <section class="ap-settings" [attr.aria-label]="t('settings.tab.appearance')">
+              <div class="ap-description"><h2>{{ t('settings.mode') }}</h2><p>{{ t('settings.modeLead') }}</p></div>
+              <div class="ap-options" role="group" [attr.aria-label]="t('settings.mode')">
                 @for (option of modes; track option.id) {
-                  <button type="button" [attr.aria-pressed]="theme.mode() === option.id" (click)="theme.mode.set(option.id)">{{ option.label }}</button>
+                  <button type="button" [attr.aria-pressed]="theme.mode() === option.id" (click)="theme.mode.set(option.id)">{{ t(option.label) }}</button>
                 }
               </div>
-              <div class="ap-description"><h2>Màu nhấn</h2><p>Màu cho nút gửi, lựa chọn và con trỏ.</p></div>
-              <div class="ap-swatches" role="group" aria-label="Màu nhấn">
+              <div class="ap-description"><h2>{{ t('settings.accent') }}</h2><p>{{ t('settings.accentLead') }}</p></div>
+              <div class="ap-swatches" role="group" [attr.aria-label]="t('settings.accent')">
                 @for (option of accents; track option.id) {
                   <button class="ap-swatch" type="button" [attr.data-accent]="option.id" [attr.aria-label]="option.label" [attr.title]="option.label" [attr.aria-pressed]="theme.accent() === option.id" (click)="theme.accent.set(option.id)"></button>
                 }
               </div>
-              <div class="ap-description"><h2>Xem trước</h2><p>Hai mặt của cùng một bộ token.</p></div>
+              <div class="ap-description"><h2>{{ t('settings.preview') }}</h2><p>{{ t('settings.previewLead') }}</p></div>
               <div class="ap-previews">
                 @for (preview of previews; track preview.id) {
                   <div class="ap-preview" [attr.data-theme]="preview.id" [attr.data-accent]="theme.accent()">
@@ -61,21 +61,21 @@ import { t, type I18nKey } from '../../i18n/translate';
                   </div>
                 }
               </div>
-              <div class="ap-description"><h2>Chuyển động</h2><p>Đầy đủ, nhẹ hoặc tắt hiệu ứng chuyển động.</p></div>
-              <div class="ap-options" role="group" aria-label="Chuyển động">
+              <div class="ap-description"><h2>{{ t('settings.motion') }}</h2><p>{{ t('settings.motionLead') }}</p></div>
+              <div class="ap-options" role="group" [attr.aria-label]="t('settings.motion')">
                 @for (option of motions; track option.id) {
-                  <button type="button" [attr.aria-pressed]="theme.motion() === option.id" (click)="theme.motion.set(option.id)">{{ option.label }}</button>
+                  <button type="button" [attr.aria-pressed]="theme.motion() === option.id" (click)="theme.motion.set(option.id)">{{ t(option.label) }}</button>
                 }
               </div>
             </section>
           }
           @case ('project') {
             <section class="set-section" aria-labelledby="set-project-h">
-              <div class="ap-description"><h2 id="set-project-h">{{ projectName() || 'Dự án' }}</h2><p>Script chuẩn bị bản nháp mới và lệnh kiểm tra sau mỗi lượt agent sửa tệp, riêng cho dự án đang mở.</p></div>
+              <div class="ap-description"><h2 id="set-project-h">{{ projectName() || t('settings.tab.project') }}</h2><p>{{ t('settings.projectLead') }}</p></div>
               @if (workspace.folder()) {
                 <tg-project-settings [root]="workspace.folder()" />
               } @else {
-                <p class="dim">Mở một thư mục dự án trước.</p>
+                <p class="dim">{{ t('settings.projectNone') }}</p>
               }
             </section>
           }
@@ -88,34 +88,34 @@ import { t, type I18nKey } from '../../i18n/translate';
           @case ('about') {
             <div class="set-section set-about">
               <section class="pg-card set-card" aria-labelledby="set-ver-h">
-                <div class="pg-card-head"><h2 id="set-ver-h">Phiên bản</h2></div>
+                <div class="pg-card-head"><h2 id="set-ver-h">{{ t('settings.version') }}</h2></div>
                 <div class="set-card-body">
                   @if (version.label()) {
                     <div class="set-ver-row">
                       <span class="mono" [title]="version.title()">{{ version.label() }}@if (version.current(); as v) { · commit {{ v.commit }} }</span>
-                      @if (version.latest()?.newer) { <span class="tag warn">có v{{ version.latest()!.latest }}</span> }
+                      @if (version.latest()?.newer) { <span class="tag warn">{{ t('settings.newer', { version: version.latest()!.latest }) }}</span> }
                       <span class="spacer"></span>
-                      <button class="btn sm set-version" [class.newer]="version.latest()?.newer" [disabled]="version.checking()" [title]="version.title()" (click)="version.check()">{{ version.checking() ? 'Đang kiểm tra…' : 'Kiểm tra cập nhật' }}</button>
+                      <button class="btn sm set-version" [class.newer]="version.latest()?.newer" [disabled]="version.checking()" [title]="version.title()" (click)="version.check()">{{ version.checking() ? t('settings.checking') : t('settings.checkUpdate') }}</button>
                     </div>
                     <p class="dim set-ver-note">{{ version.title() }}</p>
                   }
                 </div>
               </section>
               <section class="pg-card set-card" aria-labelledby="set-res-h">
-                <div class="pg-card-head"><h2 id="set-res-h">Tài nguyên</h2></div>
+                <div class="pg-card-head"><h2 id="set-res-h">{{ t('settings.resources') }}</h2></div>
                 <div class="set-card-body">
-                  <p class="dim">RAM và CPU mà TG Studio cùng các agent đang dùng. Bấm để xem từng phiên và giải phóng bộ nhớ.</p>
+                  <p class="dim">{{ t('settings.resourcesLead') }}</p>
                   <tg-resource-meter />
                 </div>
               </section>
               <section class="pg-card set-card" aria-labelledby="set-diag-h">
-                <div class="pg-card-head"><h2 id="set-diag-h">Gói chẩn đoán</h2></div>
+                <div class="pg-card-head"><h2 id="set-diag-h">{{ t('settings.diag') }}</h2></div>
                 <div class="set-card-body">
-                  <p class="dim">Lưu một tệp JSON vào thư mục Tải về: phiên bản, PATH đọc được, agent tìm thấy và các lỗi gần đây của giao diện. Không có khoá hay mật khẩu, và không gửi đi đâu; báo lỗi thì gửi tệp này.</p>
+                  <p class="dim">{{ t('settings.diagLead') }}</p>
                   <div class="row-end">
-                    <button class="btn primary sm" [disabled]="busy()" (click)="save()">Lưu gói chẩn đoán</button>
+                    <button class="btn primary sm" [disabled]="busy()" (click)="save()">{{ t('settings.diagSave') }}</button>
                   </div>
-                  @if (diag.saved(); as p) { <p class="ok-text ellipsis" role="status" [title]="p">Đã lưu {{ p }}</p> }
+                  @if (diag.saved(); as p) { <p class="ok-text ellipsis" role="status" [title]="p">{{ t('settings.saved', { path: p }) }}</p> }
                   @if (diag.failed(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
                 </div>
               </section>
@@ -136,9 +136,9 @@ export class Settings {
     { id: 'en', label: 'settings.langEn' },
   ];
   protected readonly theme = inject(ThemeService);
-  protected readonly modes = [{ id: 'system', label: 'Theo hệ thống' }, { id: 'dark', label: 'Tối' }, { id: 'light', label: 'Sáng' }] as const;
+  protected readonly modes = [{ id: 'system', label: 'settings.modeSystem' }, { id: 'dark', label: 'settings.modeDark' }, { id: 'light', label: 'settings.modeLight' }] as const;
   protected readonly accents = [{ id: 'ember', label: 'Ember' }, { id: 'moss', label: 'Moss' }, { id: 'tide', label: 'Tide' }, { id: 'plum', label: 'Plum' }] as const;
-  protected readonly motions = [{ id: 'full', label: 'Đầy đủ' }, { id: 'light', label: 'Nhẹ' }, { id: 'off', label: 'Tắt' }] as const;
+  protected readonly motions = [{ id: 'full', label: 'settings.motionFull' }, { id: 'light', label: 'settings.motionLight' }, { id: 'off', label: 'settings.motionOff' }] as const;
   protected readonly previews = [{ id: 'kiln', label: 'Kiln' }, { id: 'bisque', label: 'Bisque' }] as const;
   protected readonly ui = inject(UiService);
   protected readonly workspace = inject(WorkspaceService);

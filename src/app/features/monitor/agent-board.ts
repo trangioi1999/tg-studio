@@ -9,6 +9,7 @@ import { Page } from '../../shared/ui/page';
 import { fmtUsd } from '../../shared/utils/format';
 import { boardCards, boardCounts, BoardCard, BoardState } from './board';
 import { MissionControl } from './mission-control';
+import { t, type I18nKey } from '../../i18n/translate';
 
 type Filter = BoardState | 'all';
 @Component({
@@ -16,48 +17,48 @@ type Filter = BoardState | 'all';
   host: { class: 'center screen' },
   imports: [Page, AgentAvatar, Mascot, MissionControl],
   template: `
-    <tg-page title="Bảng agent" lead="Mọi agent đang chạy trên các dự án. Bấm một thẻ để mở cửa sổ xem nó làm gì.">
+    <tg-page [title]="t('board.title')" [lead]="t('board.lead')">
       <tg-mission-control pageMeta />
-      <div class="ab-filters" role="tablist" aria-label="Lọc theo trạng thái">
+      <div class="ab-filters" role="tablist" [attr.aria-label]="t('board.filterAria')">
         @for (f of filters; track f) {
           <button type="button" role="tab" [attr.aria-selected]="filter() === f" [attr.tabindex]="filter() === f ? 0 : -1"
-            [attr.data-status]="status[f]" (click)="filter.set(f)" (keydown)="filterKey($event, f)">{{ labels[f] }} · {{ counts()[f] }}</button>
+            [attr.data-status]="status[f]" (click)="filter.set(f)" (keydown)="filterKey($event, f)">{{ t(labels[f]) }} · {{ counts()[f] }}</button>
         }
       </div>
       @if (!cards().length) {
-        <div class="ab-empty"><tg-mascot pose="sleep" [size]="90" /><p>Chưa có agent nào chạy hôm nay.</p></div>
+        <div class="ab-empty"><tg-mascot pose="sleep" [size]="90" /><p>{{ t('board.empty') }}</p></div>
       } @else if (!visible().length) {
-        <div class="ab-empty"><p>{{ emptyText() }}</p><button class="btn" (click)="filter.set('all')">Xem tất cả</button></div>
+        <div class="ab-empty"><p>{{ emptyText() }}</p><button class="btn" (click)="filter.set('all')">{{ t('board.showAll') }}</button></div>
       } @else {
         <div class="ab-grid">
           @for (c of visible(); track c.runId) {
             <article class="ab-card" [attr.data-status]="status[c.state]">
-              <button type="button" class="ab-open" #opener (click)="ui.openAgentWindow(c.runId, opener)" [attr.aria-label]="'Mở cửa sổ agent: ' + c.title">
+              <button type="button" class="ab-open" #opener (click)="ui.openAgentWindow(c.runId, opener)" [attr.aria-label]="t('board.openWindow', { title: c.title })">
                 <span class="ab-head">
                   <tg-mascot [pose]="c.pose" [size]="54" />
                   <span class="ab-info">
                     <span class="ab-agent"><tg-agent-avatar [agent]="c.agent" [size]="16" /><strong>{{ meta[c.agent].name }}</strong></span>
-                    @if (c.parentTitle) { <span class="ab-parent">↳ của {{ c.parentTitle }}</span> }
+                    @if (c.parentTitle) { <span class="ab-parent">{{ t('board.childOf', { title: c.parentTitle }) }}</span> }
                     <span class="ab-title">{{ c.title }}</span>
-                    <span class="ab-project">{{ c.project || 'Chưa chọn dự án' }}</span>
+                    <span class="ab-project">{{ c.project || t('board.noProject') }}</span>
                   </span>
-                  <span class="pill" [attr.data-status]="status[c.state]">{{ labels[c.state] }}</span>
+                  <span class="pill" [attr.data-status]="status[c.state]">{{ t(labels[c.state]) }}</span>
                 </span>
-                <span class="ab-tail">{{ c.tail.join('\n') || 'Chưa có nhật ký.' }}</span>
+                <span class="ab-tail">{{ c.tail.join('\n') || t('board.noLog') }}</span>
               </button>
               @if (c.permission; as p) {
                 <div class="ab-approval">
-                  <span class="ab-request">{{ p.toolCall.title || 'Agent muốn dùng một công cụ' }}</span>
-                  @if (option(p, false)) { <button class="btn" [disabled]="busy()[key(c)]" (click)="answer($event, c, false)">Từ chối</button> }
-                  @if (option(p, true)) { <button class="btn warn" [disabled]="busy()[key(c)]" (click)="answer($event, c, true)">Cho phép lần này</button> }
+                  <span class="ab-request">{{ p.toolCall.title || t('board.wantsTool') }}</span>
+                  @if (option(p, false)) { <button class="btn" [disabled]="busy()[key(c)]" (click)="answer($event, c, false)">{{ t('board.deny') }}</button> }
+                  @if (option(p, true)) { <button class="btn warn" [disabled]="busy()[key(c)]" (click)="answer($event, c, true)">{{ t('board.allowOnce') }}</button> }
                 </div>
               }
               @if (errors()[c.runId]; as error) { <p class="ab-error" role="alert">{{ error }}</p> }
               <div class="ab-meta">
                 <span>@if (c.durationMs >= 1000) { {{ duration(c.durationMs) }} · }{{ usd(c.costUsd) }}</span>
                 @if (c.contextPercent !== null) {
-                  <span class="ab-context" [attr.aria-label]="'Ngữ cảnh đã dùng ' + c.contextPercent + '%'">
-                    <span>Ngữ cảnh</span><span class="ab-meter" aria-hidden="true"><span [style.width.%]="bounded(c.contextPercent)"></span></span><span>{{ c.contextPercent }}%</span>
+                  <span class="ab-context" [attr.aria-label]="t('board.contextAria', { pct: c.contextPercent })">
+                    <span>{{ t('board.context') }}</span><span class="ab-meter" aria-hidden="true"><span [style.width.%]="bounded(c.contextPercent)"></span></span><span>{{ c.contextPercent }}%</span>
                   </span>
                 }
               </div>
@@ -69,6 +70,7 @@ type Filter = BoardState | 'all';
   `,
 })
 export class AgentBoard {
+  protected readonly t = t;
   private readonly runs = inject(RunsService);
   protected readonly ui = inject(UiService);
   protected readonly meta = AGENT_META;
@@ -78,10 +80,10 @@ export class AgentBoard {
   protected readonly counts = computed(() => boardCounts(this.cards()));
   protected readonly filter = signal<Filter>('all');
   protected readonly filters: Filter[] = ['all', 'needs_you', 'running', 'done', 'sleep'];
-  protected readonly labels: Record<Filter, string> = { all: 'Tất cả', needs_you: 'Cần bạn', running: 'Đang chạy', done: 'Xong', sleep: 'Đang ngủ', failed: 'Lỗi' };
+  protected readonly labels: Record<Filter, I18nKey> = { all: 'board.all', needs_you: 'board.needsYou', running: 'board.running', done: 'board.done', sleep: 'board.sleep', failed: 'board.failed' };
   protected readonly status: Record<Filter, string> = { all: '', needs_you: 'needs_you', running: 'running', done: 'ended', sleep: 'stopped', failed: 'failed' };
   protected readonly visible = computed(() => this.cards().filter(c => this.filter() === 'all' || c.state === this.filter()));
-  protected readonly emptyText = computed(() => this.filter() === 'needs_you' ? 'Không có agent nào cần bạn.' : 'Không có agent nào ở trạng thái này.');
+  protected readonly emptyText = computed(() => this.filter() === 'needs_you' ? t('board.noneNeedsYou') : t('board.noneInState'));
   protected readonly busy = signal<Record<string, boolean>>({});
   protected readonly errors = signal<Record<string, string>>({});
 
@@ -114,7 +116,7 @@ export class AgentBoard {
       // Keep disabled until the permission event removes it, even if the response resolves first.
     } catch {
       this.busy.update(b => ({ ...b, [key]: false }));
-      this.errors.update(e => ({ ...e, [c.runId]: 'Không gửi được câu trả lời duyệt. Vui lòng thử lại.' }));
+      this.errors.update(e => ({ ...e, [c.runId]: t('board.answerFailed') }));
     }
   }
   protected filterKey(event: KeyboardEvent, f: Filter): void {

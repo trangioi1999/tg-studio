@@ -63,3 +63,15 @@ describe('limitsTitle', () => {
     expect(limitsTitle(limits({ windows: [w({ resetsAt: NOW - 1 })] }), NOW)).toContain('đã qua kỳ reset');
   });
 });
+
+describe('limits in English', () => {
+  afterEach(() => setLang('vi'));
+  it('names windows and writes the tooltip in the chosen language', () => {
+    setLang('en');
+    expect(limitView(w(), NOW).label).toBe('5h 23%');
+    expect(limitView(w({ id: '60_minutes' }), NOW).name).toBe('60 min');
+    const title = limitsTitle({ agent: 'claude', windows: [w()], at: NOW - 5 * 60000 }, NOW);
+    expect(title).toContain('5h: 23% used, resets at');
+    expect(title).toContain('5 minutes ago');
+  });
+});
