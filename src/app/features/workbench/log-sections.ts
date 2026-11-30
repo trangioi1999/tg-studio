@@ -1,18 +1,12 @@
 import { AgentId } from '../../core/protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { Run } from '../../services/runs/run';
-import { ConsoleLine } from '../chat/conversation/describe-line';
+import { ConsoleLine, lineText } from '../chat/conversation/describe-line';
 import { splitAttachments } from '../../shared/utils/attachments';
 import { fmtTime } from '../../shared/utils/format';
-import { I18nKey, I18nParams, t } from '../../i18n/translate';
+import { t } from '../../i18n/translate';
 
-// TODO(i18n Task 5): replace with `lineText` from services/runs/run.ts once `ConsoleLine.msg` lands there.
-/** A UI-made line carries a key to show it in the current language; other lines show their text. */
-type MaybeKeyed = ConsoleLine & { msg?: { key: I18nKey; params?: I18nParams } };
-export function lineText(line: ConsoleLine): string {
-  const msg = (line as MaybeKeyed).msg;
-  return msg ? t(msg.key, msg.params) : line.text;
-}
+export { lineText } from '../chat/conversation/describe-line';
 
 /** What the user said (a bubble), or one line of the agent's log. */
 export type LogEntry = { kind: 'user'; text: string; files: number } | { kind: 'line'; line: ConsoleLine };

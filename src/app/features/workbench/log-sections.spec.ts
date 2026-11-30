@@ -68,7 +68,7 @@ describe('conversation log', () => {
     try {
       setLang('en');
       expect(lineText(line)).toBe('Errors only');
-      expect(lineText({ text: 'raw', tone: 'text' })).toBe('raw');
+      expect(lineText({ text: 'raw' })).toBe('raw');
     } finally {
       setLang('vi');
     }

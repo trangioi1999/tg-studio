@@ -12,8 +12,7 @@ import { BudgetService } from '../../services/usage/budget.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AttachmentsService, DraftAttachment } from '../../services/app/attachments.service';
 import { CommandGroup, GROUP_KEY, commandQuery, filterCommands, insertCommand } from './composer/commands';
-import { I18nKey, I18nParams, t, tryT } from '../../i18n/translate';
-import { vi as viDict } from '../../i18n/vi';
+import { t, tryT } from '../../i18n/translate';
 
 type Mode = 'task' | 'parallel' | 'pipeline' | 'read';
 
@@ -22,13 +21,6 @@ const PIPELINE_KEY = 'tg.pipeline';
  * reloading a closed session costly enough to suggest a fresh one. */
 const LONG_CONVERSATION = 40_000;
 
-/**
- * A note kept in the run's lines stays Vietnamese, like the rest of the log (search, history,
- * copy). Once lines carry `msg`, the note should also pass its key so it follows the language.
- */
-function noteText(key: I18nKey, params: I18nParams = {}): string {
-  return viDict[key].replace(/\{(\w+)\}/g, (m, name: string) => (name in params ? String(params[name]) : m));
-}
 
 /**
  * What the chat panel shares between its parts: the open conversation and the composer
@@ -559,7 +551,7 @@ export class ChatState {
     try {
       await this.runs.sendMessage(runId, '/compact');
     } catch (e) {
-      this.runs.note(runId, noteText('chat.compactFailed', { error: errorText(e) }));
+      this.runs.note(runId, { key: 'chat.compactFailed', params: { error: errorText(e) } });
     }
   }
 
@@ -666,7 +658,7 @@ export class ChatState {
     // Claude's question session waits `idle`; a CLI question (Codex) has ended `done`.
     if (!before || before.perm !== 'read' || (before.status !== 'idle' && before.status !== 'done') || before.restored || this.perm() === 'read') return;
     const id = this.runs.selectedId();
-    if (id && id !== before.id) this.runs.note(id, noteText('chat.newSessionForEdit'));
+    if (id && id !== before.id) this.runs.note(id, { key: 'chat.newSessionForEdit' });
   }
 
   /** Why the plan cannot be carried out here (code tasks need a Git repo with a commit). */
