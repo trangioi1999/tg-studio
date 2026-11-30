@@ -4,11 +4,30 @@ import { ContextCategory } from '../../../core/protocol';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { canCompact, CATEGORY_COLORS, categoryName } from '../../../shared/utils/context';
 import { fmtTokens } from '../../../shared/utils/format';
+import { limitView } from '../../../services/usage/limits';
 import { ChatState } from '../chat.state';
 
 interface Row { name: string; tokens: string; share: string; color: string; kind: ContextCategory['kind']; pct: number }
 
 const pctText = (n: number) => n.toFixed(1) + '%';
+
+/** The plan windows worth judging a long run against, in this order. */
+const LIMIT_NAMES: Record<string, string> = { five_hour: 'Hạn mức 5 giờ', seven_day: 'Hạn mức 1 tuần', monthly: 'Hạn mức tháng' };
+const WEEKDAYS = ['Chủ nhật', 'thứ Hai', 'thứ Ba', 'thứ Tư', 'thứ Năm', 'thứ Sáu', 'thứ Bảy'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+/** "Đặt lại sau 2 giờ 14 phút" within a day, "Đặt lại thứ Ba, 09:00" further out. */
+export function resetText(at: number, now: number): string {
+  const left = at - now;
+  if (left <= 0) return 'Đã đặt lại, chờ số mới';
+  if (left < 86_400_000) {
+    const minutes = Math.max(1, Math.ceil(left / 60_000));
+    const h = Math.floor(minutes / 60);
+    return `Đặt lại sau ${h ? `${h} giờ ` : ''}${minutes % 60 || !h ? `${minutes % 60} phút` : ''}`.trim();
+  }
+  const d = new Date(at);
+  return `Đặt lại ${WEEKDAYS[d.getDay()]}, ${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 const tok = (n: number) => fmtTokens(n).replace(/\.0(?=[kM]$)/, '');
 
 /** The floating breakdown of the context window above the composer. */
@@ -58,6 +77,17 @@ const tok = (n: number) => fmtTokens(n).replace(/\.0(?=[kM]$)/, '');
       } @else {
         <p class="dim ctx-note">{{ r.agent === 'kiro' ? 'Kiro chỉ báo phần trăm.' : meta[r.agent].name + ' chỉ báo tổng đang dùng.' }}</p>
       }
+      @if (limits().length) {
+        <div class="ctx-limits">
+          @for (l of limits(); track l.id) {
+            <div class="ctx-limit" [attr.data-level]="l.level">
+              <div class="ctx-limit-head"><span>{{ l.name }}</span><span class="mono">{{ l.percent }}%</span></div>
+              <div class="ctx-limit-bar" role="meter" [attr.aria-label]="l.name" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="l.width"><i [style.width.%]="l.width"></i></div>
+              @if (l.reset) { <div class="dim ctx-limit-reset">{{ l.reset }}</div> }
+            </div>
+          }
+        </div>
+      }
       <footer class="ctx-foot">
         <span class="dim">Cập nhật sau mỗi lượt@if (c.autoCompactAt) { · tự thu gọn ở {{ autoCompactText(c.autoCompactAt, c.size) }} }</span>
         <span class="spacer"></span>
@@ -89,6 +119,18 @@ export class ContextPanel {
       const used = !x.kind || x.kind === 'used' || x.kind === 'deferred';
       return { name: categoryName(x), tokens: tok(x.tokens), share: pctText((x.tokens / total) * 100), kind: x.kind, pct: (x.tokens / total) * 100,
         color: used ? CATEGORY_COLORS[i++ % CATEGORY_COLORS.length] : x.kind === 'free' ? 'var(--line)' : 'var(--line-strong)' };
+    });
+  });
+  /** The selected agent's plan limits, from the same numbers as Cài đặt › Sử dụng; none, no block. */
+  protected readonly limits = computed(() => {
+    const r = this.chat.run();
+    const windows = (r && this.chat.runs.limits()[r.agent]?.windows) || [];
+    const now = this.chat.runs.now();
+    return Object.keys(LIMIT_NAMES).flatMap((id) => {
+      const w = windows.find((x) => x.id === id);
+      if (!w) return [];
+      const v = limitView(w, now);
+      return [{ id, name: LIMIT_NAMES[id], percent: v.percent, width: Math.min(100, Math.max(0, v.percent)), level: v.level, reset: w.resetsAt ? resetText(w.resetsAt, now) : null }];
     });
   });
   protected readonly mcpCount = computed(() => (this.chat.run()?.context?.mcpTools ?? []).reduce((n, m) => n + m.count, 0));

@@ -1,4 +1,4 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { ChatState } from '../chat.state';
 
 /** Where a new code task works: the user's folder, or a draft from a branch. */
@@ -7,10 +7,9 @@ import { ChatState } from '../chat.state';
   imports: [],
   host: { class: 'pop-anchor' },
   template: `
-      <button class="chip-btn" [class.open]="chat.menu() === 'place'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'place'" [disabled]="chat.team() === 'parallel'" [title]="chat.team() === 'parallel' ? 'Nhiều agent luôn làm trong bản nháp riêng' : 'Agent làm ở đâu'" (click)="chat.toggleMenu('place')">
-        @if (chat.effectivePlace() === 'direct') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>Thư mục hiện tại }
-        @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg>Bản nháp<span class="dim">· {{ chat.base() ?? chat.workspace.repo()?.branch ?? 'HEAD' }}</span> }
-        <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
+      <button class="cx-ib" [class.open]="chat.menu() === 'place'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'place'" [disabled]="chat.team() === 'parallel'" [attr.aria-label]="tip()" [attr.data-tip]="tip()" (click)="chat.toggleMenu('place')">
+        @if (chat.effectivePlace() === 'direct') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> }
+        @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg> }
       </button>
       @if (chat.menu() === 'place') {
         <div class="pop place-pop" role="listbox" aria-label="Agent làm ở đâu" (keydown.escape)="chat.menu.set(null)">
@@ -35,4 +34,10 @@ import { ChatState } from '../chat.state';
 })
 export class PlaceMenu {
   protected readonly chat = inject(ChatState);
+  protected readonly tip = computed(() => {
+    const chat = this.chat;
+    if (chat.team() === 'parallel') return 'Nhiều agent luôn làm trong bản nháp riêng';
+    if (chat.effectivePlace() === 'direct') return 'Thư mục hiện tại';
+    return `Bản nháp từ ${chat.base() ?? chat.workspace.repo()?.branch ?? 'HEAD'}`;
+  });
 }

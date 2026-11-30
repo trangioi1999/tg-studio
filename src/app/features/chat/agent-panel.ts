@@ -1,8 +1,10 @@
-import { Component, ElementRef, HostListener, computed, effect, inject, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { isQuiet } from '../../services/runs/run';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { UiService } from '../../services/app/ui.service';
+import { ThemeService } from '../../services/app/theme.service';
+import { splitAttachments } from '../../shared/utils/attachments';
 import { ChangesCard } from './conversation/changes-card';
 import { ChatHome } from './home/chat-home';
 import { ChatState } from './chat.state';
@@ -86,10 +88,81 @@ export class AgentPanel {
     this.scroller();
     queueMicrotask(() => this.measure());
   });
+  private readonly theme = inject(ThemeService);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  /** The send that already flew, so a re-run of the effect does not fly it again. */
+  private flownAt = 0;
+  private ghost: HTMLElement | null = null;
+  private readonly flyOnSend = effect(() => {
+    const p = this.chat.pending();
+    if (!p || p.at === this.flownAt) return;
+    this.flownAt = p.at;
+    untracked(() => this.fly(splitAttachments(p.text).text));
+  });
+  constructor() {
+    inject(DestroyRef).onDestroy(() => this.ghost?.remove());
+  }
   protected readonly quiet = computed(() => {
     const r = this.chat.run();
     return !!r && isQuiet(r, this.chat.runs.lastEvent()[r.id], this.chat.runs.now());
   });
+
+  /**
+   * The words just sent lift out of the box and land as the user's bubble (480 ms, a little
+   * spring). With motion off or reduced, nothing flies and the bubble is there at once.
+   */
+  private fly(text: string): void {
+    const reduced = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const box = this.chat.box;
+    if (this.theme.motion() !== 'full' || reduced || !box || !text.trim()) return;
+    const from = box.getBoundingClientRect();
+    afterNextRender({
+      write: () => {
+        // The pending bubble, or (once the agent took the message) the newest bubble with these words.
+        const host = this.host.nativeElement;
+        const find = () => host.querySelector<HTMLElement>('tg-pending-message .msg-user')
+          ?? Array.from(host.querySelectorAll<HTMLElement>('.msg-user')).reverse().find((b) => b.textContent?.trim() === text.trim());
+        let bubble = find();
+        if (!bubble) return;
+        this.ghost?.remove();
+        const ghost = (this.ghost = document.createElement('div'));
+        ghost.className = 'cx-ghost';
+        ghost.setAttribute('aria-hidden', 'true');
+        ghost.textContent = text;
+        ghost.style.left = `${from.left}px`;
+        ghost.style.top = `${from.top}px`;
+        document.body.appendChild(ghost);
+        bubble.classList.add('cx-landing');
+        const to = bubble.getBoundingClientRect();
+        // The chat scrolls to the new bubble after this frame: aim inside what is visible.
+        const view = this.scroller()?.nativeElement.getBoundingClientRect();
+        const top = view ? Math.min(to.top, view.bottom - ghost.offsetHeight - 8) : to.top;
+        let landed = false;
+        const follow = () => {
+          if (landed) return;
+          // The pending bubble gives way to the run's own: keep hiding whichever one is there.
+          const now = find();
+          if (now && now !== bubble) {
+            bubble!.classList.remove('cx-landing');
+            now.classList.add('cx-landing');
+            bubble = now;
+          }
+          requestAnimationFrame(follow);
+        };
+        requestAnimationFrame(() => {
+          ghost.style.transform = `translate(${to.right - ghost.offsetWidth - from.left}px, ${top - from.top}px)`;
+          follow();
+        });
+        setTimeout(() => {
+          landed = true;
+          ghost.remove();
+          if (this.ghost === ghost) this.ghost = null;
+          bubble!.classList.remove('cx-landing');
+        }, 480);
+      },
+    }, { injector: this.injector });
+  }
 
   protected measure(): void {
     const el = this.scroller()?.nativeElement;

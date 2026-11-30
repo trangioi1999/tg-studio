@@ -23,7 +23,7 @@ export function liveTokens(t: LiveTokens): string {
     <span class="ellipsis step" [title]="l.step">{{ l.step }}</span>
     <span class="dim clock">{{ duration(l.run) }}@if (l.run.live; as t) { · {{ tokens(t) }} }</span>
     <span class="grow"></span>
-    <span class="dim esc">Esc để dừng</span>
+    <kbd class="cx-key esc" title="Bấm Esc để dừng">esc</kbd>
   </div>
 }
   `,

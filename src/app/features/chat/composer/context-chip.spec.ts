@@ -45,7 +45,7 @@ describe('context chip', () => {
   it('opening_panel_refreshes_context', async () => {
     const { fixture, el, refresh } = await setup(run({ context: context(18) }));
     const chip = el.querySelector<HTMLButtonElement>('.ctx-chip')!;
-    expect(chip.textContent).toContain('18%');
+    expect(chip.getAttribute('aria-label')).toBe('18%  180k / 1M');
     chip.click();
     fixture.detectChanges();
     expect(refresh).toHaveBeenCalledTimes(1);

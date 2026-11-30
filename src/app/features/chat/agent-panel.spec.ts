@@ -9,6 +9,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { AgentPanel } from './agent-panel';
 import { ChatState } from './chat.state';
 import { UiService } from '../../services/app/ui.service';
+import { ThemeService } from '../../services/app/theme.service';
 
 class FakeBackend extends MockBackend {
   starts = 0;
@@ -389,11 +390,11 @@ describe('AgentPanel composer', () => {
     it('sends with the cat-coloured button, and stops a running agent', async () => {
       const { el, runs, id, patch } = await running();
       const stop = vi.spyOn(runs, 'stop').mockResolvedValue(undefined as never);
-      expect(el.querySelector('.cx-row .cx-send')?.getAttribute('aria-label')).toBe('Dừng agent');
+      expect(el.querySelector('.cx-row .cx-send')?.getAttribute('aria-label')).toBe('Dừng (Esc)');
       (el.querySelector('.cx-send') as HTMLButtonElement).click();
       expect(stop).toHaveBeenCalledWith(id);
       patch({ status: 'idle' });
-      expect(el.querySelector('.cx-send')?.getAttribute('aria-label')).toBe('Gửi');
+      expect(el.querySelector('.cx-send')?.getAttribute('aria-label')).toBe('Gửi (Enter)');
     });
 
     it('Esc closes an open agent window instead of stopping the agent; with it closed, Esc stops', async () => {
@@ -413,7 +414,7 @@ describe('AgentPanel composer', () => {
       await setup();
       const fixture = TestBed.createComponent(AgentPanel);
       fixture.detectChanges();
-      expect(fixture.nativeElement.querySelector('.cx-send[aria-label="Gửi"]')).not.toBeNull();
+      expect(fixture.nativeElement.querySelector('.cx-send[aria-label="Gửi (Enter)"]')).not.toBeNull();
     });
 
     it('keeps the cat inside the block, and the plus button in its button row', async () => {
@@ -716,5 +717,52 @@ describe('AgentPanel composer', () => {
     const p = panel as unknown as Composer & { onInput(box: { value: string; selectionStart: number }): void; cmdMenu(): { groups: { items: { name: string }[] }[] } | null };
     p.onInput({ value: '/mo', selectionStart: 3 });
     expect(p.cmdMenu()?.groups.flatMap((g) => g.items.map((i) => i.name))).toEqual(['moi']);
+  });
+});
+
+describe('sending, as the words fly up', () => {
+  afterEach(() => {
+    localStorage.removeItem('tg.repo');
+    localStorage.removeItem('tg.motion');
+    document.querySelectorAll('.cx-ghost').forEach((g) => g.remove());
+  });
+
+  async function sendWith(motion: 'full' | 'off') {
+    localStorage.removeItem('tg.pipeline');
+    const backend = new FakeBackend();
+    // The agent never starts here, so the sent message stays pending.
+    backend.startResult = () => new Promise(() => {});
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
+    await TestBed.inject(AgentsService).refresh();
+    await TestBed.inject(WorkspaceService).setFolder('/demo');
+    TestBed.inject(ThemeService).motion.set(motion);
+    const fixture = TestBed.createComponent(AgentPanel);
+    fixture.detectChanges();
+    const chat = fixture.debugElement.injector.get(ChatState);
+    chat.prompt.set('xin chào');
+    void chat.send();
+    await vi.waitFor(() => expect(chat.pending()).not.toBeNull());
+    fixture.detectChanges();
+    await fixture.whenStable();
+    const bubble = (fixture.nativeElement as HTMLElement).querySelector<HTMLElement>('tg-pending-message .msg-user')!;
+    return { fixture, bubble };
+  }
+
+  it('with motion off, the bubble is there at once and nothing flies', async () => {
+    const { fixture, bubble } = await sendWith('off');
+    expect(bubble.textContent).toContain('xin chào');
+    expect(document.querySelector('.cx-ghost')).toBeNull();
+    expect(bubble.classList.contains('cx-landing')).toBe(false);
+    fixture.destroy();
+  });
+
+  it('with motion on, a copy flies to the bubble, which shows once it lands', async () => {
+    const { fixture, bubble } = await sendWith('full');
+    const ghost = document.querySelector<HTMLElement>('.cx-ghost');
+    expect(ghost?.textContent).toBe('xin chào');
+    expect(bubble.classList.contains('cx-landing')).toBe(true);
+    await vi.waitFor(() => expect(document.querySelector('.cx-ghost')).toBeNull(), { timeout: 2000 });
+    expect(bubble.classList.contains('cx-landing')).toBe(false);
+    fixture.destroy();
   });
 });

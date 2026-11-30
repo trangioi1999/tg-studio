@@ -1,7 +1,6 @@
-import { Component, inject } from '@angular/core';
+import { Component, computed, inject } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
-import { KEYS } from '../../../shared/utils/keys';
 import { ChatState } from '../chat.state';
 
 /** Who works: one agent and its model and effort, several agents to compare, or pipeline steps. */
@@ -10,24 +9,21 @@ import { ChatState } from '../chat.state';
   imports: [AgentAvatar],
   host: { class: 'pop-anchor' },
   template: `
-      <button class="chip-btn" [class.open]="chat.menu() === 'agent'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'agent'" [title]="'Chọn agent và model (' + keys.model + ')'" (click)="chat.toggleMenu('agent')">
+      <button class="cx-ib" [class.open]="chat.menu() === 'agent'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'agent'" [attr.aria-label]="tip()" [attr.data-tip]="tip()" (click)="chat.toggleMenu('agent')">
         @switch (chat.team()) {
           @case ('parallel') {
-            <span class="av-stack">@for (a of chat.picked(); track a) { <tg-agent-avatar [agent]="a" [size]="20" /> }</span>
-            {{ chat.picked().length }} agent<span class="dim">· so sánh</span>
+            @if (chat.picked()[0]; as a) { <tg-agent-avatar [agent]="a" [size]="18" /> }
+            <span class="cx-badge" aria-hidden="true">{{ chat.picked().length }}</span>
           }
           @case ('pipeline') {
-            <span class="av-stack">@for (s of chat.steps(); track $index) { <tg-agent-avatar [agent]="s.agent" [size]="20" /> }</span>
-            Theo các bước
+            @if (chat.steps()[0]; as s) { <tg-agent-avatar [agent]="s.agent" [size]="18" /> }
+            <span class="cx-badge" aria-hidden="true">{{ chat.steps().length }}</span>
           }
           @default {
-            @if (chat.agent(); as a) {
-              <tg-agent-avatar [agent]="a" [size]="20" />{{ meta[a].name }}
-              @if (chat.agents.modelLabel(a); as m) { <span class="dim">· {{ m }}</span> }
-            } @else { Chưa có agent }
+            @if (chat.agent(); as a) { <tg-agent-avatar [agent]="a" [size]="18" /> }
+            @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> }
           }
         }
-        <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
       </button>
       @if (chat.menu() === 'agent') {
         <div class="pop agent-pop" role="dialog" aria-label="Chọn agent và model" (keydown.escape)="chat.menu.set(null)">
@@ -106,5 +102,16 @@ import { ChatState } from '../chat.state';
 export class AgentMenu {
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
-  protected readonly keys = KEYS;
+  /** "Claude Code, Opus 5.5": the tooltip and the label of the icon. */
+  protected readonly tip = computed(() => {
+    const chat = this.chat;
+    switch (chat.team()) {
+      case 'parallel': return `${chat.picked().length} agent · so sánh`;
+      case 'pipeline': return 'Theo các bước';
+    }
+    const a = chat.agent();
+    if (!a) return 'Chưa có agent';
+    const model = chat.agents.modelLabel(a);
+    return model ? `${AGENT_META[a].name}, ${model}` : AGENT_META[a].name;
+  });
 }

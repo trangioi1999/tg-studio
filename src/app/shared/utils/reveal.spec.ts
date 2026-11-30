@@ -46,4 +46,23 @@ describe('nextReveal', () => {
     }
     expect(shown).toBe(text.length);
   });
+
+  it('stops only at the end of a word', () => {
+    const text = 'Xin chào thế giới';
+    for (const dt of [1, 16, 50, 400]) {
+      let shown = 0;
+      for (let frame = 0; frame < 500 && shown < text.length; frame++) {
+        shown = nextReveal(shown, text, dt);
+        expect(shown === text.length || /\s/.test(text[shown]), `dt ${dt}: "${text.slice(0, shown)}"`).toBe(true);
+      }
+      expect(shown).toBe(text.length);
+    }
+  });
+
+  it('keeps about the old pace in words', () => {
+    const text = 'một hai ba bốn năm sáu bảy tám chín mười '.repeat(10);
+    // ~60 characters a second plus the catch-up: not the whole text in a few frames.
+    expect(after(text, 100)).toBeLessThan(text.length / 2);
+    expect(after(text, REVEAL_MAX_MS + 16)).toBe(text.length);
+  });
 });
