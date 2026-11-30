@@ -9,6 +9,7 @@ import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
 import { AgentsService } from '../../services/agents/agents.service';
 import { RunsService } from '../../services/runs/runs.service';
+import { WorkspaceService } from '../../services/workspace.service';
 
 describe('Settings appearance', () => {
   beforeEach(() => {
@@ -17,6 +18,7 @@ describe('Settings appearance', () => {
       { provide: UiService, useValue: { settingsTab: signal('appearance') } },
       { provide: DiagnosticsService, useValue: {} },
       { provide: VersionService, useValue: {} },
+      { provide: WorkspaceService, useValue: { folder: signal('') } },
     ] });
   });
   afterEach(() => { TestBed.resetTestingModule(); localStorage.clear(); });
@@ -75,15 +77,23 @@ describe('Settings sections', () => {
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
-  it('has six sections in a vertical list, Chung first by default', async () => {
+  it('has seven sections in a vertical list, Chung first by default', async () => {
     TestBed.inject(UiService).openSettings();
     const fixture = TestBed.createComponent(Settings); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const tabs = [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(tabs).toEqual(['Chung', 'Giao diện', 'Agent', 'Kết nối', 'Sử dụng', 'Giới thiệu']);
+    expect(tabs).toEqual(['Chung', 'Giao diện', 'Dự án', 'Agent', 'Kết nối', 'Sử dụng', 'Giới thiệu']);
     expect(root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
     expect(root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')?.textContent).toContain('Tiếng Việt');
+  });
+  it('Dự án holds the open project hooks, or asks to open a folder', async () => {
+    TestBed.inject(UiService).openSettings('project');
+    const fixture = TestBed.createComponent(Settings); fixture.detectChanges();
+    const root = fixture.nativeElement as HTMLElement;
+    const ws = TestBed.inject(WorkspaceService);
+    if (ws.folder()) expect(root.querySelector('tg-project-settings form[aria-label="Thiết lập dự án"]')).not.toBeNull();
+    else expect(root.textContent).toContain('Mở một thư mục dự án trước.');
   });
   it('Sử dụng shows plan limits, the cost ledger, then prices and budgets', async () => {
     const { root } = await open('usage');

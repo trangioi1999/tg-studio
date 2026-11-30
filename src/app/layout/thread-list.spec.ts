@@ -56,6 +56,12 @@ describe('ThreadList · khung sidebar', () => {
     expect(board().querySelector('.sb-count')).toBeNull();
   });
 
+  it('dự án đang mở không còn nút bánh răng thiết lập dự án (đã chuyển vào Cài đặt › Dự án)', () => {
+    const { el } = render({ threads: [] });
+    expect(el.querySelector('[aria-label^="Thiết lập dự án"]')).toBeNull();
+    expect(el.querySelector('tg-project-settings')).toBeNull();
+  });
+
   it('đáy chỉ có một nút Cài đặt; không còn Đang chạy hay dải màn hình cũ', () => {
     const { el, screen } = render({ runs: [run('A')] });
     const foot = el.querySelector('.sb-foot')!;

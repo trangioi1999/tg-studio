@@ -1512,3 +1512,5 @@ tg-terminal.sp-drawer { flex: none; display: flex; flex-direction: column; min-h
 .tb-menu-item:hover { background: var(--hover); }
 .tb-menu-note { margin: 0; padding: 4px 8px; font-size: var(--fs-sm); }
 .tb-menu-actions { display: flex; justify-content: flex-end; gap: 4px; padding: 4px; }
+.set-section .hk-form { max-width: 640px; margin: 0; }
+.set-section .hk-row > span:first-of-type { flex: 0 1 auto; }

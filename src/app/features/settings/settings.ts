@@ -1,5 +1,5 @@
 import { ThemeService } from '../../services/app/theme.service';
-import { Component, inject, signal } from '@angular/core';
+import { Component, computed, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
 import { DiagnosticsService } from '../../services/app/diagnostics.service';
@@ -9,11 +9,13 @@ import { Page } from '../../shared/ui/page';
 import { PriceSettings } from './price-settings';
 import { ResourceMeter } from '../../layout/resource-meter';
 import { UsageScreen } from '../usage/usage-screen';
+import { ProjectSettingsForm } from '../../layout/project-settings';
+import { WorkspaceService } from '../../services/workspace.service';
 
 /** Cài đặt: every option of the app in one place, sections on the left (spec 5.7). */
 @Component({
   selector: 'tg-settings',
-  imports: [AgentsPanel, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen],
+  imports: [AgentsPanel, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
   template: `
     <tg-page title="Cài đặt" lead="Mọi tuỳ chọn của app ở một chỗ.">
       <div class="set-layout">
@@ -61,6 +63,16 @@ import { UsageScreen } from '../usage/usage-screen';
                   <button type="button" [attr.aria-pressed]="theme.motion() === option.id" (click)="theme.motion.set(option.id)">{{ option.label }}</button>
                 }
               </div>
+            </section>
+          }
+          @case ('project') {
+            <section class="set-section" aria-labelledby="set-project-h">
+              <div class="ap-description"><h2 id="set-project-h">{{ projectName() || 'Dự án' }}</h2><p>Script chuẩn bị bản nháp mới và lệnh kiểm tra sau mỗi lượt agent sửa tệp, riêng cho dự án đang mở.</p></div>
+              @if (workspace.folder()) {
+                <tg-project-settings [root]="workspace.folder()" />
+              } @else {
+                <p class="dim">Mở một thư mục dự án trước.</p>
+              }
             </section>
           }
           @case ('agents') { <tg-agents-panel /> }
@@ -118,12 +130,15 @@ export class Settings {
   protected readonly motions = [{ id: 'full', label: 'Đầy đủ' }, { id: 'light', label: 'Nhẹ' }, { id: 'off', label: 'Tắt' }] as const;
   protected readonly previews = [{ id: 'kiln', label: 'Kiln' }, { id: 'bisque', label: 'Bisque' }] as const;
   protected readonly ui = inject(UiService);
+  protected readonly workspace = inject(WorkspaceService);
+  protected readonly projectName = computed(() => this.workspace.folder().split(/[\\/]/).filter(Boolean).at(-1) ?? '');
   protected readonly diag = inject(DiagnosticsService);
   protected readonly version = inject(VersionService);
   protected readonly busy = signal(false);
   protected readonly tabs: { id: SettingsTab; label: string }[] = [
     { id: 'general', label: 'Chung' },
     { id: 'appearance', label: 'Giao diện' },
+    { id: 'project', label: 'Dự án' },
     { id: 'agents', label: 'Agent' },
     { id: 'connections', label: 'Kết nối' },
     { id: 'usage', label: 'Sử dụng' },

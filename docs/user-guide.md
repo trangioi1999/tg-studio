@@ -116,7 +116,7 @@ Ngăn dưới của panel phải có hai tab: **Terminal** và **Log**, dùng đ
 
 ### Thiết lập dự án: script chuẩn bị và lệnh kiểm tra
 
-Bấm **⚙** cạnh tên dự án đang mở ở cột trái:
+Mở **Cài đặt › Dự án** (áp cho dự án đang mở):
 
 - **Script chuẩn bị bản nháp** chạy một lần trong mỗi bản nháp mới, trước khi agent bắt đầu. Bản nháp chỉ có tệp đã commit, nên dùng nó để chép `.env` hay cài thư viện, ví dụ `cp "$TG_ROOT_PATH/.env" . && npm install` (Windows: `Copy-Item "$env:TG_ROOT_PATH\.env" . ; npm install`). Script hỏng thì run dừng trước khi agent chạy, kèm phần cuối output.
 - **Lệnh kiểm tra** (ví dụ `npm test`) chạy sau mỗi lượt agent có sửa tệp, kết quả hiện trong Nhật ký làm việc. Nếu bật **gửi lỗi cho agent tự sửa**, lệnh hỏng thì app gửi phần cuối output cho agent sửa, tối đa số lần đã đặt (mặc định 2). Bạn gửi câu mới hoặc bấm Dừng thì vòng này dừng.

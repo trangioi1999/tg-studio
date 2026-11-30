@@ -1,4 +1,3 @@
-import { ProjectSettingsForm } from './project-settings';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { KEYS } from '../shared/utils/keys';
@@ -14,7 +13,7 @@ import { errorText } from '../shared/utils/errors';
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 @Component({
   selector: 'tg-thread-list',
-  imports: [AgentAvatar, NgTemplateOutlet, ProjectSettingsForm],
+  imports: [AgentAvatar, NgTemplateOutlet],
   template: `
     @if (ui.sidebarCollapsed()) {
       <div class="rail-nav" role="navigation" aria-label="Thanh bên thu gọn">
@@ -103,18 +102,11 @@ import { errorText } from '../shared/utils/errors';
               <span class="ellipsis">{{ p.name }}</span>
               @if (hidden().has(p.root) && waitingIn(p.threads); as n) { <span class="needs" [title]="n + ' cần bạn'">{{ n }}</span> }
             </button>
-            @if (p.root === workspace.folder()) {
-              <button class="tl-add" [class.active]="settingsOpen()" [attr.aria-label]="'Thiết lập dự án ' + p.name" [attr.aria-expanded]="settingsOpen()"
-                title="Thiết lập dự án: script chuẩn bị, lệnh kiểm tra" (click)="settingsOpen.set(!settingsOpen())"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg></button>
-            }
             <button class="tl-add" [attr.aria-label]="'Trò chuyện mới trong ' + p.name" title="Trò chuyện mới trong dự án này" (click)="startNew(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             @if (!p.threads.length && p.root !== workspace.folder()) {
               <button class="tl-add" [attr.aria-label]="'Bỏ ' + p.name + ' khỏi danh sách'" title="Bỏ khỏi danh sách" (click)="threads.forget(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
             }
           </div>
-          @if (settingsOpen() && p.root === workspace.folder()) {
-            <tg-project-settings [root]="p.root" (closed)="settingsOpen.set(false)" />
-          }
           @if (!hidden().has(p.root)) {
             @for (t of p.threads; track t.id) {
               <ng-container *ngTemplateOutlet="row; context: { $implicit: t }" />
@@ -150,7 +142,6 @@ export class ThreadList {
   protected readonly ui = inject(UiService);
   private readonly runs = inject(RunsService);
   private readonly quickOpen = inject(QuickOpenService);
-  protected readonly settingsOpen = signal(false);
   protected readonly meta = AGENT_META;
   protected readonly label = THREAD_STATUS_LABEL;
   protected readonly hidden = signal(new Set<string>());

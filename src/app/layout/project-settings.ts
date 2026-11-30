@@ -1,4 +1,4 @@
-import { Component, effect, inject, input, output, signal, untracked } from '@angular/core';
+import { Component, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentBackend } from '../core/backend';
 import { ProjectSettings } from '../core/protocol';
 import { errorText } from '../shared/utils/errors';
@@ -33,7 +33,6 @@ const SETUP_EXAMPLE = IS_MAC
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
       <div class="hk-actions">
         @if (saved()) { <span class="ok-text" role="status">Đã lưu</span> }
-        <button type="button" class="btn ghost sm" (click)="closed.emit()">Đóng</button>
         <button type="button" class="btn primary sm hk-save" [disabled]="busy()" (click)="save()">Lưu</button>
       </div>
     </form>
@@ -42,7 +41,6 @@ const SETUP_EXAMPLE = IS_MAC
 export class ProjectSettingsForm {
   private readonly backend = inject(AgentBackend);
   readonly root = input.required<string>();
-  readonly closed = output<void>();
   protected readonly setupExample = SETUP_EXAMPLE;
   protected readonly value = signal<ProjectSettings>({ setup: '', check: '', autoFix: true, maxFixRounds: 2 });
   protected readonly busy = signal(false);

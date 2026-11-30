@@ -6,8 +6,8 @@ export type Screen = 'chat' | 'mission' | 'settings';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
 export type PanelTab = 'agents' | 'changes' | 'files';
-/** The parts of Cài đặt: language, theme, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
-export type SettingsTab = 'general' | 'appearance' | 'agents' | 'connections' | 'usage' | 'about';
+/** The parts of Cài đặt: language, theme, the open project's hooks, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
+export type SettingsTab = 'general' | 'appearance' | 'project' | 'agents' | 'connections' | 'usage' | 'about';
 
 /** Below this width the sidebar folds to a rail on its own (spec §6). */
 export const NARROW_QUERY = '(max-width: 1199px)';
