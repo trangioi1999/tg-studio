@@ -2,6 +2,7 @@
 use std::{collections::{HashMap, HashSet}, sync::{LazyLock, Mutex}};
 use serde::Serialize;
 use sysinfo::{ProcessRefreshKind, ProcessesToUpdate, System};
+use crate::AppError;
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Owner { Run(String), Warm, Terminal(String) }
@@ -139,7 +140,7 @@ fn sample() -> Result<Vec<ProcStat>, String> {
 }
 
 #[tauri::command]
-pub async fn resource_usage() -> Result<ResourceReport, String> {
+pub async fn resource_usage() -> Result<ResourceReport, AppError> {
     let result = tauri::async_runtime::spawn_blocking(|| {
         let processes = sample()?;
         let (groups, webview) = group_processes(&processes, &registry_snapshot()?, std::process::id());
@@ -178,7 +179,7 @@ fn validate_kill(pid: u32, processes: &[ProcStat], registry: &HashMap<u32, Owner
 }
 
 #[tauri::command]
-pub async fn kill_process(pid: u32) -> Result<(), String> {
+pub async fn kill_process(pid: u32) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         let processes = sample()?;
         validate_kill(pid, &processes, &registry_snapshot()?, std::process::id())

@@ -10,6 +10,8 @@ import { AgentPanel } from './agent-panel';
 import { ChatState } from './chat.state';
 import { UiService } from '../../services/app/ui.service';
 import { ThemeService } from '../../services/app/theme.service';
+import { appError } from '../../shared/utils/errors';
+import { setLang } from '../../i18n/translate';
 
 class FakeBackend extends MockBackend {
   starts = 0;
@@ -493,13 +495,19 @@ describe('AgentPanel composer', () => {
     const first = runs.selected()!;
     await vi.waitFor(() => expect(runs.selected()?.status).toBe('idle'), { timeout: 4000 });
     TestBed.tick();
-    // What `set_approval` answers for a question in a throwaway draft (TG_CLAUDE_ACP=1).
-    backend.setApproval = () => Promise.reject(new Error('Claude Code trả lời Chỉ hỏi trong một bản nháp tạm, sẽ bị xoá khi phiên kết thúc, nên phiên này không sửa code được. Hãy mở phiên mới.'));
+    // What `set_approval` answers for a question in a throwaway draft (TG_CLAUDE_ACP=1). The UI
+    // matches the code, not the words, so it holds in English as well.
+    backend.setApproval = () => Promise.reject(appError('task.throwawayReadonly', 'Claude Code trả lời Chỉ hỏi trong một bản nháp tạm, sẽ bị xoá khi phiên kết thúc, nên phiên này không sửa code được. Hãy mở phiên mới.', { agent: 'Claude Code' }));
     const sent = vi.spyOn(backend, 'sendMessage');
     backend.starts = 0;
     p.setPerm('ask');
     p.prompt.set('giờ sửa đi');
-    await p.send();
+    setLang('en');
+    try {
+      await p.send();
+    } finally {
+      setLang('vi');
+    }
     expect(p.error()).toBeNull();
     expect(sent).not.toHaveBeenCalled();
     expect(backend.starts).toBe(1);
@@ -545,10 +553,15 @@ describe('AgentPanel composer', () => {
     const first = runs.selected()!;
     await vi.waitFor(() => expect(runs.selected()?.status).toBe('idle'), { timeout: 4000 });
     TestBed.tick();
-    backend.sendMessage = () => Promise.reject(new Error('Phiên này đã đóng.'));
+    backend.sendMessage = () => Promise.reject(appError('task.sessionClosed', 'Phiên này đã đóng.'));
     backend.starts = 0;
     panel.prompt.set('câu hai');
-    await panel.send();
+    setLang('en');
+    try {
+      await panel.send();
+    } finally {
+      setLang('vi');
+    }
     expect(panel.error()).toBeNull();
     expect(backend.starts).toBe(1);
     expect(backend.lastStart).toMatchObject({ approval: 'deny', place: 'direct', reuse: first.id, thread: first.thread, prompt: 'câu hai' });

@@ -5,6 +5,7 @@ use serde_json::{json, Value};
 use tauri::{AppHandle, Manager, State};
 
 use crate::{agents::detect, integrations::mcp, store::Store};
+use crate::AppError;
 
 const RUNS: usize = 30;
 const STDERR_PER_RUN: usize = 20;
@@ -105,7 +106,7 @@ pub fn summarize(store: &Store, home: &str) -> Value {
 }
 
 #[tauri::command]
-pub async fn diagnostics(app: AppHandle, store: State<'_, Store>) -> Result<Value, String> {
+pub async fn diagnostics(app: AppHandle, store: State<'_, Store>) -> Result<Value, AppError> {
     let home = detect::home_dir().unwrap_or_default();
     let mut report = summarize(&store, &home);
     report["app"] = json!({ "name": "TG Studio", "version": env!("CARGO_PKG_VERSION") });

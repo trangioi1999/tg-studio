@@ -4,6 +4,8 @@
 //   npm run check:i18n -- src/app/features/x   only those folders or files
 // Skipped: *.spec.ts, src/app/i18n/**, src/app/core/mock/**, and lines marked `// i18n: agent`
 // (text sent to agents stays Vietnamese).
+// Always also checks the core's error codes: every `app_err!("code"` in src-tauri/src has a key
+// `err.<code>` in src/app/i18n/vi/errors-*.ts, and every such key is still used by some code.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join, relative, sep } from 'node:path';
 
@@ -76,9 +78,34 @@ for (const file of [...new Set(targets.flatMap((t) => files(join(root, t))))]) {
     if (vietnamese.test(line)) found.push(`${relative(root, file)}:${i + 1}: ${lines[i].trim()}`);
   });
 }
+// Error codes of the Rust core against the error dictionaries.
+const rustFiles = (dir) => readdirSync(dir).sort().flatMap((name) => {
+  const path = join(dir, name);
+  return statSync(path).isDirectory() ? rustFiles(path) : path.endsWith('.rs') ? [path] : [];
+});
+const codes = new Map();
+// error.rs holds the macro, its example and its tests: no code in use there.
+for (const file of rustFiles(join(root, 'src-tauri/src')).filter((f) => !f.endsWith(`${sep}error.rs`))) {
+  readFileSync(file, 'utf8').split('\n').forEach((line, i) => {
+    for (const m of line.matchAll(/app_err!\(\s*"([^"]+)"/g)) {
+      if (!codes.has(m[1])) codes.set(m[1], `${relative(root, file)}:${i + 1}`);
+    }
+  });
+}
+const dictDir = join(root, 'src/app/i18n/vi');
+const keys = new Map();
+for (const name of readdirSync(dictDir).sort().filter((n) => /^errors-.*\.ts$/.test(n))) {
+  readFileSync(join(dictDir, name), 'utf8').split('\n').forEach((line, i) => {
+    const m = /^\s*'err\.([^']+)'\s*:/.exec(line);
+    if (m) keys.set(m[1], `src/app/i18n/vi/${name}:${i + 1}`);
+  });
+}
+for (const [code, where] of codes) if (!keys.has(code)) found.push(`${where}: mã lỗi ${code} chưa có khoá err.${code}`);
+for (const [code, where] of keys) if (!codes.has(code)) found.push(`${where}: khoá err.${code} không còn mã lỗi nào dùng`);
+
 if (found.length) {
   console.error(found.join('\n'));
-  console.error(`\n${found.length} dòng còn chữ tiếng Việt chưa qua t().`);
+  console.error(`\n${found.length} dòng còn chữ tiếng Việt chưa qua t(), hoặc mã lỗi lệch từ điển.`);
   process.exitCode = 1;
 } else if (!process.exitCode) {
   console.log('Không còn chữ tiếng Việt ngoài từ điển.');

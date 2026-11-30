@@ -5,13 +5,14 @@ use std::path::{Path, PathBuf};
 use tauri::{AppHandle, Manager, State};
 
 use crate::store::{PriceRow, Store, UsageRow};
+use crate::AppError;
 
 /// Settings the UI may read and write. Anything else is refused.
 const SETTING_KEYS: [&str; 3] = ["budgets", "bridge", "agents"];
 
 #[tauri::command(async)]
-pub fn usage_report(store: State<'_, Store>, since: u64) -> Result<Vec<UsageRow>, String> {
-    store.usage_rows(since).map_err(|e| format!("Không đọc được dữ liệu usage: {e}"))
+pub fn usage_report(store: State<'_, Store>, since: u64) -> Result<Vec<UsageRow>, AppError> {
+    store.usage_rows(since).map_err(|e| format!("Không đọc được dữ liệu usage: {e}")).map_err(AppError::from)
 }
 
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
@@ -25,38 +26,38 @@ pub struct BridgeNote {
 
 /// tg-bridge notes of the task this run belongs to.
 #[tauri::command(async)]
-pub fn bridge_notes(store: State<'_, Store>, run_id: String) -> Result<Vec<BridgeNote>, String> {
+pub fn bridge_notes(store: State<'_, Store>, run_id: String) -> Result<Vec<BridgeNote>, AppError> {
     let scope = store.run_scope(&run_id).map_err(|_| "Không tìm thấy lượt chạy.".to_string())?;
     let notes = store.notes(&scope, None).map_err(|e| format!("Không đọc được ghi chú: {e}"))?;
     Ok(notes.into_iter().map(|(topic, agent, at, text)| BridgeNote { topic, agent, at, text }).collect())
 }
 
 #[tauri::command(async)]
-pub fn list_prices(store: State<'_, Store>) -> Result<Vec<PriceRow>, String> {
-    store.prices().map_err(|e| format!("Không đọc được bảng giá: {e}"))
+pub fn list_prices(store: State<'_, Store>) -> Result<Vec<PriceRow>, AppError> {
+    store.prices().map_err(|e| format!("Không đọc được bảng giá: {e}")).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn add_price(store: State<'_, Store>, price: PriceRow) -> Result<(), String> {
-    store.add_price(&price).map_err(|_| "Giá phải là số không âm.".to_string())
+pub fn add_price(store: State<'_, Store>, price: PriceRow) -> Result<(), AppError> {
+    store.add_price(&price).map_err(|_| "Giá phải là số không âm.".to_string()).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn get_setting(store: State<'_, Store>, key: String) -> Result<Option<String>, String> {
-    if !SETTING_KEYS.contains(&key.as_str()) { return Err(format!("Không có cài đặt {key}.")); }
-    store.setting(&key).map_err(|e| format!("Không đọc được cài đặt: {e}"))
+pub fn get_setting(store: State<'_, Store>, key: String) -> Result<Option<String>, AppError> {
+    if !SETTING_KEYS.contains(&key.as_str()) { return Err(format!("Không có cài đặt {key}.").into()); }
+    store.setting(&key).map_err(|e| format!("Không đọc được cài đặt: {e}")).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn set_setting(store: State<'_, Store>, key: String, value: String) -> Result<(), String> {
-    if !SETTING_KEYS.contains(&key.as_str()) { return Err(format!("Không có cài đặt {key}.")); }
+pub fn set_setting(store: State<'_, Store>, key: String, value: String) -> Result<(), AppError> {
+    if !SETTING_KEYS.contains(&key.as_str()) { return Err(format!("Không có cài đặt {key}.").into()); }
     serde_json::from_str::<serde_json::Value>(&value).map_err(|_| "Cài đặt phải là JSON hợp lệ.".to_string())?;
-    store.set_setting(&key, &value).map_err(|e| format!("Không lưu được cài đặt: {e}"))
+    store.set_setting(&key, &value).map_err(|e| format!("Không lưu được cài đặt: {e}")).map_err(AppError::from)
 }
 
 /// Writes an export into the Downloads folder (home if there is none) and returns its path.
 #[tauri::command(async)]
-pub fn save_export(app: AppHandle, name: String, content: String) -> Result<String, String> {
+pub fn save_export(app: AppHandle, name: String, content: String) -> Result<String, AppError> {
     let dir = app.path().download_dir().or_else(|_| app.path().home_dir()).map_err(|e| format!("Không tìm thấy thư mục để lưu: {e}"))?;
     let path = free_path(&dir, &name)?;
     std::fs::write(&path, content).map_err(|e| format!("Không lưu được {}: {e}", path.display()))?;

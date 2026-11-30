@@ -1,6 +1,7 @@
 use serde::Serialize;
 use std::{collections::HashSet, fs, io, path::{Path, PathBuf}, sync::Mutex};
 use tauri::State;
+use crate::AppError;
 
 #[derive(Default)]
 pub struct OpenedProjects(Mutex<HashSet<PathBuf>>);
@@ -219,13 +220,13 @@ pub fn prepare_git(root: &Path, name: Option<&str>, email: Option<&str>) -> Resu
 }
 
 #[tauri::command]
-pub async fn git_plan(opened: State<'_, OpenedProjects>, root: String) -> Result<GitPlan, String> {
+pub async fn git_plan(opened: State<'_, OpenedProjects>, root: String) -> Result<GitPlan, AppError> {
     let root = opened.root(&root)?;
-    tauri::async_runtime::spawn_blocking(move || plan_git(&root)).await.map_err(|e| format!("Không đọc được thư mục: {e}"))?
+    tauri::async_runtime::spawn_blocking(move || plan_git(&root)).await.map_err(|e| format!("Không đọc được thư mục: {e}"))?.map_err(AppError::from)
 }
 
 #[tauri::command]
-pub async fn git_prepare(opened: State<'_, OpenedProjects>, root: String, name: Option<String>, email: Option<String>) -> Result<Project, String> {
+pub async fn git_prepare(opened: State<'_, OpenedProjects>, root: String, name: Option<String>, email: Option<String>) -> Result<Project, AppError> {
     let root = opened.root(&root)?;
     let project = tauri::async_runtime::spawn_blocking(move || prepare_git(&root, name.as_deref(), email.as_deref())).await
         .map_err(|e| format!("Không chuẩn bị được Git: {e}"))??;
@@ -234,7 +235,7 @@ pub async fn git_prepare(opened: State<'_, OpenedProjects>, root: String, name: 
 }
 
 #[tauri::command]
-pub async fn open_project(opened: State<'_, OpenedProjects>, path: String) -> Result<Project, String> {
+pub async fn open_project(opened: State<'_, OpenedProjects>, path: String) -> Result<Project, AppError> {
     let project = tauri::async_runtime::spawn_blocking(move || open(&path)).await
         .map_err(|e| format!("Không mở được dự án: {e}"))??;
     opened.0.lock().map_err(|_| "Không truy cập được danh sách dự án.".to_string())?
@@ -243,17 +244,17 @@ pub async fn open_project(opened: State<'_, OpenedProjects>, path: String) -> Re
 }
 
 #[tauri::command]
-pub async fn list_project_files(opened: State<'_, OpenedProjects>, root: String) -> Result<Vec<String>, String> {
+pub async fn list_project_files(opened: State<'_, OpenedProjects>, root: String) -> Result<Vec<String>, AppError> {
     let root = opened.root(&root)?;
     tauri::async_runtime::spawn_blocking(move || crate::workspace::files::list_root(&root)).await
-        .map_err(|e| format!("Không liệt kê được tệp dự án: {e}"))?
+        .map_err(|e| format!("Không liệt kê được tệp dự án: {e}"))?.map_err(AppError::from)
 }
 
 #[tauri::command]
-pub async fn read_project_file(opened: State<'_, OpenedProjects>, root: String, path: String) -> Result<String, String> {
+pub async fn read_project_file(opened: State<'_, OpenedProjects>, root: String, path: String) -> Result<String, AppError> {
     let root = opened.root(&root)?;
     tauri::async_runtime::spawn_blocking(move || crate::workspace::files::read_root(&root, &path)).await
-        .map_err(|e| format!("Không đọc được tệp dự án: {e}"))?
+        .map_err(|e| format!("Không đọc được tệp dự án: {e}"))?.map_err(AppError::from)
 }
 
 #[cfg(test)]

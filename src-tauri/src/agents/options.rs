@@ -14,6 +14,7 @@ use crate::acp::client::{method_not_found, AcpClient, ClientHandler, HandlerFutu
 use crate::acp::conn::AgentConn;
 use crate::agents::adapters::{setup_timeout, AgentKind};
 use crate::system::env;
+use crate::AppError;
 
 /// What the user picked in the composer. `None` keeps the agent's own default.
 #[derive(Serialize, Deserialize, Clone, Debug, Default, PartialEq)]
@@ -256,10 +257,10 @@ impl ClientHandler for Silent {
 
 /// Opens a session without prompting (no tokens are spent) to read what the agent offers.
 #[tauri::command]
-pub async fn agent_options(agent: AgentKind, cwd: Option<String>) -> Result<AgentOptions, String> {
+pub async fn agent_options(agent: AgentKind, cwd: Option<String>) -> Result<AgentOptions, AppError> {
     probe_session(agent, cwd, Arc::new(Silent), |client, _| async move {
         parse(&client.config_options())
-    }).await
+    }).await.map_err(AppError::from)
 }
 
 struct CommandsHandler(std::sync::Mutex<Option<tokio::sync::oneshot::Sender<Value>>>);
@@ -276,12 +277,12 @@ impl ClientHandler for CommandsHandler {
 }
 
 #[tauri::command]
-pub async fn agent_commands(agent: AgentKind, cwd: Option<String>) -> Result<Vec<AgentCommand>, String> {
+pub async fn agent_commands(agent: AgentKind, cwd: Option<String>) -> Result<Vec<AgentCommand>, AppError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let handler = Arc::new(CommandsHandler(std::sync::Mutex::new(Some(sender))));
     probe_session(agent, cwd, handler, move |_, dir| async move {
         wait_commands(agent, &dir, receiver).await
-    }).await
+    }).await.map_err(AppError::from)
 }
 
 async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::oneshot::Receiver<Value>) -> Vec<AgentCommand> {

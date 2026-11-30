@@ -10,6 +10,7 @@ use serde::Serialize;
 use tauri::State;
 
 use crate::{agents::adapters::AgentKind, usage::{LimitWindow, Usage}, workspace::worktree::Worktree};
+use crate::AppError;
 
 mod runs;
 mod schema;
@@ -115,7 +116,7 @@ impl Store {
 }
 
 #[tauri::command]
-pub async fn account_limits(store: State<'_, Store>) -> std::result::Result<Vec<AccountLimits>, String> {
+pub async fn account_limits(store: State<'_, Store>) -> std::result::Result<Vec<AccountLimits>, AppError> {
     // Codex keeps its plan limits in its session logs, so they are current even when it ran elsewhere.
     let found = tauri::async_runtime::spawn_blocking(|| {
         let sessions = std::env::var_os("CODEX_HOME").map(std::path::PathBuf::from)
@@ -126,12 +127,12 @@ pub async fn account_limits(store: State<'_, Store>) -> std::result::Result<Vec<
     if let Some((windows, at)) = found {
         if let Err(e) = store.set_limits(AgentKind::Codex, &windows, at) { eprintln!("Không lưu được hạn mức Codex: {e}"); }
     }
-    store.all_limits().map_err(|e| e.to_string())
+    store.all_limits().map_err(|e| e.to_string()).map_err(AppError::from)
 }
 
 #[tauri::command]
-pub async fn list_runs(store: State<'_, Store>) -> std::result::Result<Vec<StoredRun>, String> {
-    store.list_runs(RESTORED_RUNS).map_err(|e| e.to_string())
+pub async fn list_runs(store: State<'_, Store>) -> std::result::Result<Vec<StoredRun>, AppError> {
+    store.list_runs(RESTORED_RUNS).map_err(|e| e.to_string()).map_err(AppError::from)
 }
 
 /// Folds a run's usage events like the UI does: cumulative replaces, a turn adds.

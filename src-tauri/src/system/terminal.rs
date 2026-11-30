@@ -4,6 +4,7 @@ use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
 use super::{env, resources::{self, Owner}};
+use crate::AppError;
 
 #[derive(Default)]
 pub struct Terminals(Arc<Mutex<HashMap<String, Session>>>);
@@ -183,7 +184,7 @@ struct Output { id: String, data: String }
 struct Exit { id: String, code: Option<i32> }
 
 #[tauri::command]
-pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: String, cols: u16, rows: u16) -> Result<TerminalInfo, String> {
+pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: String, cols: u16, rows: u16) -> Result<TerminalInfo, AppError> {
     // Hold this gate until open returns its id: even immediate output/exit gets the correct id.
     let id = Arc::new(Mutex::new(String::new()));
     let mut assigned = id.lock().map_err(|e| format!("Không mở được terminal: {e}"))?;
@@ -202,11 +203,11 @@ pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: 
 }
 
 #[tauri::command]
-pub fn terminal_write(state: State<Terminals>, id: String, data: String) -> Result<(), String> { state.write(&id, &data) }
+pub fn terminal_write(state: State<Terminals>, id: String, data: String) -> Result<(), AppError> { state.write(&id, &data).map_err(AppError::from) }
 #[tauri::command]
-pub fn terminal_resize(state: State<Terminals>, id: String, cols: u16, rows: u16) -> Result<(), String> { state.resize(&id, cols, rows) }
+pub fn terminal_resize(state: State<Terminals>, id: String, cols: u16, rows: u16) -> Result<(), AppError> { state.resize(&id, cols, rows).map_err(AppError::from) }
 #[tauri::command]
-pub fn terminal_close(state: State<Terminals>, id: String) -> Result<(), String> { state.close(&id) }
+pub fn terminal_close(state: State<Terminals>, id: String) -> Result<(), AppError> { state.close(&id).map_err(AppError::from) }
 
 #[cfg(test)]
 mod tests {

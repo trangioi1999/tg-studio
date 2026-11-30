@@ -10,6 +10,7 @@ pub(crate) mod warm;
 
 use bridge_env::{bridge_enabled, bridge_server, ChildSpec, TaskEnv};
 use changes::stored_worktree;
+use crate::AppError;
 #[cfg(test)]
 use cleanup::delete_runs_inner;
 
@@ -537,8 +538,8 @@ async fn drive(client: &dyn AgentConn, session: &TaskSession, cwd: &Path, prompt
 }
 
 #[tauri::command]
-pub async fn start_task(app: AppHandle, agent: AgentKind, prompt: String, repo: String, group: Option<String>, reuse: Option<String>, single_turn: Option<bool>, recap: Option<String>, thread: Option<String>, scope: Option<String>, prefs: Option<SessionPrefs>, place: Option<String>, base: Option<String>, approval: Option<Approval>, fresh: Option<bool>, compact: Option<bool>) -> Result<String, String> {
-    start_task_with(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, ..TaskRequest::new(agent, prompt, repo) }).await
+pub async fn start_task(app: AppHandle, agent: AgentKind, prompt: String, repo: String, group: Option<String>, reuse: Option<String>, single_turn: Option<bool>, recap: Option<String>, thread: Option<String>, scope: Option<String>, prefs: Option<SessionPrefs>, place: Option<String>, base: Option<String>, approval: Option<Approval>, fresh: Option<bool>, compact: Option<bool>) -> Result<String, AppError> {
+    start_task_with(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, ..TaskRequest::new(agent, prompt, repo) }).await.map_err(AppError::from)
 }
 
 /// What starting a task needs, from the UI (`start_task`) or from an agent delegating.
@@ -848,32 +849,32 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
 
 /// Asks an open session for a fresh context table (Claude: `get_context_usage`, 0 token).
 #[tauri::command(async)]
-pub fn refresh_context(tasks: State<'_, TaskRuns>, run_id: String) -> Result<(), String> {
+pub fn refresh_context(tasks: State<'_, TaskRuns>, run_id: String) -> Result<(), AppError> {
     let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
-    session.ok_or("Phiên này đã đóng.")?.refresh_context();
+    session.ok_or_else(headless::session_closed)?.refresh_context();
     Ok(())
 }
 
 /// Changes how an open session answers permission requests (Hỏi trước, Tự động, Chỉ hỏi); the session's mode hook (Claude) follows.
 #[tauri::command(async)]
-pub fn set_approval(tasks: State<'_, TaskRuns>, run_id: String, approval: Approval) -> Result<(), String> {
+pub fn set_approval(tasks: State<'_, TaskRuns>, run_id: String, approval: Approval) -> Result<(), AppError> {
     let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
-    session.ok_or("Phiên này đã đóng.")?.switch_approval(approval)
+    session.ok_or_else(headless::session_closed)?.switch_approval(approval)
 }
 
 /// Branches a draft can start from.
 #[tauri::command(async)]
-pub fn list_branches(repo: String) -> Result<Vec<String>, String> {
-    worktree::branches(Path::new(&repo))
+pub fn list_branches(repo: String) -> Result<Vec<String>, AppError> {
+    worktree::branches(Path::new(&repo)).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'_, SessionInboxes>, store: State<'_, Store>, run_id: String, prompt: String) -> Result<(), String> {
+pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'_, SessionInboxes>, store: State<'_, Store>, run_id: String, prompt: String) -> Result<(), AppError> {
     if prompt.trim().is_empty() { return Err("Hãy nhập nội dung tin nhắn.".into()); }
     if let Some(sent) = headless::send_headless(&app, &run_id, &prompt) { return sent; }
     let inbox = inboxes.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
     let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned();
-    let (Some(inbox), Some(session)) = (inbox, session) else { return Err("Phiên này đã đóng.".into()); };
+    let (Some(inbox), Some(session)) = (inbox, session) else { return Err(headless::session_closed()); };
     if !start_turn(&session) { return Err("Agent đang chạy. Hãy chờ hoặc dừng trước.".into()); }
     if let Err(e) = store.set_run_status(&run_id, "running") { eprintln!("Không lưu được trạng thái: {e}"); }
     let mut event = AgentEvent::new(&run_id, session.agent(), "user");
@@ -881,14 +882,14 @@ pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'
     AppSink(app).emit(event);
     inbox.send(prompt).map_err(|_| {
         session.set_busy(false);
-        "Phiên này đã đóng.".to_string()
+        headless::session_closed()
     })
 }
 
 #[tauri::command(async)]
-pub fn respond_permission(tasks: State<'_, TaskRuns>, run_id: String, request_id: String, option_id: String, always: bool) -> Result<(), String> {
+pub fn respond_permission(tasks: State<'_, TaskRuns>, run_id: String, request_id: String, option_id: String, always: bool) -> Result<(), AppError> {
     let session = tasks.0.lock().map_err(|_| "Không đọc được phiên ACP.")?.get(&run_id).cloned().ok_or("Lượt chạy này đã kết thúc.")?;
-    session.respond_permission(&request_id, &option_id, always)
+    session.respond_permission(&request_id, &option_id, always).map_err(AppError::from)
 }
 #[cfg(test)]
 mod tests;

@@ -94,9 +94,9 @@ impl TaskSession {
     pub fn set_throwaway(&self) { self.throwaway.store(true, Ordering::SeqCst); }
     /// The user's switch of mode in an open session. A throwaway question refuses to allow
     /// edits: they would land in a draft that goes away with the session.
-    pub fn switch_approval(&self, approval:Approval) -> Result<(),String> {
+    pub fn switch_approval(&self, approval:Approval) -> Result<(),crate::AppError> {
         if approval != Approval::Deny && self.throwaway.load(Ordering::SeqCst) {
-            return Err(format!("{} trả lời Chỉ hỏi trong một bản nháp tạm, sẽ bị xoá khi phiên kết thúc, nên phiên này không sửa code được. Hãy mở phiên mới.", self.agent.display_name()));
+            return Err(app_err!("task.throwawayReadonly", "{agent} trả lời Chỉ hỏi trong một bản nháp tạm, sẽ bị xoá khi phiên kết thúc, nên phiên này không sửa code được. Hãy mở phiên mới.", agent = self.agent.display_name()));
         }
         self.set_approval(approval);
         Ok(())
@@ -849,7 +849,8 @@ mod tests {
         session.set_throwaway();
         for to in [Approval::Ask, Approval::Auto] {
             let error = session.switch_approval(to).unwrap_err();
-            assert!(error.contains("bản nháp tạm"), "{error}");
+            assert_eq!(error.code, "task.throwawayReadonly");
+            assert!(error.message.contains("bản nháp tạm"), "{error}");
         }
         assert_eq!(session.approval(), Approval::Deny);
         assert!(session.switch_approval(Approval::Deny).is_ok());

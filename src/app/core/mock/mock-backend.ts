@@ -1,6 +1,7 @@
 import { AgentBackend, SettingKey, Unlisten } from '../backend';
 import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
+import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
 
 /** The version the mock reports; `npm run version:sync` keeps it equal to package.json. */
@@ -63,7 +64,7 @@ export class MockBackend extends AgentBackend {
   /** Path words imitate each state: missing, nogit, nocommit. */
   async openProject(path: string): Promise<Project> {
     const root = path.trim().replace(/[\\/]+$/, '');
-    if (!root || root.includes('missing')) throw new Error(`Thư mục không tồn tại: ${path.trim()}`);
+    if (!root || root.includes('missing')) throw appError('unknown', `Thư mục không tồn tại: ${path.trim()}`);
     const name = root.split(/[\\/]/).pop() ?? root;
     const git = root.includes('nogit') ? 'none' : root.includes('nocommit') ? 'no_commits' : 'ready';
     const prepared = this.prepared.has(root);
@@ -80,7 +81,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async gitPrepare(root: string, name: string | null, _email: string | null): Promise<Project> {
-    if (root.includes('noname') && !name?.trim()) throw new Error('Git chưa có tên và email để commit. Hãy nhập cả hai.');
+    if (root.includes('noname') && !name?.trim()) throw appError('unknown', 'Git chưa có tên và email để commit. Hãy nhập cả hai.');
     this.prepared.add(root);
     return this.openProject(root);
   }
@@ -181,7 +182,7 @@ export class MockBackend extends AgentBackend {
 
   async startTask(agent: AgentId, prompt: string, repo: string, _group: string | null = null, reuse: string | null = null, singleTurn = false, _recap: string | null = null, _thread: string | null = null, _scope: string | null = null, _prefs: unknown = null, _place: string | null = null, _base: string | null = null, approval: string | null = null): Promise<string> {
     const previous = reuse ? this.task(reuse) : null;
-    if (reuse && this.runs.get(reuse)?.active) throw new Error('Bước trước vẫn đang chạy.');
+    if (reuse && this.runs.get(reuse)?.active) throw appError('unknown', 'Bước trước vẫn đang chạy.');
     const runId = crypto.randomUUID();
     const run: MockRun = { agent, prompt, timers: [], active: true, open: !singleTurn };
     this.runs.set(runId, run);
@@ -230,7 +231,7 @@ export class MockBackend extends AgentBackend {
   async respondPermission(runId: string, requestId: string, optionId: string, _always: boolean): Promise<void> {
     const run = this.runs.get(runId);
     const task = this.tasks.get(runId);
-    if (!run || !task?.pending) throw new Error('Yêu cầu duyệt đã kết thúc.');
+    if (!run || !task?.pending) throw appError('unknown', 'Yêu cầu duyệt đã kết thúc.');
     task.pending = false;
     const allowed = optionId !== 'reject';
     const send = (partial: Partial<AgentEvent>, delay: number) => this.later(runId, run, partial, delay);
@@ -338,8 +339,8 @@ export class MockBackend extends AgentBackend {
 
   async sendMessage(runId: string, prompt: string): Promise<void> {
     const run = this.runs.get(runId);
-    if (!run?.open) throw new Error('Phiên này đã đóng.');
-    if (run.active) throw new Error('Agent đang chạy. Hãy chờ hoặc dừng trước.');
+    if (!run?.open) throw appError('task.sessionClosed', 'Phiên này đã đóng.');
+    if (run.active) throw appError('unknown', 'Agent đang chạy. Hãy chờ hoặc dừng trước.');
     run.active = true;
     this.later(runId, run, { kind: 'user', line: prompt }, 0);
     // A later message can delegate again: its nested agents sit under that message.
@@ -360,8 +361,8 @@ export class MockBackend extends AgentBackend {
 
   async acceptAll(runId: string): Promise<number> {
     const task = this.task(runId);
-    if (this.runs.get(runId)?.active) throw new Error('Agent vẫn đang chạy. Hãy chờ agent xong rồi mới dùng bản này.');
-    if (!task.files.length) throw new Error('Không còn thay đổi nào để áp dụng.');
+    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent vẫn đang chạy. Hãy chờ agent xong rồi mới dùng bản này.');
+    if (!task.files.length) throw appError('unknown', 'Không còn thay đổi nào để áp dụng.');
     const count = task.files.length;
     task.accepted += task.files.reduce((n, f) => n + f.hunks.length, 0);
     for (const f of task.files) task.staged.add(f.path);
@@ -371,8 +372,8 @@ export class MockBackend extends AgentBackend {
 
   async commitAccepted(runId: string, message: string): Promise<string> {
     const task = this.task(runId);
-    if (!task.accepted) throw new Error('Chưa có thay đổi nào được chấp nhận để commit.');
-    if (!message.trim()) throw new Error('Cần nhập nội dung commit.');
+    if (!task.accepted) throw appError('unknown', 'Chưa có thay đổi nào được chấp nhận để commit.');
+    if (!message.trim()) throw appError('unknown', 'Cần nhập nội dung commit.');
     task.accepted = 0;
     task.staged.clear();
     return 'abc1234def5678';
@@ -384,10 +385,10 @@ export class MockBackend extends AgentBackend {
   }
 
   async revertFiles(runId: string, paths: string[]): Promise<void> {
-    if (this.runs.get(runId)?.active) throw new Error('Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới hoàn tác.');
+    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới hoàn tác.');
     const task = this.task(runId);
     const missing = paths.find((p) => !task.files.some((f) => f.path === p));
-    if (missing) throw new Error(`${missing} không còn trong thay đổi của agent; hãy tải lại.`);
+    if (missing) throw appError('unknown', `${missing} không còn trong thay đổi của agent; hãy tải lại.`);
     task.files = task.files.filter((f) => !paths.includes(f.path));
   }
 
@@ -403,7 +404,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async push(root: string): Promise<SyncStatus> {
-    if (root.includes('noremote')) throw new Error('Repo chưa có remote để push.');
+    if (root.includes('noremote')) throw appError('unknown', 'Repo chưa có remote để push.');
     await new Promise((r) => setTimeout(r, 400));
     this.ahead = 0;
     this.pushed = true;
@@ -411,7 +412,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async createPr(root: string, title: string, _body: string): Promise<string> {
-    if (!title.trim()) throw new Error('Hãy nhập tiêu đề PR.');
+    if (!title.trim()) throw appError('unknown', 'Hãy nhập tiêu đề PR.');
     await this.push(root);
     this.pr = 'https://github.com/example/demo/pull/1';
     return this.pr;
@@ -422,9 +423,9 @@ export class MockBackend extends AgentBackend {
   }
 
   async commitFiles(runId: string, paths: string[], message: string): Promise<string> {
-    if (this.runs.get(runId)?.active) throw new Error('Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
-    if (!paths.length) throw new Error('Chưa chọn tệp nào để commit.');
-    if (!message.trim()) throw new Error('Hãy nhập nội dung commit.');
+    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
+    if (!paths.length) throw appError('unknown', 'Chưa chọn tệp nào để commit.');
+    if (!message.trim()) throw appError('unknown', 'Hãy nhập nội dung commit.');
     const task = this.task(runId);
     task.files = task.files.filter((f) => !paths.includes(f.path));
     task.own = task.own.filter((f) => !paths.includes(f.path));
@@ -441,7 +442,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async deleteRuns(runIds: string[]): Promise<void> {
-    if (runIds.some((id) => this.runs.get(id)?.active)) throw new Error('Hãy dừng agent trước khi xoá cuộc trò chuyện.');
+    if (runIds.some((id) => this.runs.get(id)?.active)) throw appError('unknown', 'Hãy dừng agent trước khi xoá cuộc trò chuyện.');
     for (const id of runIds) {
       if (this.runs.has(id)) await this.stop(id);
       this.tasks.delete(id);
@@ -455,28 +456,28 @@ export class MockBackend extends AgentBackend {
 
   async readFile(runId: string, path: string): Promise<string> {
     const text = this.task(runId).contents.get(path);
-    if (text === undefined) throw new Error(`Không mở được ${path}.`);
+    if (text === undefined) throw appError('unknown', `Không mở được ${path}.`);
     return text;
   }
 
   async writeFile(runId: string, path: string, content: string): Promise<void> {
     const task = this.task(runId);
-    if (this.runs.get(runId)?.active) throw new Error('Agent đang chạy. Hãy chờ agent xong rồi mới sửa tệp.');
-    if (!task.contents.has(path)) throw new Error(`${path} không còn trong worktree.`);
+    if (this.runs.get(runId)?.active) throw appError('unknown', 'Agent đang chạy. Hãy chờ agent xong rồi mới sửa tệp.');
+    if (!task.contents.has(path)) throw appError('unknown', `${path} không còn trong worktree.`);
     task.contents.set(path, content);
   }
 
   async composeRuns(picks: Pick[]): Promise<Composite> {
-    if (!picks.length) throw new Error('Hãy chọn ít nhất một thay đổi để ghép.');
+    if (!picks.length) throw appError('unknown', 'Hãy chọn ít nhất một thay đổi để ghép.');
     const byPath = new Map<string, FileDiff>();
     for (const p of picks) {
       const file = this.task(p.runId).files.find((f) => f.path === p.path);
       const hunk = file?.hunks.find((h) => h.id === p.hunkId);
-      if (!file || !hunk) throw new Error('Hunk đã thay đổi hoặc không tồn tại; hãy tải lại.');
+      if (!file || !hunk) throw appError('unknown', 'Hunk đã thay đổi hoặc không tồn tại; hãy tải lại.');
       const into = byPath.get(p.path) ?? { ...file, hunks: [] };
       // Two hunks for the same lines cannot both apply, like `git apply` in the core.
       if (into.hunks.some((h) => h.oldStart === hunk.oldStart)) {
-        throw new Error(`Thay đổi ở ${p.path} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa).`);
+        throw appError('unknown', `Thay đổi ở ${p.path} không ghép được với các thay đổi đã chọn trước đó (trùng chỗ sửa).`);
       }
       into.hunks = [...into.hunks, hunk];
       byPath.set(p.path, into);
@@ -489,7 +490,7 @@ export class MockBackend extends AgentBackend {
 
   async checkComposite(id: string, command: string): Promise<CheckResult> {
     this.composite(id);
-    if (!command.trim()) throw new Error('Hãy nhập lệnh kiểm tra, ví dụ npm test.');
+    if (!command.trim()) throw appError('unknown', 'Hãy nhập lệnh kiểm tra, ví dụ npm test.');
     const failed = command.includes('fail');
     await new Promise((r) => setTimeout(r, 300));
     return {
@@ -506,7 +507,7 @@ export class MockBackend extends AgentBackend {
 
   async commitComposite(id: string, message: string): Promise<string> {
     this.composite(id);
-    if (!message.trim()) throw new Error('Cần nhập nội dung commit.');
+    if (!message.trim()) throw appError('unknown', 'Cần nhập nội dung commit.');
     return 'mix5678def1234';
   }
 
@@ -517,13 +518,13 @@ export class MockBackend extends AgentBackend {
 
   private composite(id: string): FileDiff[] {
     const c = this.composites.get(id);
-    if (!c) throw new Error('Bản ghép không còn. Hãy tạo lại.');
+    if (!c) throw appError('unknown', 'Bản ghép không còn. Hãy tạo lại.');
     return c;
   }
 
   private task(runId: string): MockTask {
     const task = this.tasks.get(runId);
-    if (!task) throw new Error('Không tìm thấy worktree mô phỏng.');
+    if (!task) throw appError('unknown', 'Không tìm thấy worktree mô phỏng.');
     return task;
   }
 
@@ -572,7 +573,7 @@ export class MockBackend extends AgentBackend {
 
   async readAttachment(path: string): Promise<string> {
     const url = this.attached.get(path);
-    if (!url?.startsWith('data:image/')) throw new Error('Không tìm thấy tệp đính kèm.');
+    if (!url?.startsWith('data:image/')) throw appError('unknown', 'Không tìm thấy tệp đính kèm.');
     return url;
   }
 
@@ -687,7 +688,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async addPrice(price: PriceRow): Promise<void> {
-    if ([price.input, price.cachedInput, price.output].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) throw new Error('Giá phải là số không âm.');
+    if ([price.input, price.cachedInput, price.output].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) throw appError('unknown', 'Giá phải là số không âm.');
     this.prices = [...this.prices.filter((p) => !(p.agent === price.agent && p.fromMs === price.fromMs)), price];
   }
 
@@ -719,10 +720,10 @@ export class MockBackend extends AgentBackend {
   /** Same rules as mcp.rs `validate`. */
   async saveMcpServer(server: McpServer): Promise<McpServer> {
     const s = { ...server, id: server.id || crypto.randomUUID() };
-    if (!/^[A-Za-z0-9_-]+$/.test(s.name)) throw new Error('Tên server chỉ gồm chữ, số, - và _.');
-    if (this.mcp.some((o) => o.id !== s.id && o.name === s.name)) throw new Error(`Đã có server tên ${s.name}.`);
-    if (s.transport === 'stdio' && !s.command?.trim()) throw new Error('Server stdio cần lệnh chạy.');
-    if (s.transport === 'http' && !/^https?:\/\//.test(s.url ?? '')) throw new Error('Server http cần URL bắt đầu bằng http:// hoặc https://.');
+    if (!/^[A-Za-z0-9_-]+$/.test(s.name)) throw appError('unknown', 'Tên server chỉ gồm chữ, số, - và _.');
+    if (this.mcp.some((o) => o.id !== s.id && o.name === s.name)) throw appError('unknown', `Đã có server tên ${s.name}.`);
+    if (s.transport === 'stdio' && !s.command?.trim()) throw appError('unknown', 'Server stdio cần lệnh chạy.');
+    if (s.transport === 'http' && !/^https?:\/\//.test(s.url ?? '')) throw appError('unknown', 'Server http cần URL bắt đầu bằng http:// hoặc https://.');
     this.mcp = this.mcp.some((o) => o.id === s.id) ? this.mcp.map((o) => (o.id === s.id ? s : o)) : [...this.mcp, s];
     return { ...s };
   }
@@ -737,7 +738,7 @@ export class MockBackend extends AgentBackend {
 
   async saveSkill(content: string): Promise<Skill> {
     const skill = parseSkill(content);
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(skill.name)) throw new Error('name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(skill.name)) throw appError('unknown', 'name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.');
     this.skills.set(skill.name, content);
     return skill;
   }
@@ -748,7 +749,7 @@ export class MockBackend extends AgentBackend {
 
   async skillTargets(name: string, repo: string | null): Promise<SkillTarget[]> {
     const content = this.skills.get(name);
-    if (content === undefined) throw new Error('Không có skill này trong thư viện.');
+    if (content === undefined) throw appError('unknown', 'Không có skill này trong thư viện.');
     const where = (scope: 'project' | 'user') => (scope === 'project' ? `${repo}/.claude/skills/${name}/SKILL.md` : `~/.claude/skills/${name}/SKILL.md`);
     return (repo ? (['project', 'user'] as const) : (['user'] as const)).map((scope) => {
       const existing = this.installed.get(where(scope));
@@ -758,7 +759,7 @@ export class MockBackend extends AgentBackend {
 
   async installSkill(name: string, scope: 'project' | 'user', repo: string | null): Promise<SkillInstalled> {
     const target = (await this.skillTargets(name, repo)).find((t) => t.scope === scope);
-    if (!target) throw new Error('Chọn một repo Git để cài ở mức project.');
+    if (!target) throw appError('unknown', 'Chọn một repo Git để cài ở mức project.');
     this.installed.set(target.path, this.skills.get(name)!);
     return { path: target.path, backup: target.state === 'different' ? `${target.path}.bak-${Date.now()}` : null };
   }
@@ -805,7 +806,7 @@ export class MockBackend extends AgentBackend {
 
   async runDir(runId: string): Promise<string> {
     const run = this.tasks.get(runId);
-    if (!run) throw new Error('Không tìm thấy bản nháp của lượt chạy.');
+    if (!run) throw appError('unknown', 'Không tìm thấy bản nháp của lượt chạy.');
     return `/mock/.tg/worktrees/${runId}`;
   }
 
@@ -820,7 +821,7 @@ export class MockBackend extends AgentBackend {
 
   async terminalWrite(id: string, data: string): Promise<void> {
     const shell = [...this.shells.values()].find((s) => s.id === id);
-    if (!shell) throw new Error('Terminal đã đóng.');
+    if (!shell) throw appError('unknown', 'Terminal đã đóng.');
     const out = (text: string) => this.outputHandlers.forEach((h) => h(id, text));
     for (const ch of data) {
       if (ch === '\r') {

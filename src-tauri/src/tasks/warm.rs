@@ -9,6 +9,7 @@ use std::{collections::VecDeque, path::{Path, PathBuf}, sync::{Arc, Mutex}, time
 use tauri::{AppHandle, Manager};
 use tokio::{io::{AsyncBufReadExt, BufReader}, process::Child, task::JoinHandle};
 use crate::{acp::{client::AcpClient, claude_conn::ClaudeConn, conn::AgentConn, late::LateHandler}, tasks::session::Approval, tasks::session::EventSink, agents::adapters::{setup_timeout, AgentKind}, integrations::bridge::{self, BridgeHub}, system::env, integrations::mcp::{self, McpServer}, tasks::headless::AgentEvent, store::Store};
+use crate::AppError;
 
 /// Unclaimed sessions are closed after this long.
 pub const WARM_TTL: Duration = Duration::from_secs(10 * 60);
@@ -218,7 +219,7 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
 
 /// Opens a session for the next message of a new conversation in `repo` (`scope`: its subfolder).
 #[tauri::command]
-pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Option<String>) -> Result<(), String> {
+pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Option<String>) -> Result<(), AppError> {
     let root = crate::workspace::worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)?;
     let repo = dunce::canonicalize(root.trim()).map_err(|e| e.to_string())?;
     let cwd = env::scoped_dir(&repo, scope.as_deref())?;
