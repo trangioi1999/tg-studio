@@ -7,6 +7,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { FileIcon } from '../../shared/ui/file-icon';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 
 /**
  * A run's changes as git sees them, like an editor's Source Control view: commit or revert
@@ -21,103 +22,103 @@ import { errorText } from '../../shared/utils/errors';
       <div class="review-bar">
         <span class="dim">{{ summary() }}</span>
         <span class="spacer"></span>
-        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">Tải lại</button>
+        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">{{ t('code.chg.reload') }}</button>
         @if (direct() === true && files().length) {
           @if (confirmingRevertAll()) {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingRevertAll.set(false)">Giữ lại</button>
-            <button class="btn warn sm" [disabled]="busy() || running()" (click)="revert(paths())">Xác nhận hoàn tác {{ files().length }} tệp</button>
+            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingRevertAll.set(false)">{{ t('code.chg.keep') }}</button>
+            <button class="btn warn sm" [disabled]="busy() || running()" (click)="revert(paths())">{{ t('code.chg.confirmRevertAll', { n: files().length }) }}</button>
           } @else {
-            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="confirmingRevertAll.set(true)">Hoàn tác tất cả</button>
+            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="confirmingRevertAll.set(true)">{{ t('code.chg.revertAll') }}</button>
           }
         }
         @if (direct() === false && !running()) {
           @if (confirmingDiscard()) {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(false)">Giữ lại</button>
-            <button class="btn warn sm" [disabled]="busy()" (click)="discard()">Xác nhận bỏ bản nháp</button>
+            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(false)">{{ t('code.chg.keep') }}</button>
+            <button class="btn warn sm" [disabled]="busy()" (click)="discard()">{{ t('code.chg.confirmDiscard') }}</button>
           } @else {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(true)">Bỏ bản nháp</button>
+            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(true)">{{ t('code.chg.discard') }}</button>
           }
           @if (files().length) {
-            <button class="btn primary sm" [disabled]="busy()" (click)="apply()">Áp vào thư mục</button>
+            <button class="btn primary sm" [disabled]="busy()" (click)="apply()">{{ t('code.chg.apply') }}</button>
           }
         }
       </div>
-      @if (running()) { <p class="dim chg-note" role="status">{{ agentName() }} đang sửa. Dừng hoặc đợi xong để commit hay hoàn tác.</p> }
+      @if (running()) { <p class="dim chg-note" role="status">{{ t('code.chg.agentEditing', { agent: agentName() }) }}</p> }
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
-      @if (committed()) { <p class="ok-text" role="status">Đã commit {{ committed() }}</p> }
-      @if (applied().length) { <p class="ok-text" role="status">Đã đưa {{ applied().length }} tệp vào thư mục của bạn.</p> }
+      @if (committed()) { <p class="ok-text" role="status">{{ t('code.chg.committed', { hash: committed()! }) }}</p> }
+      @if (applied().length) { <p class="ok-text" role="status">{{ t('code.chg.applied', { n: applied().length }) }}</p> }
 
       @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
         <section class="commit-box" aria-label="Commit">
           <label class="field">
-            <span>Nội dung commit</span>
+            <span>{{ t('code.chg.message') }}</span>
             <textarea rows="2" [value]="message()" (input)="edited.set($any($event.target).value)"></textarea>
           </label>
           <div class="chg-commit-row">
-            <span class="dim">Chỉ các tệp được chọn vào commit; phần bạn đã tự stage ở tệp khác vẫn giữ nguyên.</span>
+            <span class="dim">{{ t('code.chg.onlyPicked') }}</span>
             <button class="btn primary sm" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
-              Commit {{ commitPaths().length }} tệp
+              {{ t('code.chg.commitFiles', { n: commitPaths().length }) }}
             </button>
           </div>
         </section>
       }
 
       @if (sync(); as s) {
-        <section class="sc-sync" aria-label="Đồng bộ với remote">
-          <span class="sc-branch mono ellipsis">{{ s.branch ?? 'HEAD tách rời' }}</span>
+        <section class="sc-sync" [attr.aria-label]="t('code.chg.syncLabel')">
+          <span class="sc-branch mono ellipsis">{{ s.branch ?? t('code.chg.detached') }}</span>
           @if (s.remote) {
-            <span class="dim">↑{{ s.ahead }} ↓{{ s.behind }} {{ s.upstream ? 'so với ' + s.upstream : '· chưa push lên ' + s.remote }}</span>
+            <span class="dim">↑{{ s.ahead }} ↓{{ s.behind }} {{ s.upstream ? t('code.chg.vsUpstream', { upstream: s.upstream }) : t('code.chg.notPushed', { remote: s.remote }) }}</span>
           } @else {
-            <span class="dim">· repo chưa có remote</span>
+            <span class="dim">{{ t('code.chg.noRemote') }}</span>
           }
           <span class="spacer"></span>
           @if (s.prUrl) {
-            <button class="btn ghost sm" (click)="open(s.prUrl)" [title]="s.prUrl">Mở PR</button>
+            <button class="btn ghost sm" (click)="open(s.prUrl)" [title]="s.prUrl">{{ t('code.chg.openPr') }}</button>
           } @else if (canPr() && !prOpen()) {
-            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="startPr()">Tạo PR</button>
+            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="startPr()">{{ t('code.chg.createPr') }}</button>
           }
           @if (s.remote && s.branch) {
             <button class="btn sm" [disabled]="busy() || running() || (s.ahead === 0 && !!s.upstream)" (click)="push()"
-              [title]="s.upstream ? 'Đẩy commit lên ' + s.upstream : 'Đẩy nhánh lên ' + s.remote + ' lần đầu'">Push</button>
+              [title]="s.upstream ? t('code.chg.pushTo', { upstream: s.upstream }) : t('code.chg.pushFirst', { remote: s.remote })">Push</button>
           }
         </section>
         @if (prOpen()) {
-          <section class="sc-pr" aria-label="Tạo PR">
-            <label class="field"><span>Tiêu đề PR</span><input [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" /></label>
-            <label class="field"><span>Nội dung</span><textarea rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)"></textarea></label>
+          <section class="sc-pr" [attr.aria-label]="t('code.chg.createPr')">
+            <label class="field"><span>{{ t('code.chg.prTitle') }}</span><input [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" /></label>
+            <label class="field"><span>{{ t('code.chg.prBody') }}</span><textarea rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)"></textarea></label>
             <div class="chg-commit-row">
-              <span class="dim">Commit chưa push sẽ được push trước.</span>
-              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">Huỷ</button>
-              <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">Tạo PR</button>
+              <span class="dim">{{ t('code.chg.prPushFirst') }}</span>
+              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('code.cancel') }}</button>
+              <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">{{ t('code.chg.createPr') }}</button>
             </div>
           </section>
         }
       }
 
       @if (files().length) {
-        <section class="chg-group" aria-label="Thay đổi của agent">
-          <h3 class="chg-group-head">{{ direct() === false ? 'Trong bản nháp' : 'Của agent' }} <span class="dim">{{ files().length }}</span></h3>
+        <section class="chg-group" [attr.aria-label]="t('code.chg.agentChanges')">
+          <h3 class="chg-group-head">{{ direct() === false ? t('code.chg.inDraft') : t('code.chg.ofAgent') }} <span class="dim">{{ files().length }}</span></h3>
           @for (f of files(); track f.path) {
             <div class="chg-row">
               @if (direct() === true) {
-                <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="'Chọn ' + f.path + ' để commit'" />
+                <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
               }
-              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel[f.status]">{{ f.status }}</span>
+              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
               <button class="chg-path" (click)="openFile(f.path)" [title]="f.path">
                 <tg-file-icon [name]="f.path" />
                 <span class="chg-name">{{ base(f.path) }}</span>
                 <span class="chg-dir dim">{{ dir(f.path) }}</span>
               </button>
               <tg-agent-avatar [agent]="agent()" [size]="14" />
-              @if (f.binary) { <span class="hunk-count dim">nhị phân</span> }
+              @if (f.binary) { <span class="hunk-count dim">{{ t('code.chg.binary') }}</span> }
               @else { <span class="hunk-count"><span class="plus">+{{ count(f, '+') }}</span> <span class="minus">−{{ count(f, '-') }}</span></span> }
               @if (confirmingRevert() === f.path) {
                 <button class="btn danger sm" [disabled]="busy() || running()" (click)="revert([f.path])" (blur)="confirmingRevert.set(null)"
-                  [attr.aria-label]="'Xác nhận hoàn tác ' + f.path">Hoàn tác?</button>
+                  [attr.aria-label]="t('code.chg.confirmRevertFile', { path: f.path })">{{ t('code.chg.revertAsk') }}</button>
               } @else {
                 <button class="btn ghost sm icon" [disabled]="busy() || running()" (click)="confirmingRevert.set(f.path)"
-                  [title]="direct() === false ? 'Bỏ thay đổi của tệp này trong bản nháp' : 'Hoàn tác: trả tệp về như trước khi agent sửa'"
-                  [attr.aria-label]="'Hoàn tác ' + f.path">↶</button>
+                  [title]="direct() === false ? t('code.chg.dropDraftFile') : t('code.chg.revertFileHint')"
+                  [attr.aria-label]="t('code.chg.revertFile', { path: f.path })">↶</button>
               }
             </div>
           }
@@ -125,12 +126,12 @@ import { errorText } from '../../shared/utils/errors';
       }
 
       @if (own().length) {
-        <section class="chg-group" aria-label="Bạn tự sửa">
-          <h3 class="chg-group-head">Bạn tự sửa <span class="dim">{{ own().length }}</span></h3>
+        <section class="chg-group" [attr.aria-label]="t('code.chg.ownEdits')">
+          <h3 class="chg-group-head">{{ t('code.chg.ownEdits') }} <span class="dim">{{ own().length }}</span></h3>
           @for (f of own(); track f.path) {
             <div class="chg-row">
-              <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="'Chọn ' + f.path + ' để commit'" />
-              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel[f.status]">{{ f.status }}</span>
+              <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
+              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
               <button class="chg-path" (click)="workspace.openSource(f.path)" [title]="f.path">
                 <tg-file-icon [name]="f.path" />
                 <span class="chg-name">{{ base(f.path) }}</span>
@@ -186,7 +187,10 @@ export class DiffViewer {
   });
   protected readonly color = computed(() => AGENT_META[this.agent()].color);
   protected readonly agentName = computed(() => AGENT_META[this.agent()].name);
-  protected readonly statusLabel: Record<string, string> = { M: 'Đã sửa', A: 'Tệp mới', D: 'Đã xóa' };
+  protected readonly t = t;
+  protected statusLabel(status: string): string {
+    return status === 'M' ? t('code.chg.statusM') : status === 'A' ? t('code.chg.statusA') : status === 'D' ? t('code.chg.statusD') : status;
+  }
   protected readonly paths = computed(() => this.files().map((f) => f.path));
   protected readonly commitPaths = computed(() => {
     if (this.direct() === false) return this.applied();
@@ -194,12 +198,12 @@ export class DiffViewer {
     return [...this.files().map((f) => f.path), ...this.own().map((f) => f.path)].filter((p) => picked.has(p));
   });
   protected readonly summary = computed(() => {
-    if (!this.loaded()) return 'Đang tải…';
+    if (!this.loaded()) return t('code.chg.loading');
     const files = this.files();
-    if (!files.length) return this.running() ? 'Agent đang làm, chưa sửa tệp nào.' : 'Agent không còn thay đổi nào chưa commit.';
+    if (!files.length) return this.running() ? t('code.chg.noneYet') : t('code.chg.noneLeft');
     const added = files.reduce((n, f) => n + this.count(f, '+'), 0);
     const removed = files.reduce((n, f) => n + this.count(f, '-'), 0);
-    return `${files.length} tệp · +${added} −${removed}`;
+    return t('code.chg.summary', { n: files.length, added, removed });
   });
 
   constructor() {

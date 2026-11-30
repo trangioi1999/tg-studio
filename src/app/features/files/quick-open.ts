@@ -7,6 +7,7 @@ import { Thread, ThreadsService } from '../../services/runs/threads.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { FileIcon } from '../../shared/ui/file-icon';
+import { t } from '../../i18n/translate';
 
 type Result = { kind: 'thread'; key: string; thread: Thread } | { kind: 'file'; key: string; path: string };
 
@@ -20,11 +21,11 @@ const MAX_THREADS = 8;
   template: `
     @if (mode(); as m) {
       <div class="qo-backdrop" (pointerdown)="close()"></div>
-      <div class="qo" role="dialog" [attr.aria-label]="m === 'all' ? 'Tìm kiếm' : 'Mở nhanh tệp'">
+      <div class="qo" role="dialog" [attr.aria-label]="m === 'all' ? t('code.qo.search') : t('code.files.quickOpen')">
         <input #input class="qo-input" [value]="query()" (input)="query.set(input.value); index.set(0)" (keydown)="key($event)"
-          [placeholder]="m === 'all' ? 'Tìm cuộc trò chuyện hoặc tệp…' : 'Gõ tên tệp để mở…'"
-          [attr.aria-label]="m === 'all' ? 'Từ khoá' : 'Tên tệp'" aria-controls="qo-list" spellcheck="false" autocomplete="off" />
-        <div id="qo-list" class="qo-list" role="listbox" [attr.aria-label]="m === 'all' ? 'Kết quả' : 'Tệp khớp'">
+          [placeholder]="m === 'all' ? t('code.qo.searchPh') : t('code.qo.filePh')"
+          [attr.aria-label]="m === 'all' ? t('code.qo.query') : t('code.qo.fileName')" aria-controls="qo-list" spellcheck="false" autocomplete="off" />
+        <div id="qo-list" class="qo-list" role="listbox" [attr.aria-label]="m === 'all' ? t('code.qo.results') : t('code.qo.matches')">
           @for (r of results(); track r.key; let i = $index) {
             @if (r.kind === 'thread') {
               <button class="qo-row qo-thread" role="option" [class.active]="i === index()" [attr.aria-selected]="i === index()"
@@ -45,7 +46,7 @@ const MAX_THREADS = 8;
             <p class="dim pad">{{ emptyText() }}</p>
           }
         </div>
-        <div class="qo-foot dim"><span>↑↓ chọn</span><span>↵ mở</span><span>Esc đóng</span><span class="spacer"></span><span>{{ m === 'all' ? keys.search : keys.quickOpen }}</span></div>
+        <div class="qo-foot dim"><span>{{ t('code.qo.pick') }}</span><span>{{ t('code.qo.open') }}</span><span>{{ t('code.qo.close') }}</span><span class="spacer"></span><span>{{ m === 'all' ? keys.search : keys.quickOpen }}</span></div>
       </div>
     }
   `,
@@ -55,6 +56,7 @@ export class QuickOpen {
   private readonly ui = inject(UiService);
   private readonly threads = inject(ThreadsService);
   private readonly state = inject(QuickOpenService);
+  protected readonly t = t;
   protected readonly keys = KEYS;
   protected readonly mode = this.state.mode;
   protected readonly query = signal('');
@@ -77,8 +79,8 @@ export class QuickOpen {
   });
 
   protected readonly emptyText = computed(() => {
-    if (this.mode() === 'all') return 'Không có cuộc trò chuyện hay tệp nào khớp.';
-    return this.workspace.folder() ? 'Không có tệp nào khớp.' : 'Mở một thư mục dự án trước.';
+    if (this.mode() === 'all') return t('code.qo.noneAll');
+    return this.workspace.folder() ? t('code.files.noMatch') : t('code.qo.noFolder');
   });
 
   constructor() {

@@ -4,6 +4,15 @@ import { Run } from '../../services/runs/run';
 import { ConsoleLine } from '../chat/conversation/describe-line';
 import { splitAttachments } from '../../shared/utils/attachments';
 import { fmtTime } from '../../shared/utils/format';
+import { I18nKey, I18nParams, t } from '../../i18n/translate';
+
+// TODO(i18n Task 5): replace with `lineText` from services/runs/run.ts once `ConsoleLine.msg` lands there.
+/** A UI-made line carries a key to show it in the current language; other lines show their text. */
+type MaybeKeyed = ConsoleLine & { msg?: { key: I18nKey; params?: I18nParams } };
+export function lineText(line: ConsoleLine): string {
+  const msg = (line as MaybeKeyed).msg;
+  return msg ? t(msg.key, msg.params) : line.text;
+}
 
 /** What the user said (a bubble), or one line of the agent's log. */
 export type LogEntry = { kind: 'user'; text: string; files: number } | { kind: 'line'; line: ConsoleLine };
@@ -69,8 +78,10 @@ export function filterSections(sections: LogSection[], f: LogFilter): LogSection
       ...s,
       entries: s.entries.filter((e) => {
         if (f.errorsOnly && (e.kind !== 'line' || e.line.tone !== 'error')) return false;
-        const text = e.kind === 'user' ? e.text : e.line.text;
-        return !q || text.toLocaleLowerCase('vi').includes(q);
+        if (!q) return true;
+        // Match what is shown as well as the stored Vietnamese text.
+        const texts = e.kind === 'user' ? [e.text] : [e.line.text, lineText(e.line)];
+        return texts.some((text) => text.toLocaleLowerCase('vi').includes(q));
       }),
     }))
     .filter((s) => !hasFilter || s.entries.length > 0);
@@ -78,19 +89,19 @@ export function filterSections(sections: LogSection[], f: LogFilter): LogSection
 
 export function sectionTitle(s: LogSection): string {
   const name = AGENT_META[s.run.agent].name;
-  if (s.role === 'delegate') return `${s.from ? AGENT_META[s.from].name : 'Agent'} giao cho ${name}`;
-  if (s.role === 'subagent') return `Subagent của ${s.from ? AGENT_META[s.from].name : 'agent'}`;
+  if (s.role === 'delegate') return t('code.log.delegated', { from: s.from ? AGENT_META[s.from].name : 'Agent', agent: name });
+  if (s.role === 'subagent') return t('code.log.subagentOf', { from: s.from ? AGENT_META[s.from].name : 'agent' });
   return name;
 }
 
 const clock = (ms: number) => fmtTime(ms, true);
 
-/** The log as plain text, to paste into a bug report. */
+/** The log as plain text, to paste into a bug report, in the language in use. */
 export function logText(sections: LogSection[]): string {
   return sections.map((s) => {
     const head = `## ${sectionTitle(s)} · ${clock(s.run.startedAt)} · ${s.run.status}`;
-    const task = s.role !== 'main' && s.run.prompt ? [`Việc: ${s.run.prompt}`] : [];
-    const body = s.entries.map((e) => (e.kind === 'user' ? `> Bạn: ${e.text}${e.files ? ` (${e.files} tệp đính kèm)` : ''}` : e.line.text));
+    const task = s.role !== 'main' && s.run.prompt ? [t('code.log.task', { prompt: s.run.prompt })] : [];
+    const body = s.entries.map((e) => (e.kind === 'user' ? t('code.log.you', { text: e.text }) + (e.files ? t('code.log.attached', { n: e.files }) : '') : lineText(e.line)));
     return [head, ...task, ...body].join('\n');
   }).join('\n\n');
 }

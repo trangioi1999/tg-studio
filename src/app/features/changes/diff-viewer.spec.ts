@@ -3,6 +3,7 @@ import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
 import { FileDiff, OwnChanges, Project, SyncStatus } from '../../core/protocol';
 import { WorkspaceService } from '../../services/workspace.service';
+import { setLang } from '../../i18n/translate';
 import { DiffViewer } from './diff-viewer';
 
 const file = (path: string, status = 'M', added = 2, removed = 1): FileDiff => ({
@@ -69,6 +70,18 @@ async function setup(own?: OwnChanges, sync?: Partial<SyncStatus>) {
 }
 
 describe('DiffViewer (changes as git sees them)', () => {
+  afterEach(() => setLang('vi'));
+
+  it('switches its labels to English without being recreated', async () => {
+    const { el, fixture, button } = await setup();
+    setLang('en');
+    fixture.detectChanges();
+    expect(el.querySelector('.review-bar')!.textContent).toContain('2 files · +7 −1');
+    expect(el.textContent).toContain('Your edits');
+    expect(button('Commit').textContent).toContain('Commit 2 files');
+    expect(el.querySelector('.file-status')!.getAttribute('title')).toBe('Modified');
+  });
+
   it('lists files with totals, the agent files picked for the commit and the user\'s own not', async () => {
     const { el, button } = await setup();
     expect(el.querySelector('.review-bar')!.textContent).toContain('2 tệp · +7 −1');

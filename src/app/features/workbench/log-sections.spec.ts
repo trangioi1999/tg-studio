@@ -1,5 +1,6 @@
 import { Run } from '../../services/runs/run';
-import { filterSections, logSections, logText, sectionTitle } from './log-sections';
+import { setLang } from '../../i18n/translate';
+import { filterSections, lineText, logSections, logText, sectionTitle } from './log-sections';
 
 const run = (over: Partial<Run>): Run => ({
   id: 'r', agent: 'claude', prompt: '', cwd: '/a', startedAt: 1, endedAt: null, status: 'done', lines: [], usage: null, exitCode: null, restored: false,
@@ -47,5 +48,29 @@ describe('conversation log', () => {
     expect(text).toContain('Việc: Viết test cho tiêu đề');
     expect(text).toContain('> Bạn: Sửa tiêu đề (1 tệp đính kèm)');
     expect(text).toContain('2 test hỏng');
+  });
+
+  it('copies in the language in use', () => {
+    try {
+      setLang('en');
+      const text = logText(logSections(runs, 't'));
+      expect(text).toContain('## Claude Code delegated to Kiro CLI');
+      expect(text).toContain('Task: Viết test cho tiêu đề');
+      expect(text).toContain('> You: Sửa tiêu đề (1 attachment)');
+    } finally {
+      setLang('vi');
+    }
+  });
+
+  it('shows a keyed line in the current language, keeping its stored text', () => {
+    const line = { text: 'Chỉ lỗi', tone: 'muted', msg: { key: 'code.log.errorsOnly' } } as Parameters<typeof lineText>[0];
+    expect(lineText(line)).toBe('Chỉ lỗi');
+    try {
+      setLang('en');
+      expect(lineText(line)).toBe('Errors only');
+      expect(lineText({ text: 'raw', tone: 'text' })).toBe('raw');
+    } finally {
+      setLang('vi');
+    }
   });
 });

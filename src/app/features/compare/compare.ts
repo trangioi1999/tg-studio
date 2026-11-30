@@ -9,6 +9,7 @@ import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { Mixer } from './mixer';
 import { errorText } from '../../shared/utils/errors';
 import { diffStats } from '../../shared/utils/diff-stats';
+import { t } from '../../i18n/translate';
 
 interface Summary {
   files: FileDiff[];
@@ -26,23 +27,23 @@ interface Summary {
   template: `
     <div class="review">
       <div class="review-bar">
-        <span class="dim ellipsis">{{ runs().length }} agent cùng làm: “{{ prompt() }}”</span>
+        <span class="dim ellipsis">{{ t('code.cmp.together', { n: runs().length, prompt: prompt() }) }}</span>
         <span class="spacer"></span>
-        @if (anyRunning()) { <span class="dim">Đang chờ {{ runningCount() }} agent…</span> }
-        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">Tải lại</button>
+        @if (anyRunning()) { <span class="dim">{{ t('code.cmp.waiting', { n: runningCount() }) }}</span> }
+        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">{{ t('code.chg.reload') }}</button>
       </div>
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
 
       @if (choice()) {
-        <section class="commit-box" aria-label="Commit bản đã chọn">
+        <section class="commit-box" [attr.aria-label]="t('code.cmp.commitChosen')">
           @if (committed()) {
-            <p class="ok-text" role="status">Đã commit {{ committed() }} từ {{ choiceLabel() }}.</p>
+            <p class="ok-text" role="status">{{ t('code.cmp.committedFrom', { hash: committed()!, choice: choiceLabel() }) }}</p>
             @if (leftovers().length || hasComposite()) {
-              <div><button class="btn ghost sm" [disabled]="busy()" (click)="cleanup()">Dọn bản nháp của nhóm</button></div>
+              <div><button class="btn ghost sm" [disabled]="busy()" (click)="cleanup()">{{ t('code.cmp.cleanup') }}</button></div>
             }
           } @else {
             <label class="field">
-              <span>Đã áp dụng {{ choiceLabel() }} ({{ appliedFiles() }} tệp) vào repo. Nội dung commit</span>
+              <span>{{ t('code.cmp.appliedMessage', { choice: choiceLabel(), n: appliedFiles() }) }}</span>
               <textarea rows="2" [value]="message()" (input)="edited.set($any($event.target).value)"></textarea>
             </label>
             <div><button class="btn primary sm" [disabled]="busy() || !message().trim()" (click)="commit()">Commit</button></div>
@@ -52,7 +53,7 @@ interface Summary {
 
       <div class="compare-grid">
         @for (r of runs(); track r.id) {
-          <article class="compare-card" [class.chosen]="chosen()?.id === r.id" [style.--agent]="meta[r.agent].color" [attr.aria-label]="'Kết quả của ' + meta[r.agent].name">
+          <article class="compare-card" [class.chosen]="chosen()?.id === r.id" [style.--agent]="meta[r.agent].color" [attr.aria-label]="t('code.cmp.resultOf', { agent: meta[r.agent].name })">
             <header class="compare-head">
               <tg-agent-avatar [agent]="r.agent" [size]="18" />
               <strong>{{ meta[r.agent].name }}</strong>
@@ -61,32 +62,32 @@ interface Summary {
             </header>
             @if (summaries()[r.id]; as s) {
               <dl class="compare-stats">
-                <div><dt>Tệp</dt><dd>{{ s.files.length }}</dd></div>
-                <div><dt>Dòng</dt><dd><span class="plus">+{{ s.added }}</span> <span class="minus">−{{ s.removed }}</span></dd></div>
-                <div><dt>Token</dt><dd>{{ tokens(r) }}</dd></div>
-                <div><dt>Chi phí</dt><dd>{{ cost(r) }}</dd></div>
-                <div><dt>Thời gian</dt><dd>{{ duration(r) }}</dd></div>
+                <div><dt>{{ t('code.cmp.files') }}</dt><dd>{{ s.files.length }}</dd></div>
+                <div><dt>{{ t('code.cmp.lines') }}</dt><dd><span class="plus">+{{ s.added }}</span> <span class="minus">−{{ s.removed }}</span></dd></div>
+                <div><dt>{{ t('code.cmp.tokens') }}</dt><dd>{{ tokens(r) }}</dd></div>
+                <div><dt>{{ t('code.cmp.cost') }}</dt><dd>{{ cost(r) }}</dd></div>
+                <div><dt>{{ t('code.cmp.time') }}</dt><dd>{{ duration(r) }}</dd></div>
               </dl>
               <ul class="compare-files">
                 @for (f of s.files.slice(0, 8); track f.path) {
                   <li><span class="file-status" [attr.data-status]="f.status">{{ f.status }}</span><span class="mono ellipsis">{{ f.path }}</span></li>
                 } @empty {
-                  <li class="dim">{{ !r.task ? 'Đã bỏ bản nháp.' : r.status === 'running' ? 'Chưa có thay đổi.' : 'Không có thay đổi nào chờ duyệt.' }}</li>
+                  <li class="dim">{{ !r.task ? t('code.cmp.draftDropped') : r.status === 'running' ? t('code.cmp.noChangesYet') : t('code.cmp.nothingPending') }}</li>
                 }
-                @if (s.files.length > 8) { <li class="dim">và {{ s.files.length - 8 }} tệp khác</li> }
+                @if (s.files.length > 8) { <li class="dim">{{ t('code.cmp.moreFiles', { n: s.files.length - 8 }) }}</li> }
               </ul>
             } @else {
-              <p class="dim">Đang tải…</p>
+              <p class="dim">{{ t('code.chg.loading') }}</p>
             }
             @if (r.lastMessage) { <p class="compare-msg">{{ excerpt(r.lastMessage) }}</p> }
             <footer class="compare-actions">
-              <button class="btn ghost sm" (click)="review.emit(r.id)">Xem thay đổi</button>
+              <button class="btn ghost sm" (click)="review.emit(r.id)">{{ t('code.cmp.viewChanges') }}</button>
               <span class="spacer"></span>
               @if (confirming() === r.id) {
-                <button class="btn ghost sm" [disabled]="busy()" (click)="confirming.set(null)">Thôi</button>
-                <button class="btn warn sm" [disabled]="busy()" (click)="use(r)">Áp dụng vào repo</button>
+                <button class="btn ghost sm" [disabled]="busy()" (click)="confirming.set(null)">{{ t('code.cmp.never') }}</button>
+                <button class="btn warn sm" [disabled]="busy()" (click)="use(r)">{{ t('code.cmp.applyToRepo') }}</button>
               } @else {
-                <button class="btn primary sm" [disabled]="!canUse(r)" [attr.title]="useHint(r)" (click)="confirming.set(r.id)">Dùng bản này</button>
+                <button class="btn primary sm" [disabled]="!canUse(r)" [attr.title]="useHint(r)" (click)="confirming.set(r.id)">{{ t('code.cmp.useThis') }}</button>
               }
             </footer>
           </article>
@@ -105,6 +106,7 @@ export class Compare {
   /** Asks the console to open this run's hunk review. */
   readonly review = output<string>();
 
+  protected readonly t = t;
   protected readonly meta = AGENT_META;
   protected readonly statusLabel = RUN_STATUS_LABEL;
   protected readonly runs = computed(() => this.runsService.groupRuns(this.group()));
@@ -121,8 +123,8 @@ export class Compare {
   protected readonly appliedFiles = computed(() => this.choice()?.files ?? 0);
   protected readonly committed = computed(() => this.choice()?.commit ?? null);
   protected readonly edited = signal<string | null>(null);
-  protected readonly choiceLabel = computed(() => (this.chosen() ? `bản của ${AGENT_META[this.chosen()!.agent].name}` : 'bản ghép'));
-  protected readonly message = computed(() => this.edited() ?? (this.chosen() ? suggestMessage(this.chosen()) : `Ghép thay đổi: ${this.prompt()}`.slice(0, 72)));
+  protected readonly choiceLabel = computed(() => (this.chosen() ? t('code.cmp.agentVersion', { agent: AGENT_META[this.chosen()!.agent].name }) : t('code.cmp.mixVersion')));
+  protected readonly message = computed(() => this.edited() ?? (this.chosen() ? suggestMessage(this.chosen()) : t('code.cmp.mixMessage', { prompt: this.prompt() }).slice(0, 72)));
   protected readonly hasComposite = computed(() => !!this.runsService.composites()[this.group()]);
   protected readonly doneRuns = computed(() => this.runs().filter((r) => r.task && r.status !== 'running'));
   protected readonly diffMap = computed(() => Object.fromEntries(Object.entries(this.summaries()).map(([id, s]) => [id, s.files])));
@@ -150,13 +152,15 @@ export class Compare {
   }
 
   protected useHint(r: Run): string | null {
-    if (this.choice()) return 'Đã chọn một bản cho nhóm này.';
-    if (r.status === 'running') return 'Chờ agent làm xong.';
-    if (!(this.summaries()[r.id]?.files.length ?? 0)) return 'Bản này không có thay đổi.';
+    if (this.choice()) return t('code.cmp.alreadyChosen');
+    if (r.status === 'running') return t('code.cmp.waitAgent');
+    if (!(this.summaries()[r.id]?.files.length ?? 0)) return t('code.cmp.noChanges');
     return null;
   }
 
   private loads = 0;
+  /** The error shown is the stale-read notice, cleared by the next good load. */
+  private staleError: string | null = null;
 
   protected async load(): Promise<void> {
     const ticket = ++this.loads;
@@ -181,9 +185,8 @@ export class Compare {
     // A slower, older load must not replace a newer one (switching groups quickly).
     if (ticket !== this.loads) return;
     this.summaries.set(next);
-    const stale = 'Chưa đọc được thay đổi';
-    if (failed.length) this.error.set(`${stale} của ${failed.join(', ')}. Đang hiện bản trước.`);
-    else if (this.error()?.startsWith(stale)) this.error.set(null);
+    if (failed.length) this.error.set((this.staleError = t('code.cmp.stale', { agents: failed.join(', ') })));
+    else if (this.staleError && this.error() === this.staleError) this.error.set(null);
   }
 
   protected async use(r: Run): Promise<void> {
@@ -240,7 +243,7 @@ export class Compare {
   }
 }
 
-/** First line of the chosen agent's last message, else the prompt. */
+/** First line of the chosen agent's last message, else the prompt. Does not follow the UI language. */
 export function suggestMessage(run: Run | null): string {
   if (!run) return '';
   const line = run.lastMessage.split('\n').map((l) => l.trim()).find((l) => l.length > 0) ?? run.prompt;

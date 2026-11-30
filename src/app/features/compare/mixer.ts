@@ -6,6 +6,7 @@ import { Run } from '../../services/runs/run';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { errorText } from '../../shared/utils/errors';
 import { diffStats } from '../../shared/utils/diff-stats';
+import { t } from '../../i18n/translate';
 
 interface Entry {
   key: string;
@@ -22,12 +23,12 @@ interface Entry {
   selector: 'tg-mixer',
   imports: [AgentAvatar],
   template: `
-    <section class="mixer" aria-label="Ghép thay đổi từ nhiều bản">
+    <section class="mixer" [attr.aria-label]="t('code.mix.label')">
       <div class="block-head">
-        <span class="label">Ghép thủ công</span>
-        <span class="dim ellipsis">Lấy từng thay đổi từ các bản khác nhau, kiểm tra rồi mới áp</span>
+        <span class="label">{{ t('code.mix.title') }}</span>
+        <span class="dim ellipsis">{{ t('code.mix.hint') }}</span>
         <span class="spacer"></span>
-        <button class="btn ghost sm" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ open() ? 'Thu gọn' : 'Mở' }}</button>
+        <button class="btn ghost sm" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ open() ? t('code.mix.collapse') : t('code.mix.open') }}</button>
       </div>
       @if (open()) {
         <div class="mix-body">
@@ -42,7 +43,7 @@ interface Entry {
                   <span class="spacer"></span>
                   <span class="hunk-count"><span class="plus">+{{ e.hunk.added }}</span> <span class="minus">−{{ e.hunk.removed }}</span></span>
                 </label>
-                <button class="btn ghost sm" [attr.aria-expanded]="previewing() === e.key" (click)="previewing.set(previewing() === e.key ? null : e.key)">Xem</button>
+                <button class="btn ghost sm" [attr.aria-expanded]="previewing() === e.key" (click)="previewing.set(previewing() === e.key ? null : e.key)">{{ t('code.mix.view') }}</button>
               </div>
               @if (previewing() === e.key) {
                 <div class="hunk-body" [style.--agent]="meta[e.run.agent].color">
@@ -51,7 +52,7 @@ interface Entry {
               }
             }
           } @empty {
-            <p class="dim pad">Chưa có thay đổi nào để ghép.</p>
+            <p class="dim pad">{{ t('code.mix.empty') }}</p>
           }
 
           @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
@@ -59,45 +60,45 @@ interface Entry {
           @if (composite(); as c) {
             <div class="mix-result">
               <div class="mix-line">
-                <strong>Bản ghép</strong>
-                <span class="dim">{{ c.files.length }} tệp · <span class="plus">+{{ totals(c.files).added }}</span> <span class="minus">−{{ totals(c.files).removed }}</span></span>
+                <strong>{{ t('code.mix.result') }}</strong>
+                <span class="dim">{{ t('code.mix.files', { n: c.files.length }) }} · <span class="plus">+{{ totals(c.files).added }}</span> <span class="minus">−{{ totals(c.files).removed }}</span></span>
                 <span class="spacer"></span>
-                <button class="btn ghost sm" [disabled]="busy() || locked()" (click)="drop()">Bỏ bản ghép</button>
+                <button class="btn ghost sm" [disabled]="busy() || locked()" (click)="drop()">{{ t('code.mix.drop') }}</button>
               </div>
               <div class="mix-line">
                 <label class="field grow">
-                  <span>Lệnh kiểm tra, chạy trong bản ghép</span>
+                  <span>{{ t('code.mix.checkCommand') }}</span>
                   <input class="mono" placeholder="npm test" [value]="command()" (input)="command.set($any($event.target).value)" (keydown.enter)="check()" spellcheck="false" />
                 </label>
-                <button class="btn ghost" [disabled]="busy() || !command().trim()" (click)="check()">{{ checking() ? 'Đang chạy…' : 'Chạy kiểm tra' }}</button>
+                <button class="btn ghost" [disabled]="busy() || !command().trim()" (click)="check()">{{ checking() ? t('code.mix.running') : t('code.mix.runCheck') }}</button>
               </div>
               @if (result(); as r) {
                 <div class="check-result" [attr.data-ok]="r.code === 0">
                   <div class="mix-line">
-                    <strong>{{ r.code === 0 ? 'Đạt' : r.code === null ? 'Bị dừng' : 'Không đạt (mã ' + r.code + ')' }}</strong>
+                    <strong>{{ r.code === 0 ? t('code.mix.passed') : r.code === null ? t('code.mix.stopped') : t('code.mix.failed', { code: r.code }) }}</strong>
                     <span class="dim">{{ (r.durationMs / 1000).toFixed(1) }} s</span>
-                    @if (r.truncated) { <span class="dim">· chỉ giữ phần cuối output</span> }
+                    @if (r.truncated) { <span class="dim">{{ t('code.mix.truncated') }}</span> }
                   </div>
-                  <pre class="mono">{{ r.output || '(không có output)' }}</pre>
+                  <pre class="mono">{{ r.output || t('code.mix.noOutput') }}</pre>
                 </div>
               }
               @if (!locked()) {
                 <div class="mix-line">
                   <span class="spacer"></span>
                   @if (confirming()) {
-                    <button class="btn ghost sm" [disabled]="busy()" (click)="confirming.set(false)">Thôi</button>
-                    <button class="btn warn sm" [disabled]="busy()" (click)="use()">Áp bản ghép vào repo</button>
+                    <button class="btn ghost sm" [disabled]="busy()" (click)="confirming.set(false)">{{ t('code.cmp.never') }}</button>
+                    <button class="btn warn sm" [disabled]="busy()" (click)="use()">{{ t('code.mix.applyMix') }}</button>
                   } @else {
-                    <button class="btn primary sm" [disabled]="busy()" (click)="confirming.set(true)">Dùng bản ghép</button>
+                    <button class="btn primary sm" [disabled]="busy()" (click)="confirming.set(true)">{{ t('code.mix.useMix') }}</button>
                   }
                 </div>
               }
             </div>
           } @else {
             <div class="mix-line pad">
-              <span class="dim">{{ picked().size }} thay đổi được chọn</span>
+              <span class="dim">{{ t('code.mix.picked', { n: picked().size }) }}</span>
               <span class="spacer"></span>
-              <button class="btn primary sm" [disabled]="busy() || !picked().size || locked()" (click)="build()">Tạo bản ghép</button>
+              <button class="btn primary sm" [disabled]="busy() || !picked().size || locked()" (click)="build()">{{ t('code.mix.build') }}</button>
             </div>
           }
         </div>
@@ -112,6 +113,7 @@ export class Mixer {
   /** Pending diffs per run id, loaded by the compare view. */
   readonly diffs = input.required<Record<string, FileDiff[]>>();
 
+  protected readonly t = t;
   protected readonly meta = AGENT_META;
   protected readonly open = signal(false);
   protected readonly picked = signal(new Set<string>());

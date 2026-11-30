@@ -6,6 +6,7 @@ import { KEYS } from '../../shared/utils/keys';
 import { WorkspaceService, tabKey } from '../../services/workspace.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { FileIcon } from '../../shared/ui/file-icon';
+import { t } from '../../i18n/translate';
 
 interface Row {
   key: string;
@@ -25,36 +26,36 @@ interface Row {
   imports: [AgentAvatar, FileIcon],
   template: `
     <div class="panel-head">
-      <span class="label">Tệp</span>
+      <span class="label">{{ t('code.files.title') }}</span>
       <span class="spacer"></span>
       @if (run(); as r) {
-        <div class="segmented" role="group" aria-label="Xem tệp của">
-          <button [class.active]="view() === 'project'" [attr.aria-pressed]="view() === 'project'" (click)="choice.set('project')">Dự án</button>
-          <button [class.active]="view() === 'draft'" [attr.aria-pressed]="view() === 'draft'" (click)="choice.set('draft')">Bản nháp</button>
+        <div class="segmented" role="group" [attr.aria-label]="t('code.files.viewOf')">
+          <button [class.active]="view() === 'project'" [attr.aria-pressed]="view() === 'project'" (click)="choice.set('project')">{{ t('code.files.project') }}</button>
+          <button [class.active]="view() === 'draft'" [attr.aria-pressed]="view() === 'draft'" (click)="choice.set('draft')">{{ t('code.files.draft') }}</button>
         </div>
         <tg-agent-avatar [agent]="r.agent" [size]="14" />
         @if (r.status === 'running' && view() === 'draft') {
-          <button class="btn ghost sm" [class.on]="workspace.follow()" [attr.aria-pressed]="workspace.follow()" (click)="workspace.follow.set(!workspace.follow())" title="Tự mở tệp agent đang làm">Theo agent</button>
+          <button class="btn ghost sm" [class.on]="workspace.follow()" [attr.aria-pressed]="workspace.follow()" (click)="workspace.follow.set(!workspace.follow())" [title]="t('code.files.followTitle')">{{ t('code.files.follow') }}</button>
         }
       }
       @if (view() === 'project' && workspace.folder()) {
-        <button class="btn ghost sm icon-btn" aria-label="Thu gọn mọi thư mục" title="Thu gọn mọi thư mục" (click)="collapseAll()">⊟</button>
-        <button class="btn ghost sm icon-btn" aria-label="Tải lại danh sách tệp" title="Tải lại danh sách tệp" (click)="workspace.reloadProjectFiles()"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg></button>
+        <button class="btn ghost sm icon-btn" [attr.aria-label]="t('code.files.collapseAll')" [title]="t('code.files.collapseAll')" (click)="collapseAll()">⊟</button>
+        <button class="btn ghost sm icon-btn" [attr.aria-label]="t('code.files.reload')" [title]="t('code.files.reload')" (click)="workspace.reloadProjectFiles()"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg></button>
       }
     </div>
     @if (view() === 'draft' || workspace.folder()) {
       <div class="tree-filter">
         <input #f type="search" [value]="filter()" (input)="filter.set(f.value)" (keydown.escape)="filter.set('')"
-          placeholder="Lọc tệp…" aria-label="Lọc tệp theo tên" spellcheck="false" autocomplete="off" />
-        <span class="kbd" title="Mở nhanh tệp">{{ keys.quickOpen }}</span>
+          [placeholder]="t('code.files.filter')" [attr.aria-label]="t('code.files.filterLabel')" spellcheck="false" autocomplete="off" />
+        <span class="kbd" [title]="t('code.files.quickOpen')">{{ keys.quickOpen }}</span>
       </div>
     }
-    <div class="tree" role="tree" aria-label="Tệp của dự án hoặc bản nháp" [style.--agent]="color()">
+    <div class="tree" role="tree" [attr.aria-label]="t('code.files.treeLabel')" [style.--agent]="color()">
       @if (view() === 'project') {
         @if (!workspace.folder()) {
           <div class="pad">
-            <p class="dim">Chưa mở dự án nào.</p>
-            <button class="btn primary sm" (click)="workspace.pickFolder()">Mở thư mục</button>
+            <p class="dim">{{ t('code.files.noProject') }}</p>
+            <button class="btn primary sm" (click)="workspace.pickFolder()">{{ t('code.files.openFolder') }}</button>
           </div>
         } @else if (workspace.projectFilesError(); as e) {
           <p class="error-text pad" role="alert">{{ e }}</p>
@@ -67,7 +68,7 @@ interface Row {
                   <tg-file-icon [name]="row.name" [dir]="true" [open]="row.open" />
                   <span class="ellipsis">{{ row.name }}</span>
                 </button>
-                <button class="tl-add" [attr.aria-label]="'Trò chuyện mới trong thư mục ' + row.path" title="Trò chuyện mới trong thư mục này" (click)="threads.newChat(workspace.folder(), row.path)">+</button>
+                <button class="tl-add" [attr.aria-label]="t('code.files.newChatIn', { path: row.path })" [title]="t('code.files.newChatHere')" (click)="threads.newChat(workspace.folder(), row.path)">+</button>
               </div>
             } @else {
               <button class="tree-row" role="treeitem" [class.active]="row.key === activeKey()" [style.padding-left.px]="18 + row.depth * 12"
@@ -77,12 +78,12 @@ interface Row {
               </button>
             }
           } @empty {
-            <p class="dim pad">{{ filter() ? 'Không có tệp nào khớp.' : 'Thư mục này chưa có tệp nào.' }}</p>
+            <p class="dim pad">{{ filter() ? t('code.files.noMatch') : t('code.files.emptyFolder') }}</p>
           }
         }
       } @else if (run(); as r) {
         @if (workspace.refreshErrors()[r.id]; as e) {
-          <p class="error-text pad" role="alert">Chưa tải lại được tệp, đang hiện bản trước. {{ e }}</p>
+          <p class="error-text pad" role="alert">{{ t('code.files.stale', { error: e }) }}</p>
         }
         @for (row of rows(); track row.key) {
           @if (row.dir) {
@@ -105,7 +106,7 @@ interface Row {
             </button>
           }
         } @empty {
-          <p class="dim pad">{{ filter() ? 'Không có tệp nào khớp.' : 'Bản nháp chưa có tệp.' }}</p>
+          <p class="dim pad">{{ filter() ? t('code.files.noMatch') : t('code.files.emptyDraft') }}</p>
         }
       }
     </div>
@@ -115,6 +116,7 @@ export class Explorer {
   protected readonly runs = inject(RunsService);
   protected readonly workspace = inject(WorkspaceService);
   protected readonly threads = inject(ThreadsService);
+  protected readonly t = t;
   protected readonly keys = KEYS;
   /** Draft view: folders the user folded. A draft is small, so it starts unfolded. */
   protected readonly collapsed = signal(new Set<string>());
@@ -136,7 +138,7 @@ export class Explorer {
     const r = this.run();
     return r && r.status === 'running' ? (this.runs.activity()[r.id] ?? null) : null;
   });
-  protected readonly hereLabel = computed(() => (this.activity()?.editing ? 'đang sửa' : 'đang xem'));
+  protected readonly hereLabel = computed(() => (this.activity()?.editing ? t('code.files.editing') : t('code.files.viewing')));
 
   protected readonly rows = computed<Row[]>(() => {
     const r = this.view() === 'draft' ? this.run() : null;
