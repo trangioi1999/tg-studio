@@ -4,7 +4,10 @@ import { FileDiff, Project, RepoInfo } from '../core/protocol';
 import { RunsService } from './runs/runs.service';
 import { errorText } from '../shared/utils/errors';
 
-/** What the center area shows. Files and reviews belong to a run's worktree. */
+/**
+ * What the side panel shows. Files belong to a run's worktree or the project; `changes` and
+ * `compare` are not editor tabs any more: opening one shows the panel's Thay đổi tab.
+ */
 export type Tab =
   | { kind: 'file'; runId: string; path: string }
   | { kind: 'source'; root: string; path: string }
@@ -157,11 +160,15 @@ export class WorkspaceService {
   /**
    * Opens or activates a tab. A preview tab (a file glanced at from the tree, or followed while
    * the agent works) is replaced by the next preview, like an editor's single click; opening
-   * it again without `preview` keeps it.
+   * it again without `preview` keeps it. `quiet` is for opens the app makes on its own (following
+   * the agent): they do not move the panel to another tab.
    */
-  open(tab: Tab, opts: { preview?: boolean } = {}): void {
+  open(tab: Tab, opts: { preview?: boolean; quiet?: boolean } = {}): void {
     // A tab of another run joins that run's conversation, so select it first.
     if ((tab.kind === 'file' || tab.kind === 'changes') && this.runs.selectedId() !== tab.runId) this.runs.selectedId.set(tab.runId);
+    if (!opts.quiet) for (const fn of this.openListeners) fn(tab);
+    // Reviews show in the panel's Thay đổi tab, not as editor tabs.
+    if (tab.kind === 'changes' || tab.kind === 'compare') return;
     const key = tabKey(tab);
     const list = this.tabs();
     const preview = this.previewKey();
@@ -179,6 +186,12 @@ export class WorkspaceService {
 
   openFile(runId: string, path: string, preview = false): void {
     this.open({ kind: 'file', runId, path }, { preview });
+  }
+
+  private readonly openListeners: ((tab: Tab) => void)[] = [];
+  /** Called on every open the user asked for, before the tab shows; `UiService` picks the panel tab. */
+  onOpen(fn: (tab: Tab) => void): void {
+    this.openListeners.push(fn);
   }
 
   /** Keeps a preview tab open, say once the user double-clicks or edits it. */

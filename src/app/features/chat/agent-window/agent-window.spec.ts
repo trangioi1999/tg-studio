@@ -142,7 +142,9 @@ describe('Agent window', () => {
     const file = [...el.querySelectorAll<HTMLButtonElement>('.aw-file')];
     expect(file.map((f) => f.textContent)).toEqual([expect.stringContaining('src/a.ts')]);
     file[0].click();
-    expect(ws.tabs().some((t) => t.kind === 'changes' && t.runId === 'c')).toBe(true);
+    // The review shows in the side panel's Thay đổi tab, on the child's run.
+    expect(ui.panelTab()).toBe('changes');
+    expect(TestBed.inject(RunsService).selectedId()).toBe('c');
     expect(ui.sideOpen()).toBe(true);
     expect(ui.agentWindow()).toBeNull();
   });

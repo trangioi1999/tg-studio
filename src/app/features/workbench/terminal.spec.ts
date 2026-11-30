@@ -63,7 +63,7 @@ describe('Bottom panel log', () => {
     ui.pinLog('c');
     fixture.detectChanges();
     expect(el.querySelector('.lg-body')).toBeTruthy();
-    [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent!.trim() === 'Thu gọn')!.click();
+    el.querySelector<HTMLButtonElement>('[aria-label="Thu ngăn dưới"]')!.click();
     fixture.detectChanges();
     expect(el.querySelector('.lg-body')).toBeNull();
     ui.pinLog('c');

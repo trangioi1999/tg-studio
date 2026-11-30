@@ -4,6 +4,8 @@ import { WorkspaceService } from '../workspace.service';
 
 export type Screen = 'chat' | 'mission' | 'settings';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
+/** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
+export type PanelTab = 'agents' | 'changes' | 'files';
 /** The parts of Cài đặt: language, theme, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
 export type SettingsTab = 'general' | 'appearance' | 'agents' | 'connections' | 'usage' | 'about';
 
@@ -22,6 +24,13 @@ export class UiService {
   readonly settingsTab = signal<SettingsTab>('general');
   /** Files and changes beside the chat. Closed until wanted. */
   readonly sideOpen = signal(false);
+  /**
+   * The side panel's tab. Only the user or an open they asked for changes it (a file → Tệp,
+   * a review → Thay đổi); new events never do.
+   */
+  readonly panelTab = signal<PanelTab>('agents');
+  /** The parallel group compared in the Thay đổi tab, instead of the selected run's changes. */
+  readonly compareGroup = signal<string | null>(null);
   /** The panel is narrower than {@link SIDE_COMPACT_PX}: the file tree folds away unless asked for. */
   readonly sideCompact = signal(false);
   /** The user's choice for the file tree beside the editor; null follows the panel's width. */
@@ -50,6 +59,15 @@ export class UiService {
   readonly sidebarCollapsed = computed(() => (this.narrow() ? !this.sidebarPeek() : !this.sidebarPref()));
 
   constructor() {
+    this.workspace.onOpen((tab) => {
+      if (tab.kind === 'changes' || tab.kind === 'compare') {
+        this.compareGroup.set(tab.kind === 'compare' ? tab.group : null);
+        this.panelTab.set('changes');
+      } else {
+        this.panelTab.set('files');
+      }
+      this.sideOpen.set(true);
+    });
     if (typeof window === 'undefined' || !window.matchMedia) return;
     const mq = window.matchMedia(NARROW_QUERY);
     this.narrow.set(mq.matches);
@@ -119,13 +137,9 @@ export class UiService {
     this.runs.selectedId.set(runId);
     this.screen.set('chat');
     const run = this.runs.runs().find((r) => r.id === runId);
-    if (view === 'compare' && run?.group) {
-      this.workspace.open({ kind: 'compare', group: run.group });
-      this.sideOpen.set(true);
-    } else if (view === 'changes' && run?.task) {
-      this.workspace.open({ kind: 'changes', runId });
-      this.sideOpen.set(true);
-    }
+    // Both open the panel on its Thay đổi tab (see the constructor).
+    if (view === 'compare' && run?.group) this.workspace.open({ kind: 'compare', group: run.group });
+    else if (view === 'changes' && run?.task) this.workspace.open({ kind: 'changes', runId });
   }
 }
 
