@@ -110,7 +110,7 @@ describe('Side panel', () => {
     expect(ui.panelTab()).toBe('agents');
     const qo = TestBed.createComponent(QuickOpen);
     qo.detectChanges();
-    qo.componentInstance['choose']('src/a.ts');
+    qo.componentInstance['choose']({ kind: 'file', key: 'f:src/a.ts', path: 'src/a.ts' });
     expect(ui.panelTab()).toBe('files');
   });
 
