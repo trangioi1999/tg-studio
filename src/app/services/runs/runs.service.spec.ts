@@ -137,8 +137,8 @@ describe('RunsService ACP events', () => {
     backend.handler(event('tool', { toolCallId: 't1', status: 'completed' }));
     backend.handler(event('tool', { toolCallId: 't2', title: 'Sửa file', status: 'failed' }));
     expect(service.runs()[0].lines).toEqual([
-      { key: 'tool:t1', label: 'Chạy test', text: '› Chạy test ✓', tone: 'tool' },
-      { key: 'tool:t2', label: 'Sửa file', text: '› Sửa file ✕', tone: 'error' },
+      { key: 'tool:t1', label: 'Chạy test', text: '› Chạy test ✓', tone: 'tool', at: 3000, end: 3000 },
+      { key: 'tool:t2', label: 'Sửa file', text: '› Sửa file ✕', tone: 'error', at: 3000, end: 3000 },
     ]);
   });
 

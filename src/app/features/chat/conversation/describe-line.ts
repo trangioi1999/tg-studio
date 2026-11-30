@@ -12,6 +12,9 @@ export interface ConsoleLine {
   head?: ToolHead;
   result?: string;
   diff?: MiniDiff;
+  /** Tool lines: when the call started and finished (event `atMs`), live only. */
+  at?: number;
+  end?: number;
 }
 
 export const MESSAGE_KEY = 'message';
