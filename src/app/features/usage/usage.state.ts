@@ -11,6 +11,7 @@ import {
   DayBucket, Measure, SortKey, agentShares, changePct, dailyBuckets, filterRows, niceMax, sortRows, startOfDay, tokensOf, totalsOf, toCsv,
 } from '../../services/usage/usage-report';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 
 const PAGE = 15;
 const RING = 2 * Math.PI * 15;
@@ -31,7 +32,10 @@ export class UsageState {
   readonly tokens = tokensOf;
   readonly round = Math.round;
   readonly min = Math.min;
-  readonly sourceLabel = { reported: 'CLI báo', estimated: 'Ước tính theo bảng giá', unpriced: 'Chưa có giá', none: 'Không có số liệu' };
+  /** A getter so the labels follow the language. */
+  get sourceLabel() {
+    return { reported: t('usage.srcReported'), estimated: t('usage.srcEstimated'), unpriced: t('usage.unpriced'), none: t('usage.srcNone') };
+  }
 
   readonly days = signal(30);
   readonly measure = signal<Measure>('cost');
@@ -118,13 +122,15 @@ export class UsageState {
 
   readonly chartLabel = computed(() => {
     const peak = [...this.chart().days].sort((a, b) => b.total - a.total)[0];
-    return `${this.measure() === 'cost' ? 'Chi phí' : 'Token'} theo ngày trong ${this.days()} ngày${peak?.total ? `; cao nhất ${peak.label}: ${this.fmt(peak.total)}` : ''}. Số liệu đầy đủ ở bảng bên dưới.`;
+    const measure = this.measure() === 'cost' ? t('usage.cost') : t('usage.tokens');
+    const top = peak?.total ? t('usage.chartPeak', { day: peak.label, value: this.fmt(peak.total) }) : '';
+    return t('usage.chartLabel', { measure, n: this.days(), peak: top });
   });
 
   readonly budgetSummary = computed(() => {
     const { daily, perTask } = this.budget.budgets();
-    if (daily === null && perTask === null) return 'Không giới hạn';
-    return [daily !== null ? `${fmtUsd(daily)} / ngày` : null, perTask !== null ? `${fmtUsd(perTask)} / task` : null].filter(Boolean).join(' · ');
+    if (daily === null && perTask === null) return t('usage.noLimit');
+    return [daily !== null ? t('usage.perDayAmount', { amount: fmtUsd(daily) }) : null, perTask !== null ? t('usage.perTaskAmount', { amount: fmtUsd(perTask) }) : null].filter(Boolean).join(' · ');
   });
 
   constructor() {
@@ -204,16 +210,16 @@ export class UsageState {
   todayLeft(limit: number): string {
     const spent = this.budget.todayCost();
     const pct = limit > 0 ? Math.round((spent / limit) * 100) : 0;
-    return spent >= limit ? `vượt ${fmtUsd(spent - limit)} · ${pct}%` : `còn ${fmtUsd(limit - spent)} · ${pct}%`;
+    return spent >= limit ? t('usage.over', { amount: fmtUsd(spent - limit), pct }) : t('usage.left', { amount: fmtUsd(limit - spent), pct });
   }
 
   dayLabel(d: DayBucket): string {
-    return `${d.label}: ${d.segments.map((s) => `${AGENT_META[s.agent].name} ${this.fmt(s.value)}`).join(', ') || 'không có'}. Bấm để lọc bảng.`;
+    const parts = d.segments.map((s) => `${AGENT_META[s.agent].name} ${this.fmt(s.value)}`).join(', ') || t('usage.none');
+    return t('usage.dayLabel', { day: d.label, parts });
   }
 
   dayText(ms: number): string {
-    const d = new Date(ms);
-    return `${d.getDate()}/${d.getMonth() + 1}`;
+    return fmtDate(ms, { day: 'numeric', month: 'numeric' });
   }
 
   costRow(r: UsageRow) {

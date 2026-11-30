@@ -7,6 +7,7 @@ import { Run } from '../../services/runs/run';
 import { UiService } from '../../services/app/ui.service';
 import { ThreadList } from '../../layout/thread-list';
 import { AgentBoard } from './agent-board';
+import { setLang } from '../../i18n/translate';
 
 const permission: PermissionRequest = { requestId: 'p', toolCall: { title: 'Chạy kiểm tra' }, rule: null,
   options: [{ kind: 'allow_always', optionId: 'unsafe', name: 'Luôn cho phép' },
@@ -34,6 +35,15 @@ function button(el: HTMLElement, label: string): HTMLButtonElement {
 }
 
 describe('Bảng agent', () => {
+  afterEach(() => setLang('vi'));
+  it('follows the language: title, filters and status pill', async () => {
+    const { el, fixture } = await setup([run()]);
+    expect(el.querySelector('.pill')?.textContent).toBe('Đang chạy');
+    setLang('en'); fixture.detectChanges();
+    expect(el.querySelector('h1')?.textContent).toContain('Agent board');
+    expect(el.querySelector('.ab-filters [role="tab"]')?.textContent).toContain('All');
+    expect(el.querySelector('.pill')?.textContent).toBe('Running');
+  });
   it('empty_board_shows_sleeping_cat', async () => {
     const { el } = await setup();
     expect(el.textContent).toContain('Chưa có agent nào chạy hôm nay.');

@@ -3,6 +3,7 @@ import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { copyText } from '../../shared/utils/clipboard';
+import { t } from '../../i18n/translate';
 
 /** Cài đặt > Agent: the CLIs found on this machine, with the command to install or log in. */
 @Component({
@@ -11,9 +12,9 @@ import { copyText } from '../../shared/utils/clipboard';
   template: `
     <div class="set-section">
       <div class="set-bar">
-        <p class="dim set-lead">TG Studio điều khiển các agent CLI đã cài trên máy. Mỗi agent dùng tài khoản của chính nó; đăng nhập một lần trong terminal.</p>
+        <p class="dim set-lead">{{ t('settings.agentsLead') }}</p>
         <button class="btn sm" (click)="agents.refresh()" [disabled]="agents.checking()">
-          {{ agents.checking() ? 'Đang dò…' : 'Dò lại' }}
+          {{ agents.checking() ? t('settings.agentsDetecting') : t('settings.agentsRedetect') }}
         </button>
       </div>
       <ul class="agent-list pg-card">
@@ -23,33 +24,34 @@ import { copyText } from '../../shared/utils/clipboard';
             <div class="agent-info grow">
               <div class="agent-name">
                 {{ a.name }}
-                @if (a.path && a.auth === 'ok') { <span class="tag ok">đã đăng nhập</span> }
-                @else if (a.path && a.auth === 'none') { <span class="tag warn">cần đăng nhập</span> }
-                @else if (a.path && a.headless) { <span class="tag">chưa rõ đăng nhập</span> }
-                @else if (a.path) { <span class="tag" title="Agent này chưa có chế độ chỉ-đọc; dùng được ở Sửa code, Thử với nhiều agent và Theo các bước">chỉ Sửa code</span> }
-                @else { <span class="tag warn">chưa cài</span> }
+                @if (a.path && a.auth === 'ok') { <span class="tag ok">{{ t('settings.agentSignedIn') }}</span> }
+                @else if (a.path && a.auth === 'none') { <span class="tag warn">{{ t('settings.agentNeedsLogin') }}</span> }
+                @else if (a.path && a.headless) { <span class="tag">{{ t('settings.agentAuthUnknown') }}</span> }
+                @else if (a.path) { <span class="tag" [title]="t('settings.agentEditOnlyTitle')">{{ t('settings.agentEditOnly') }}</span> }
+                @else { <span class="tag warn">{{ t('settings.agentNotInstalled') }}</span> }
               </div>
               @if (a.path) {
-                <div class="mono dim ellipsis" [title]="a.path">{{ a.version ?? 'không rõ phiên bản' }}</div>
+                <div class="mono dim ellipsis" [title]="a.path">{{ a.version ?? t('settings.agentUnknownVersion') }}</div>
                 @if (a.auth === 'none') { <code class="mono hint">{{ meta[a.id].login }}</code> }
               } @else {
                 <code class="mono hint">{{ meta[a.id].install }}</code>
               }
             </div>
             @if (!a.path) {
-              <button class="btn ghost sm" (click)="copy(meta[a.id].install)">Chép lệnh cài</button>
+              <button class="btn ghost sm" (click)="copy(meta[a.id].install)">{{ t('settings.agentCopyInstall') }}</button>
             } @else if (a.auth === 'none') {
-              <button class="btn ghost sm" (click)="copy(meta[a.id].login)">Chép lệnh đăng nhập</button>
+              <button class="btn ghost sm" (click)="copy(meta[a.id].login)">{{ t('settings.agentCopyLogin') }}</button>
             }
           </li>
         } @empty {
-          <li class="dim pad">{{ agents.checking() ? 'Đang dò agent…' : 'Chưa dò. Bấm “Dò lại”.' }}</li>
+          <li class="dim pad">{{ agents.checking() ? t('settings.agentsDetectingList') : t('settings.agentsNotDetected') }}</li>
         }
       </ul>
     </div>
   `,
 })
 export class AgentsPanel implements OnInit {
+  protected readonly t = t;
   protected readonly agents = inject(AgentsService);
   protected readonly meta = AGENT_META;
   ngOnInit() {

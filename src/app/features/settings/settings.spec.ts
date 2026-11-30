@@ -133,6 +133,22 @@ describe('Settings sections', () => {
     check().click(); await new Promise((r) => setTimeout(r)); fixture.detectChanges();
     expect(check().title).toContain('Không kiểm tra được bản mới: Không kết nối được GitHub');
   });
+  it('section titles and plan limits follow the language', async () => {
+    backend.accountLimits = async () => [];
+    const { root, fixture } = await open('usage');
+    expect(root.querySelector('.cost-limits h2')?.textContent).toBe('Hạn mức gói');
+    expect(root.querySelector('#set-usage-h')?.textContent).toBe('Chi phí');
+    setLang('en'); fixture.detectChanges();
+    expect(root.querySelector('.cost-limits h2')?.textContent).toBe('Plan limits');
+    expect(root.querySelector('.cost-limits')?.textContent).toContain('no number yet');
+    expect(root.querySelector('#set-usage-h')?.textContent).toBe('Cost');
+    expect(root.querySelector('#set-budget-h')?.textContent).toBe('Budget');
+    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['General', 'Appearance', 'Project', 'Agents', 'Connections', 'Usage', 'About']);
+    TestBed.inject(UiService).openSettings('about'); fixture.detectChanges();
+    expect(root.querySelector('#set-diag-h')?.textContent).toBe('Diagnostics bundle');
+    TestBed.inject(UiService).openSettings('appearance'); fixture.detectChanges();
+    expect(root.querySelector('.set-pane h2')?.textContent).toBe('Mode');
+  });
   it('Chung offers three languages and switches at once, without recreating the screen', async () => {
     const { root, fixture } = await open('general');
     const group = root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')!;

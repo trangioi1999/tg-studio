@@ -5,6 +5,7 @@ import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { fmtDate, fmtNumber, fmtTime } from '../../shared/utils/format';
+import { t, type I18nKey } from '../../i18n/translate';
 
 /** Agents with a known source of plan limits. Gemini has none yet. */
 const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
@@ -15,8 +16,8 @@ const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
   host: { class: 'pg-card cost-limits' },
   imports: [AgentAvatar],
   template: `
-    <div class="pg-card-head"><h2>Hạn mức gói</h2>
-      <button class="btn ghost sm" [disabled]="runs.refreshingLimits()" (click)="runs.refreshLimits(true)">{{ runs.refreshingLimits() ? 'Đang đọc…' : 'Cập nhật' }}</button>
+    <div class="pg-card-head"><h2>{{ t('usage.limits') }}</h2>
+      <button class="btn ghost sm" [disabled]="runs.refreshingLimits()" (click)="runs.refreshLimits(true)">{{ runs.refreshingLimits() ? t('usage.reading') : t('usage.refresh') }}</button>
     </div>
     <div class="limits">
       @for (l of limits(); track l.agent) {
@@ -39,8 +40,8 @@ const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
                 <span [style.width.%]="percentValue(w.utilization)"></span>
               </div>
               <div class="dim limit-reset">
-                @if (w.status === 'rejected') { <span class="limit-hit">Đã chạm giới hạn · </span> }
-                @if (w.resetsAt) { Đặt lại {{ resetLabel(w.resetsAt) }} }
+                @if (w.status === 'rejected') { <span class="limit-hit">{{ t('usage.limitHit') }}</span> }
+                @if (w.resetsAt) { {{ t('usage.resets', { when: resetLabel(w.resetsAt) }) }} }
               </div>
             </div>
           }
@@ -52,19 +53,20 @@ const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
             <tg-agent-avatar [agent]="m.agent" [size]="16" />
             <span>{{ meta[m.agent].name }}</span>
             <span class="spacer"></span>
-            <span class="dim">{{ runs.refreshingLimits() ? 'đang đọc…' : 'chưa có số' }}</span>
+            <span class="dim">{{ runs.refreshingLimits() ? t('usage.readingLower') : t('usage.noNumber') }}</span>
           </div>
           <p class="dim limit-reset">{{ m.note }}</p>
         </div>
       }
       @if (!limits().length && !missing().length) {
-        <p class="dim pad">Chưa có số liệu hạn mức. Hạn mức gói Claude Pro/Max (5 giờ và 7 ngày) hiện sau một lượt chạy Claude ở chế độ <strong>Chỉ đọc</strong>. Chế độ Sửa code (qua adapter ACP) hiện chưa nhận được số này. Đăng nhập Claude bằng API key thì không có hạn mức gói, chỉ có chi phí.</p>
+        <p class="dim pad">{{ t('usage.noLimitsA') }} <strong>{{ t('usage.readOnly') }}</strong>{{ t('usage.noLimitsB') }}</p>
       }
     </div>
-    <p class="dim cost-limits-note">Với gói Pro/Max, chi phí là giá API quy đổi để tham khảo; phần bị trừ thật là hạn mức ở đây. Lấy từ lượt chạy gần nhất.</p>
+    <p class="dim cost-limits-note">{{ t('usage.limitsNote') }}</p>
   `,
 })
 export class UsagePanel implements OnDestroy {
+  protected readonly t = t;
   protected readonly runs = inject(RunsService);
   private readonly agents = inject(AgentsService);
   protected readonly meta = AGENT_META;
@@ -79,8 +81,8 @@ export class UsagePanel implements OnDestroy {
     const installed = new Set<AgentId>(this.agents.agents().filter((a) => a.path).map((a) => a.id));
     return LIMIT_SOURCES.filter((a) => installed.has(a) && !this.runs.limits()[a]?.windows.length).map((agent) => {
       const error = this.runs.limitErrors()[agent];
-      const fallback = agent === 'claude' ? 'Chưa đọc được hạn mức từ Claude Code.' : agent === 'kiro' ? 'Chưa đọc được credit của gói từ Kiro CLI (lệnh /usage).' : 'Số hạn mức có sau lượt chạy đầu tiên của agent này.';
-      return { agent, note: error ? `Lần đọc gần nhất lỗi: ${error}` : fallback };
+      const fallback = agent === 'claude' ? t('usage.claudeNoLimits') : agent === 'kiro' ? t('usage.kiroNoLimits') : t('usage.afterFirstRun');
+      return { agent, note: error ? t('usage.lastReadFailed', { error }) : fallback };
     });
   });
 
@@ -93,7 +95,8 @@ export class UsagePanel implements OnDestroy {
   }
 
   protected windowLabel(id: string): string {
-    return WINDOW_LABELS[id] ?? id.replace(/_/g, ' ');
+    const key = WINDOW_LABELS[id];
+    return key ? t(key) : id.replace(/_/g, ' ');
   }
 
   protected percentValue(u: number): number {
@@ -112,16 +115,16 @@ export class UsagePanel implements OnDestroy {
   protected resetLabel(ms: number): string {
     const sameDay = new Date(ms).toDateString() === new Date(this.now()).toDateString();
     const time = fmtTime(ms);
-    if (sameDay) return `lúc ${time}`;
+    if (sameDay) return t('usage.at', { time });
     return `${fmtDate(ms, { weekday: 'long', day: 'numeric', month: 'numeric' })} ${time}`;
   }
 
   protected ago(at: number): string {
     const minutes = Math.floor((this.now() - at) / 60_000);
-    if (minutes < 1) return 'vừa cập nhật';
-    if (minutes < 60) return `${minutes} phút trước`;
+    if (minutes < 1) return t('usage.justUpdated');
+    if (minutes < 60) return t('usage.minutesAgo', { n: minutes });
     const hours = Math.floor(minutes / 60);
-    return hours < 24 ? `${hours} giờ trước` : `${Math.floor(hours / 24)} ngày trước`;
+    return hours < 24 ? t('usage.hoursAgo', { n: hours }) : t('usage.daysAgo', { n: Math.floor(hours / 24) });
   }
 
   protected exact(at: number): string {
@@ -129,11 +132,11 @@ export class UsagePanel implements OnDestroy {
   }
 }
 
-const WINDOW_LABELS: Record<string, string> = {
-  five_hour: '5 giờ',
-  seven_day: '7 ngày · mọi model',
-  seven_day_opus: '7 ngày · Opus',
-  seven_day_sonnet: '7 ngày · Sonnet',
-  monthly: 'Credit trong tháng',
-  bonus: 'Credit thưởng',
+const WINDOW_LABELS: Record<string, I18nKey> = {
+  five_hour: 'usage.win.fiveHour',
+  seven_day: 'usage.win.sevenDay',
+  seven_day_opus: 'usage.win.sevenDayOpus',
+  seven_day_sonnet: 'usage.win.sevenDaySonnet',
+  monthly: 'usage.win.monthly',
+  bonus: 'usage.win.bonus',
 };

@@ -1,7 +1,14 @@
 import { AccountLimits, LimitWindow } from '../../core/protocol';
-import { fmtNumber, fmtTime } from '../../shared/utils/format';
+import { fmtDate, fmtNumber, fmtTime } from '../../shared/utils/format';
+import { t, type I18nKey } from '../../i18n/translate';
 
-const NAMES: Record<string, string> = { five_hour: '5 giờ', seven_day: '7 ngày', monthly: 'Tháng', bonus: 'Thưởng' };
+const NAMES: Record<string, I18nKey> = { five_hour: 'usage.lim.fiveHour', seven_day: 'usage.lim.sevenDay', monthly: 'usage.lim.monthly', bonus: 'usage.lim.bonus' };
+
+function windowName(id: string): string {
+  if (NAMES[id]) return t(NAMES[id]);
+  const minutes = /^(\d+)_minutes$/.exec(id);
+  return minutes ? t('usage.lim.minutes', { n: Number(minutes[1]) }) : id;
+}
 
 export interface LimitView {
   id: string;
@@ -23,9 +30,9 @@ const num = (n: number) => fmtNumber(n, { maximumFractionDigits: 2 });
 export function limitView(w: LimitWindow, now: number): LimitView {
   const reset = w.resetsAt !== null && w.resetsAt <= now;
   const percent = reset ? 0 : Math.round(w.utilization * 100);
-  const name = NAMES[w.id] ?? w.id.replace('_minutes', ' phút');
+  const name = windowName(w.id);
   const credits = typeof w.used === 'number' && typeof w.limit === 'number' ? { used: w.used, limit: w.limit } : null;
-  const label = reset ? `${name} đã reset`
+  const label = reset ? t('usage.lim.reset', { name })
     : credits ? `${w.plan || name} ${num(credits.used)} / ${num(credits.limit)}`
     : `${name} ${percent}%`;
   return {
@@ -41,20 +48,19 @@ export function limitView(w: LimitWindow, now: number): LimitView {
 }
 
 function clock(ms: number): string {
-  const d = new Date(ms);
-  const time = fmtTime(ms);
-  return `${time} ${d.getDate()}/${d.getMonth() + 1}`;
+  return `${fmtTime(ms)} ${fmtDate(ms, { day: 'numeric', month: 'numeric' })}`;
 }
 
 /** Numbers are only as fresh as the agent's last report, so the tooltip says when that was. */
 export function limitsTitle(limits: AccountLimits, now: number): string {
   const lines = limits.windows.map((w) => {
     const v = limitView(w, now);
-    if (v.reset) return `${v.name}: đã qua kỳ reset, chưa có số mới`;
+    if (v.reset) return t('usage.lim.resetTitle', { name: v.name });
     const used = v.credits ? `${num(v.credits.used)} / ${num(v.credits.limit)} credit (${v.percent}%)` : `${v.percent}%`;
-    return `${w.plan ? `${w.plan} · ` : ''}${v.name}: đã dùng ${used}${v.resetsAt ? `, reset lúc ${clock(v.resetsAt)}` : ''}`;
+    const resetAt = v.resetsAt ? t('usage.lim.resetAt', { time: clock(v.resetsAt) }) : '';
+    return `${w.plan ? `${w.plan} · ` : ''}${t('usage.lim.used', { name: v.name, used })}${resetAt}`;
   });
   const minutes = Math.max(0, Math.round((now - limits.at) / 60000));
-  const age = minutes < 1 ? 'vừa xong' : minutes < 60 ? `${minutes} phút trước` : `lúc ${clock(limits.at)}`;
-  return [...lines, `Số do CLI báo, cập nhật ${age}.`].join('\n');
+  const age = minutes < 1 ? t('usage.lim.justNow') : minutes < 60 ? t('usage.minutesAgo', { n: minutes }) : t('usage.at', { time: clock(limits.at) });
+  return [...lines, t('usage.lim.footer', { age })].join('\n');
 }

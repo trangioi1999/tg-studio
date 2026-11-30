@@ -1,6 +1,7 @@
 import { Injectable, computed, effect, inject, signal, untracked, DestroyRef } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { fmtUsd } from '../../shared/utils/format';
+import { t } from '../../i18n/translate';
 import { PRICE_HISTORY, costOf } from './pricing';
 import { PriceRow, UsageRow } from '../../core/protocol';
 import { RunsService } from '../runs/runs.service';
@@ -58,7 +59,7 @@ export class BudgetService {
   readonly blockReason = computed(() => {
     const limit = this.budgets().daily;
     return this.dailyLevel() === 'over' && limit !== null
-      ? `Đã chạm ngân sách ngày (${fmtUsd(this.todayCost())} / ${fmtUsd(limit)}). Tăng ngân sách ở màn Usage hoặc đợi sang ngày mới.`
+      ? t('usage.blockDaily', { spent: fmtUsd(this.todayCost()), limit: fmtUsd(limit) })
       : null;
   });
 
@@ -86,8 +87,8 @@ export class BudgetService {
           this.stoppedForBudget.add(turn);
           this.runs.stop(r.id).catch(() => this.stoppedForBudget.delete(turn));
           this.notice(taskOver
-            ? `Đã dừng "${r.prompt || r.agent}" vì vượt ngân sách mỗi task (${fmtUsd(spent)} / ${fmtUsd(perTask)}).`
-            : `Đã dừng "${r.prompt || r.agent}" vì đã chạm ngân sách ngày.`);
+            ? t('usage.stoppedTask', { name: r.prompt || r.agent, spent: fmtUsd(spent), limit: fmtUsd(perTask) })
+            : t('usage.stoppedDaily', { name: r.prompt || r.agent }));
         }
       });
     });
@@ -99,7 +100,7 @@ export class BudgetService {
       const raw = await this.backend.getSetting('budgets');
       if (raw) this.budgets.set(parseBudgets(raw));
     } catch (e) {
-      console.warn('Không đọc được bảng giá hoặc ngân sách', e);
+      console.warn('Could not read prices or budgets', e);
     }
     await this.loadToday();
   }

@@ -7,6 +7,7 @@ import { withoutAttachments } from '../../shared/utils/attachments';
 import { mascotPose, NAP_MS } from '../chat/dock/dock-mascot';
 import { segmentsOf } from '../chat/conversation/timeline';
 import { middleTruncate } from '../chat/conversation/tool-step';
+import { t } from '../../i18n/translate';
 
 export type BoardState = 'needs_you' | 'running' | 'done' | 'sleep' | 'failed';
 export interface BoardCard {
@@ -26,7 +27,7 @@ export interface BoardCard {
 
 const ORDER: BoardState[] = ['needs_you', 'running', 'failed', 'done', 'sleep'];
 const DAY_MS = 24 * 60 * 60_000;
-const titleOf = (r: Run): string => (withoutAttachments(r.prompt).trim() || 'Cuộc trò chuyện').slice(0, 80);
+const titleOf = (r: Run): string => (withoutAttachments(r.prompt).trim() || t('board.untitled')).slice(0, 80);
 const activityAt = (r: Run, lastEvent: Record<string, number>): number =>
   Math.max(lastEvent[r.id] ?? 0, r.endedAt ?? 0, turnStart(r));
 

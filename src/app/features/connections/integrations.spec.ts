@@ -6,6 +6,7 @@ import { AgentsService } from '../../services/agents/agents.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AgentCommand, AgentId, McpServer } from '../../core/protocol';
 import { Integrations } from './integrations';
+import { setLang } from '../../i18n/translate';
 
 const server: McpServer = {
   id: 'one',
@@ -94,6 +95,19 @@ describe('Integrations', () => {
     click('Chỉ agent thấy');
     expect(root.querySelectorAll('.conn-skill-row:not(.conn-skill-head)').length).toBe(1);
     expect(root.querySelector('.conn-seen-only')?.textContent).toContain('extra');
+  });
+
+  it('switches its labels to English at once', async () => {
+    const { fixture, root, click } = await setup();
+    setLang('en');
+    try {
+      fixture.detectChanges();
+      expect(root.querySelector('.conn-section-head h2')?.textContent).toBe('Your servers');
+      click('Delete');
+      expect(root.querySelector('.conn-confirm')?.textContent).toContain('Delete this server?');
+    } finally {
+      setLang('vi');
+    }
   });
 
   it('requires an inline confirmation before deleting a server', async () => {
