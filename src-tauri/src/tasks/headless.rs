@@ -16,6 +16,7 @@ use crate::agents::adapters::AgentKind;
 use crate::system::env;
 use crate::store::{NewRun, Store};
 use crate::usage::{self, Usage};
+use crate::AppError;
 
 const EVENT: &str = "agent-event";
 
@@ -37,10 +38,10 @@ impl HeadlessSession {
     /// Hands a question to the process unless it is still answering. `before` runs once the
     /// question is accepted but before the CLI sees it, so the UI hears of the question
     /// before any answer. Err: what to tell the user.
-    fn ask(&self, prompt: &str, before: impl FnOnce()) -> Result<(), String> {
+    fn ask(&self, prompt: &str, before: impl FnOnce()) -> Result<(), AppError> {
         // One lock with the idle timer: it never closes the input between check and send.
         let input = self.input.lock().unwrap();
-        let Some(tx) = input.as_ref().filter(|tx| !tx.is_closed()) else { return Err("Phiên này đã đóng.".into()) };
+        let Some(tx) = input.as_ref().filter(|tx| !tx.is_closed()) else { return Err(session_closed()) };
         if self.busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
             return Err("Agent đang chạy. Hãy chờ hoặc dừng trước.".into());
         }
@@ -48,7 +49,7 @@ impl HeadlessSession {
         before();
         if tx.send(self.agent.headless_input(prompt).unwrap_or_default()).is_err() {
             self.busy.store(false, Ordering::SeqCst);
-            return Err("Phiên này đã đóng.".into());
+            return Err(session_closed());
         }
         Ok(())
     }
@@ -85,7 +86,10 @@ fn turn_status(line: &str) -> Option<&'static str> {
 }
 
 /// The next question of an open headless session. `None`: no such session (an ACP run).
-pub(crate) fn send_headless(app: &AppHandle, run_id: &str, prompt: &str) -> Option<Result<(), String>> {
+/// The session's process is gone. The UI matches this code to reopen a question's session.
+pub(crate) fn session_closed() -> AppError { app_err!("task.sessionClosed", "Phiên này đã đóng.") }
+
+pub(crate) fn send_headless(app: &AppHandle, run_id: &str, prompt: &str) -> Option<Result<(), AppError>> {
     let session = app.state::<HeadlessSessions>().0.lock().ok()?.get(run_id).cloned()?;
     Some(session.ask(prompt, || {
         log_store_error(app.state::<Store>().set_run_status(run_id, "running"));
@@ -188,11 +192,11 @@ pub async fn start_agent(
     resume_from: Option<String>,
     scope: Option<String>,
     prefs: Option<crate::agents::options::SessionPrefs>,
-) -> Result<String, String> {
+) -> Result<String, AppError> {
     let unsupported = || format!("{} chưa hỗ trợ quyền Chỉ hỏi. Chọn quyền Sửa code để dùng agent này.", agent.display_name());
-    if agent.headless_args(&prompt).is_none() { return Err(unsupported()); }
+    if agent.headless_args(&prompt).is_none() { return Err(unsupported().into()); }
     if !std::path::Path::new(&cwd).is_dir() {
-        return Err(format!("Thư mục không tồn tại: {cwd}"));
+        return Err(format!("Thư mục không tồn tại: {cwd}").into());
     }
     let bin = tauri::async_runtime::spawn_blocking(move || env::which(agent.binary()))
         .await
@@ -376,7 +380,7 @@ pub async fn start_agent(
 }
 
 #[tauri::command(async)]
-pub fn stop_agent(runs: State<'_, Runs>, delegations: State<'_, std::sync::Arc<crate::tasks::delegate::Delegations>>, run_id: String) -> Result<(), String> {
+pub fn stop_agent(runs: State<'_, Runs>, delegations: State<'_, std::sync::Arc<crate::tasks::delegate::Delegations>>, run_id: String) -> Result<(), AppError> {
     // Stopping an agent stops the agents it delegated to as well.
     for d in delegations.of_parent(&run_id).into_iter().filter(|d| d.active()) {
         if let Some(child) = &d.child {
@@ -480,7 +484,7 @@ mod tests {
     #[test]
     fn a_live_session_takes_one_question_at_a_time() {
         let (session, mut rx) = live(true);
-        assert_eq!(session.ask("hai", || {}).unwrap_err(), "Agent đang chạy. Hãy chờ hoặc dừng trước.");
+        assert_eq!(session.ask("hai", || {}).unwrap_err().message, "Agent đang chạy. Hãy chờ hoặc dừng trước.");
         assert!(rx.try_recv().is_err(), "không được ghi chồng khi đang trả lời");
         session.answered();
         session.ask("hai", || {}).unwrap();
@@ -493,11 +497,11 @@ mod tests {
     fn a_closed_session_refuses_questions_and_frees_itself() {
         let (session, _rx) = live(false);
         session.close();
-        assert_eq!(session.ask("hai", || {}).unwrap_err(), "Phiên này đã đóng.");
+        assert_eq!(session.ask("hai", || {}).unwrap_err().code, "task.sessionClosed");
         session.answered();
         let (session, rx) = live(false);
         drop(rx);
-        assert_eq!(session.ask("hai", || {}).unwrap_err(), "Phiên này đã đóng.", "tiến trình đã thoát");
+        assert_eq!(session.ask("hai", || {}).unwrap_err().code, "task.sessionClosed", "tiến trình đã thoát");
         assert!(!session.busy.load(Ordering::SeqCst));
     }
 
@@ -510,7 +514,7 @@ mod tests {
         assert!(rx.try_recv().is_ok());
         let later = session.answered();
         assert!(session.close_if_idle(later));
-        assert_eq!(session.ask("ba", || {}).unwrap_err(), "Phiên này đã đóng.");
+        assert_eq!(session.ask("ba", || {}).unwrap_err().code, "task.sessionClosed");
     }
 
     #[test]

@@ -8,6 +8,7 @@ use base64::Engine;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
+use crate::AppError;
 
 /// What starts one attachment line.
 pub const MARK: &str = "📎 ";
@@ -136,13 +137,13 @@ fn read_in(root: &Path, path: &str) -> Result<String, String> {
 
 /// Saves one attached file (base64) and returns its full path for the message.
 #[tauri::command]
-pub fn save_attachment(name: String, data: String) -> Result<String, String> {
-    save_in(dir()?, &name, &data).map(|p| p.to_string_lossy().into_owned())
+pub fn save_attachment(name: String, data: String) -> Result<String, AppError> {
+    save_in(dir()?, &name, &data).map(|p| p.to_string_lossy().into_owned()).map_err(AppError::from)
 }
 
 /// An attached image as a data URL, for its preview in the conversation.
 #[tauri::command]
-pub fn read_attachment(path: String) -> Result<String, String> { read_in(dir()?, &path) }
+pub fn read_attachment(path: String) -> Result<String, AppError> { read_in(dir()?, &path).map_err(AppError::from) }
 
 #[cfg(test)]
 mod tests {

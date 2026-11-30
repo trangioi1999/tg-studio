@@ -143,7 +143,7 @@ async fn delete_busy_batch_changes_nothing() {
     let (tx, mut rx) = oneshot::channel();
     runs.0.lock().unwrap().insert(wt.run_id.clone(), tx);
     let before = store.list_runs(10).unwrap();
-    assert_eq!(delete_runs_inner(&store, &tasks, &runs, &[wt.run_id.clone(), "busy".into()]).await.unwrap_err(), "Hãy dừng agent trước khi xoá cuộc trò chuyện.");
+    assert_eq!(delete_runs_inner(&store, &tasks, &runs, &[wt.run_id.clone(), "busy".into()]).await.unwrap_err().message, "Hãy dừng agent trước khi xoá cuộc trò chuyện.");
     assert_eq!(store.list_runs(10).unwrap(), before);
     assert!(wt.path.exists());
     assert_eq!(rx.try_recv(), Err(oneshot::error::TryRecvError::Empty));
@@ -196,7 +196,9 @@ async fn delete_cleanup_failure_still_hides_history() {
     let store = Store::open_in_memory().unwrap();
     save_draft(&store, &repo, &wt, &wt.run_id);
     let error = delete_runs_inner(&store, &TaskRuns::default(), &Runs::default(), &[wt.run_id.clone()]).await.unwrap_err();
-    assert!(error.starts_with("Đã xoá cuộc trò chuyện, nhưng chưa dọn được bản nháp: "));
+    assert_eq!(error.code, "task.deletedCleanupFailed");
+    assert!(error.message.starts_with("Đã xoá cuộc trò chuyện, nhưng chưa dọn được bản nháp: "));
+    assert_eq!(error.params["detail"].as_str().map(|d| error.message.ends_with(d)), Some(true));
     assert!(store.list_runs(10).unwrap().is_empty());
     assert!(store.run_worktree(&wt.run_id).is_err());
 }

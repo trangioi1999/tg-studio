@@ -7,7 +7,7 @@ import { DEFAULT_TEMPLATES, PipelineService, PipelineStep } from '../../services
 import { Run, canSwitchLive, recapOf } from '../../services/runs/run';
 import { RunsService } from '../../services/runs/runs.service';
 import { ThreadsService } from '../../services/runs/threads.service';
-import { errorText } from '../../shared/utils/errors';
+import { errorCode, errorText } from '../../shared/utils/errors';
 import { BudgetService } from '../../services/usage/budget.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AttachmentsService, DraftAttachment } from '../../services/app/attachments.service';
@@ -612,7 +612,7 @@ export class ChatState {
           try {
             await this.runs.setApproval(current!.id, approval);
           } catch (e) {
-            if (!errorText(e).includes('bản nháp tạm')) throw e;
+            if (errorCode(e) !== 'task.throwawayReadonly') throw e;
             live = false;
           }
         }
@@ -621,7 +621,7 @@ export class ChatState {
             await this.runs.sendMessage(current!.id, text);
           } catch (e) {
             // The process may have closed before its exit reached the UI: resume its session.
-            if (!(perm === 'read' && agent === 'claude' && errorText(e).includes('đã đóng'))) throw e;
+            if (!(perm === 'read' && agent === 'claude' && errorCode(e) === 'task.sessionClosed')) throw e;
             await this.runs.start(agent, text, cwd, thread, current!.id, scope, null, this.claudeInPlace());
           }
         } else if (perm === 'read' && !this.readViaAcp()) {

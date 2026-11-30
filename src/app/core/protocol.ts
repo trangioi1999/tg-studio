@@ -424,3 +424,12 @@ export interface ProjectSettings {
   /** 1–5. */
   maxFixRounds: number;
 }
+
+/** What a rejected core command carries. Keep in sync with `AppError` in `src-tauri/src/error.rs`. */
+export interface AppError {
+  /** `task.sessionClosed`; the UI translates `err.<code>`. `unknown` for errors without a code yet. */
+  code: string;
+  params: Record<string, string | number>;
+  /** The core's Vietnamese sentence, shown when the code has no key. */
+  message: string;
+}

@@ -6,6 +6,7 @@ use std::{fs, path::{Path, PathBuf}};
 
 use serde::Serialize;
 use tauri::{AppHandle, Manager};
+use crate::AppError;
 
 #[derive(Debug, Clone, PartialEq, Serialize)]
 #[serde(rename_all = "camelCase")]
@@ -105,23 +106,23 @@ fn roots(app: &AppHandle, repo: Option<&str>) -> Result<Vec<(String, PathBuf)>, 
 }
 
 #[tauri::command(async)]
-pub fn list_skills(app: AppHandle) -> Result<Vec<Skill>, String> {
+pub fn list_skills(app: AppHandle) -> Result<Vec<Skill>, AppError> {
     Ok(list_in(&library(&app)?))
 }
 
 #[tauri::command(async)]
-pub fn save_skill(app: AppHandle, content: String) -> Result<Skill, String> {
-    save_in(&library(&app)?, &content)
+pub fn save_skill(app: AppHandle, content: String) -> Result<Skill, AppError> {
+    save_in(&library(&app)?, &content).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn delete_skill(app: AppHandle, name: String) -> Result<(), String> {
+pub fn delete_skill(app: AppHandle, name: String) -> Result<(), AppError> {
     if !valid_name(&name) { return Err("Tên skill không hợp lệ.".into()); }
-    fs::remove_dir_all(library(&app)?.join(name)).map_err(|e| format!("Không xóa được skill: {e}"))
+    fs::remove_dir_all(library(&app)?.join(name)).map_err(|e| format!("Không xóa được skill: {e}")).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Result<Vec<SkillTarget>, String> {
+pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Result<Vec<SkillTarget>, AppError> {
     let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or("Không có skill này trong thư viện.")?;
     Ok(roots(&app, repo.as_deref())?.into_iter().map(|(scope, root)| {
         let path = root.join(&name).join("SKILL.md");
@@ -130,10 +131,10 @@ pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Resu
 }
 
 #[tauri::command(async)]
-pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<String>) -> Result<Installed, String> {
+pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<String>) -> Result<Installed, AppError> {
     let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or("Không có skill này trong thư viện.")?;
     let (_, root) = roots(&app, repo.as_deref())?.into_iter().find(|(s, _)| *s == scope).ok_or("Chọn một repo Git để cài ở mức project.")?;
-    install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms())
+    install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms()).map_err(AppError::from)
 }
 
 #[cfg(test)]

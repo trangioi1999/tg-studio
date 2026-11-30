@@ -7,6 +7,7 @@ use tauri::State;
 use tokio::sync::Mutex;
 
 use crate::{agents::adapters::AgentKind, system::env, store::{AccountLimits, Store}, usage::LimitWindow};
+use crate::AppError;
 
 // Hold the lock through the request so concurrent refreshes share its saved result.
 static LAST_REFRESH: Mutex<Option<Instant>> = Mutex::const_new(None);
@@ -70,10 +71,10 @@ fn saved_limits(store: &Store) -> Result<Option<AccountLimits>, String> {
 }
 
 #[tauri::command]
-pub async fn refresh_claude_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, String> {
+pub async fn refresh_claude_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, AppError> {
     let mut last = LAST_REFRESH.lock().await;
     if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
-        return saved_limits(&store);
+        return saved_limits(&store).map_err(AppError::from);
     }
     let Some(claude) = env::which("claude") else { return Ok(None); };
     // Never the home folder: Claude looks around its working folder at startup, and macOS
@@ -101,7 +102,7 @@ pub async fn refresh_claude_limits(store: State<'_, Store>) -> Result<Option<Acc
         .map_err(|_| "Đồng hồ hệ thống không hợp lệ.".to_string())?;
     store.set_limits(AgentKind::Claude, &windows, now_ms)
         .map_err(|e| format!("Không lưu được hạn mức Claude: {e}"))?;
-    saved_limits(&store)
+    saved_limits(&store).map_err(AppError::from)
 }
 
 #[cfg(test)]

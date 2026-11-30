@@ -4,7 +4,7 @@ import { AgentsService } from '../agents/agents.service';
 import { estimateCost } from '../usage/pricing';
 import { AccountLimits, Approval, Place, AgentEvent, CheckResult, Composite, Pick, AgentId, FileDiff, OwnChanges, StoredRun } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
-import { errorText } from '../../shared/utils/errors';
+import { errorCode, errorText } from '../../shared/utils/errors';
 import { AgentActivity, AgentUsage, GroupChoice, Handoff, Run } from './run';
 import { RunEffect, applyEvent, dataOf, reattach, restoreRun } from './run-events';
 
@@ -358,9 +358,8 @@ export class RunsService {
     try {
       await this.backend.deleteRuns(ids);
     } catch (e) {
-      const message = errorText(e);
       // A failed cleanup still hid the history; anything else changed nothing.
-      if (!message.startsWith('Đã xoá cuộc trò chuyện')) {
+      if (errorCode(e) !== 'task.deletedCleanupFailed') {
         for (const id of ids) this.deleted.delete(id);
         throw e;
       }

@@ -7,6 +7,7 @@ use serde::{Deserialize, Serialize};
 use tauri::State;
 
 use crate::{workspace::diff::{self, FileDiff}, store::Store, workspace::worktree::{self, Worktree}};
+use crate::AppError;
 
 const CHECK_TIMEOUT: Duration = Duration::from_secs(600);
 
@@ -71,7 +72,7 @@ fn get(state: &Composites, id: &str) -> Result<(PathBuf, Worktree), String> {
 }
 
 #[tauri::command(async)]
-pub fn compose_runs(store: State<'_, Store>, state: State<'_, Composites>, picks: Vec<Pick>) -> Result<Composite, String> {
+pub fn compose_runs(store: State<'_, Store>, state: State<'_, Composites>, picks: Vec<Pick>) -> Result<Composite, AppError> {
     let mut repo: Option<PathBuf> = None;
     let mut sources = HashMap::new();
     for pick in &picks {
@@ -90,25 +91,25 @@ pub fn compose_runs(store: State<'_, Store>, state: State<'_, Composites>, picks
 }
 
 #[tauri::command]
-pub async fn check_composite(state: State<'_, Composites>, id: String, command: String) -> Result<CheckResult, String> {
+pub async fn check_composite(state: State<'_, Composites>, id: String, command: String) -> Result<CheckResult, AppError> {
     let (_, wt) = get(&state, &id)?;
-    run_check(&wt.path, &command).await
+    run_check(&wt.path, &command).await.map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn apply_composite(state: State<'_, Composites>, tasks: State<'_, crate::tasks::TaskRuns>, id: String) -> Result<usize, String> {
+pub fn apply_composite(state: State<'_, Composites>, tasks: State<'_, crate::tasks::TaskRuns>, id: String) -> Result<usize, AppError> {
     let (repo, wt) = get(&state, &id)?;
-    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::accept_all(&repo, &wt))
+    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::accept_all(&repo, &wt)).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn commit_composite(state: State<'_, Composites>, tasks: State<'_, crate::tasks::TaskRuns>, id: String, message: String) -> Result<String, String> {
+pub fn commit_composite(state: State<'_, Composites>, tasks: State<'_, crate::tasks::TaskRuns>, id: String, message: String) -> Result<String, AppError> {
     let (repo, wt) = get(&state, &id)?;
-    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::commit(&repo, &message))
+    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::commit(&repo, &message)).map_err(AppError::from)
 }
 
 #[tauri::command(async)]
-pub fn discard_composite(state: State<'_, Composites>, id: String) -> Result<(), String> {
+pub fn discard_composite(state: State<'_, Composites>, id: String) -> Result<(), AppError> {
     let (repo, wt) = get(&state, &id)?;
     worktree::remove(&repo, &wt, true)?;
     state.0.lock().map_err(|_| "Không cập nhật được bản ghép.")?.remove(&id);

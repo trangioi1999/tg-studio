@@ -3,6 +3,7 @@ use std::{path::Path, process::Stdio, sync::{Arc, Mutex}, time::{Duration, Insta
 use serde::{Deserialize, Serialize};
 use tauri::State;
 use crate::{store::Store, system::env};
+use crate::AppError;
 use super::{compose::CheckResult, project::OpenedProjects};
 
 pub const HOOK_TIMEOUT: Duration = Duration::from_secs(600);
@@ -153,15 +154,15 @@ pub async fn run_setup(root: &Path, worktree: &Path, command: &str) -> Result<Ch
 }
 
 #[tauri::command(async)]
-pub fn project_settings(projects: State<'_, OpenedProjects>, store: State<'_, Store>, root: String) -> Result<ProjectSettings, String> {
+pub fn project_settings(projects: State<'_, OpenedProjects>, store: State<'_, Store>, root: String) -> Result<ProjectSettings, AppError> {
     let root = projects.root(&root)?;
     Ok(load(&store, &root))
 }
 
 #[tauri::command(async)]
-pub fn set_project_settings(projects: State<'_, OpenedProjects>, store: State<'_, Store>, root: String, settings: ProjectSettings) -> Result<(), String> {
+pub fn set_project_settings(projects: State<'_, OpenedProjects>, store: State<'_, Store>, root: String, settings: ProjectSettings) -> Result<(), AppError> {
     let root = projects.root(&root)?;
-    save(&store, &root, &settings)
+    save(&store, &root, &settings).map_err(AppError::from)
 }
 
 async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, String> {
@@ -179,8 +180,8 @@ async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, S
 }
 
 #[tauri::command(async)]
-pub async fn run_project_check(store: State<'_, Store>, run_id: String) -> Result<Option<CheckResult>, String> {
-    check_run(&store, &run_id).await
+pub async fn run_project_check(store: State<'_, Store>, run_id: String) -> Result<Option<CheckResult>, AppError> {
+    check_run(&store, &run_id).await.map_err(AppError::from)
 }
 
 #[cfg(test)]

@@ -6,6 +6,7 @@ use std::{process::Stdio, time::Duration};
 use serde::Serialize;
 
 use crate::system::env;
+use crate::AppError;
 
 pub const REPO: &str = "https://github.com/trangioi1999/tg-studio.git";
 
@@ -42,7 +43,7 @@ pub fn app_version() -> AppVersion {
 }
 
 #[tauri::command]
-pub async fn latest_version() -> Result<LatestVersion, String> {
+pub async fn latest_version() -> Result<LatestVersion, AppError> {
     let run = env::command("git")
         .args(crate::workspace::worktree::SAFE_GIT)
         .args(["ls-remote", "--tags", "--refs", REPO])
@@ -56,7 +57,7 @@ pub async fn latest_version() -> Result<LatestVersion, String> {
         .map_err(|_| "Không kết nối được GitHub để kiểm tra bản mới.".to_string())?
         .map_err(|e| format!("Không chạy được Git: {e}"))?;
     if !out.status.success() {
-        return Err(format!("Không đọc được danh sách phiên bản: {}", String::from_utf8_lossy(&out.stderr).trim()));
+        return Err(format!("Không đọc được danh sách phiên bản: {}", String::from_utf8_lossy(&out.stderr).trim()).into());
     }
     let latest = newest(&String::from_utf8_lossy(&out.stdout)).ok_or("Chưa có phiên bản nào được phát hành.")?;
     Ok(compare(env!("CARGO_PKG_VERSION"), latest))

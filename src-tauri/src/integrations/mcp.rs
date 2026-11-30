@@ -7,6 +7,7 @@ use serde_json::{json, Map, Value};
 use tauri::State;
 
 use crate::{agents::adapters::AgentKind, store::Store};
+use crate::AppError;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -123,7 +124,7 @@ pub fn list_mcp_servers(store: State<'_, Store>) -> Vec<McpServer> {
 }
 
 #[tauri::command(async)]
-pub fn save_mcp_server(store: State<'_, Store>, server: McpServer) -> Result<McpServer, String> {
+pub fn save_mcp_server(store: State<'_, Store>, server: McpServer) -> Result<McpServer, AppError> {
     let mut server = server;
     if server.id.trim().is_empty() { server.id = uuid::Uuid::new_v4().to_string(); }
     validate(&server, &load(&store))?;
@@ -133,8 +134,8 @@ pub fn save_mcp_server(store: State<'_, Store>, server: McpServer) -> Result<Mcp
 }
 
 #[tauri::command(async)]
-pub fn delete_mcp_server(store: State<'_, Store>, id: String) -> Result<(), String> {
-    store.delete_mcp_server(&id).map_err(|e| format!("Không xóa được server: {e}"))
+pub fn delete_mcp_server(store: State<'_, Store>, id: String) -> Result<(), AppError> {
+    store.delete_mcp_server(&id).map_err(|e| format!("Không xóa được server: {e}")).map_err(AppError::from)
 }
 
 #[cfg(test)]

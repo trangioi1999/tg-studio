@@ -6,6 +6,8 @@ import { AgentBackend, Unlisten } from '../../core/backend';
 import { AccountLimits, AgentEvent, AgentId, DetectedAgent, StoredRun, Usage } from '../../core/protocol';
 import { RunsService } from './runs.service';
 import { Run, isQuiet, recapOf, turnStart } from './run';
+import { appError } from '../../shared/utils/errors';
+import { setLang } from '../../i18n/translate';
 
 const usage: Usage = {
   inputTokens: 10,
@@ -310,6 +312,27 @@ describe('RunsService history', () => {
     expect(service.runs()).toEqual([]);
     backend.handler(liveEvent({ line: 'vẫn chạy' }));
     expect(service.runs()).toHaveLength(1);
+  });
+});
+
+describe('RunsService deleteRuns', () => {
+  afterEach(() => setLang('vi'));
+
+  it('drops the runs when only the draft cleanup failed, whatever the language', async () => {
+    const { backend, service } = setup([stored({ id: 'a' }), stored({ id: 'b', startedAt: 500 })]);
+    await flush();
+    setLang('en');
+    backend.deleteRuns = () => Promise.reject(appError('task.deletedCleanupFailed', 'Đã xoá cuộc trò chuyện, nhưng chưa dọn được bản nháp: x', { detail: 'x' }));
+    await expect(service.deleteRuns(['a'])).rejects.toMatchObject({ code: 'task.deletedCleanupFailed' });
+    expect(service.runs().map((r) => r.id)).toEqual(['b']);
+  });
+
+  it('keeps the runs when the core deleted nothing', async () => {
+    const { backend, service } = setup([stored({ id: 'a' })]);
+    await flush();
+    backend.deleteRuns = () => Promise.reject(appError('unknown', 'Hãy dừng agent trước khi xoá cuộc trò chuyện.'));
+    await expect(service.deleteRuns(['a'])).rejects.toBeTruthy();
+    expect(service.runs().map((r) => r.id)).toEqual(['a']);
   });
 });
 

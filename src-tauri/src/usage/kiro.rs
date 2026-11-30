@@ -15,6 +15,7 @@ use tauri::State;
 use tokio::sync::Mutex;
 
 use crate::{agents::adapters::AgentKind, store::{AccountLimits, Store}, system::env, usage::LimitWindow};
+use crate::AppError;
 
 static LAST_REFRESH: Mutex<Option<Instant>> = Mutex::const_new(None);
 
@@ -158,9 +159,9 @@ async fn usage_report(kiro: &std::path::Path, v2: bool) -> Result<String, String
 
 /// Kiro's plan credits from its `/usage` report; at most once a minute, like Claude's.
 #[tauri::command]
-pub async fn refresh_kiro_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, String> {
+pub async fn refresh_kiro_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, AppError> {
     let mut last = LAST_REFRESH.lock().await;
-    if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) { return saved_limits(&store); }
+    if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) { return saved_limits(&store).map_err(AppError::from); }
     let Some(kiro) = env::which("kiro-cli") else { return Ok(None); };
     *last = Some(Instant::now());
     let now = Local::now();
@@ -169,10 +170,10 @@ pub async fn refresh_kiro_limits(store: State<'_, Store>) -> Result<Option<Accou
     if parse_usage_text(&report, now).is_none() && report.contains("--v2") {
         report = usage_report(&kiro, false).await?;
     }
-    let Some(windows) = parse_usage_text(&report, now) else { return Err(usage_problem(&report)); };
+    let Some(windows) = parse_usage_text(&report, now) else { return Err(usage_problem(&report).into()); };
     let now_ms = u64::try_from(now.timestamp_millis()).map_err(|_| "Đồng hồ hệ thống không hợp lệ.".to_string())?;
     store.set_limits(AgentKind::Kiro, &windows, now_ms).map_err(|e| format!("Không lưu được hạn mức Kiro: {e}"))?;
-    saved_limits(&store)
+    saved_limits(&store).map_err(AppError::from)
 }
 
 #[cfg(test)]

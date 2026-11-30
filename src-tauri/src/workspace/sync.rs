@@ -1,4 +1,5 @@
 use crate::system::env;
+use crate::AppError;
 use super::project::OpenedProjects;
 use serde::Serialize;
 use std::{io::Read, path::Path, process::Stdio, sync::mpsc, time::{Duration, Instant}};
@@ -206,7 +207,7 @@ fn http_url(url: &str) -> Result<tauri::Url, String> {
 }
 
 #[tauri::command(async)]
-pub fn open_url(url: String) -> Result<(), String> {
+pub fn open_url(url: String) -> Result<(), AppError> {
     let url = http_url(&url)?;
     #[cfg(target_os = "macos")]
     let mut cmd = { let mut c = env::std_command("open"); c.arg(url.as_str()); c };
@@ -227,21 +228,21 @@ pub fn open_url(url: String) -> Result<(), String> {
 }
 
 #[tauri::command(async)]
-pub fn git_sync_status(projects: State<OpenedProjects>, root: String) -> Result<SyncStatus, String> {
-    status(&projects.root(&root)?)
+pub fn git_sync_status(projects: State<OpenedProjects>, root: String) -> Result<SyncStatus, AppError> {
+    status(&projects.root(&root)?).map_err(AppError::from)
 }
 
 #[tauri::command]
-pub async fn git_push(projects: State<'_, OpenedProjects>, root: String) -> Result<SyncStatus, String> {
-    push(&projects.root(&root)?).await
+pub async fn git_push(projects: State<'_, OpenedProjects>, root: String) -> Result<SyncStatus, AppError> {
+    push(&projects.root(&root)?).await.map_err(AppError::from)
 }
 
 // Rust cannot overload the core function and command wrapper of the same name.
 pub mod commands {
     use super::*;
     #[tauri::command]
-    pub async fn create_pr(projects: State<'_, OpenedProjects>, root: String, title: String, body: String) -> Result<String, String> {
-        super::create_pr(&projects.root(&root)?, &title, &body).await
+    pub async fn create_pr(projects: State<'_, OpenedProjects>, root: String, title: String, body: String) -> Result<String, AppError> {
+        super::create_pr(&projects.root(&root)?, &title, &body).await.map_err(AppError::from)
     }
 }
 

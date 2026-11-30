@@ -1,6 +1,7 @@
 import { Component, ElementRef, afterNextRender, computed, inject, input, signal } from '@angular/core';
 import { AgentId, PermissionOption, PermissionRequest } from '../../../core/protocol';
 import { KEYS } from '../../../shared/utils/keys';
+import { errorText } from '../../../shared/utils/errors';
 import { RunsService } from '../../../services/runs/runs.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 
@@ -78,7 +79,7 @@ export class PermissionCard {
     try {
       await this.runs.respondPermission(this.runId(), this.request().requestId, option.optionId, always);
     } catch (e) {
-      this.error.set(String(e));
+      this.error.set(errorText(e));
       this.busy.set(false);
     }
   }

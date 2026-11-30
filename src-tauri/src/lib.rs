@@ -1,6 +1,8 @@
 //! TG Studio core: finds agent CLIs on this machine, runs them as child
 //! processes and streams their output (and token usage) to the UI.
 
+#[macro_use]
+mod error;
 mod acp;
 mod agents;
 pub mod integrations;
@@ -12,6 +14,7 @@ mod workspace;
 
 /// The tg-bridge MCP server, run by `main.rs` before Tauri starts.
 pub use integrations::bridge;
+pub use error::AppError;
 
 use std::path::PathBuf;
 
