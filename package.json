@@ -15,7 +15,8 @@
     "version:check": "node scripts/version-sync.mjs --check",
     "release": "node scripts/release.mjs",
     "build:mac": "tauri build --target universal-apple-darwin",
-    "check:tokens": "node scripts/check-tokens.mjs"
+    "check:tokens": "node scripts/check-tokens.mjs",
+    "check:i18n": "node scripts/check-i18n.mjs"
   },
   "private": true,
   "packageManager": "npm@10.9.9",

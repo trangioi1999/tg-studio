@@ -1,0 +1,17 @@
+export const settings = {
+  'settings.title': 'Cài đặt',
+  'settings.lead': 'Mọi tuỳ chọn của app ở một chỗ.',
+  'settings.sections': 'Mục cài đặt',
+  'settings.tab.general': 'Chung',
+  'settings.tab.appearance': 'Giao diện',
+  'settings.tab.project': 'Dự án',
+  'settings.tab.agents': 'Agent',
+  'settings.tab.connections': 'Kết nối',
+  'settings.tab.usage': 'Sử dụng',
+  'settings.tab.about': 'Giới thiệu',
+  'settings.langTitle': 'Ngôn ngữ',
+  'settings.langLead': 'Mọi chữ trên giao diện, kể cả lỗi từ lõi. Chữ gửi cho agent vẫn là tiếng Việt.',
+  'settings.langSystem': 'Theo hệ thống',
+  'settings.langVi': 'Tiếng Việt',
+  'settings.langEn': 'English',
+} as const;

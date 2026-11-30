@@ -11,26 +11,30 @@ import { ResourceMeter } from '../../layout/resource-meter';
 import { UsageScreen } from '../usage/usage-screen';
 import { ProjectSettingsForm } from '../../layout/project-settings';
 import { WorkspaceService } from '../../services/workspace.service';
+import { I18nService, type LangPref } from '../../services/app/i18n.service';
+import { t, type I18nKey } from '../../i18n/translate';
 
 /** Cài đặt: every option of the app in one place, sections on the left (spec 5.7). */
 @Component({
   selector: 'tg-settings',
   imports: [AgentsPanel, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
   template: `
-    <tg-page title="Cài đặt" lead="Mọi tuỳ chọn của app ở một chỗ.">
+    <tg-page [title]="t('settings.title')" [lead]="t('settings.lead')">
       <div class="set-layout">
-        <nav class="set-nav" role="tablist" aria-orientation="vertical" aria-label="Mục cài đặt">
-          @for (t of tabs; track t.id) {
-            <button class="set-nav-row" role="tab" [id]="'set-' + t.id" [attr.aria-selected]="ui.settingsTab() === t.id" (click)="ui.settingsTab.set(t.id)">{{ t.label }}</button>
+        <nav class="set-nav" role="tablist" aria-orientation="vertical" [attr.aria-label]="t('settings.sections')">
+          @for (tab of tabs; track tab.id) {
+            <button class="set-nav-row" role="tab" [id]="'set-' + tab.id" [attr.aria-selected]="ui.settingsTab() === tab.id" (click)="ui.settingsTab.set(tab.id)">{{ t(tab.label) }}</button>
           }
         </nav>
         <div class="set-pane" role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
         @switch (ui.settingsTab()) {
           @case ('general') {
-            <section class="ap-settings" aria-label="Chung">
-              <div class="ap-description"><h2>Ngôn ngữ</h2><p>Mọi chữ trên giao diện, kể cả lỗi từ lõi. Tiếng Anh sẽ có sau.</p></div>
-              <div class="ap-options" role="group" aria-label="Ngôn ngữ">
-                <button type="button" aria-pressed="true">Tiếng Việt</button>
+            <section class="ap-settings" [attr.aria-label]="t('settings.tab.general')">
+              <div class="ap-description"><h2>{{ t('settings.langTitle') }}</h2><p>{{ t('settings.langLead') }}</p></div>
+              <div class="ap-options" role="group" [attr.aria-label]="t('settings.langTitle')">
+                @for (option of langs; track option.id) {
+                  <button type="button" [attr.aria-pressed]="i18n.pref() === option.id" (click)="i18n.pref.set(option.id)">{{ t(option.label) }}</button>
+                }
               </div>
             </section>
           }
@@ -124,6 +128,13 @@ import { WorkspaceService } from '../../services/workspace.service';
   `,
 })
 export class Settings {
+  protected readonly t = t;
+  protected readonly i18n = inject(I18nService);
+  protected readonly langs: { id: LangPref; label: I18nKey }[] = [
+    { id: 'system', label: 'settings.langSystem' },
+    { id: 'vi', label: 'settings.langVi' },
+    { id: 'en', label: 'settings.langEn' },
+  ];
   protected readonly theme = inject(ThemeService);
   protected readonly modes = [{ id: 'system', label: 'Theo hệ thống' }, { id: 'dark', label: 'Tối' }, { id: 'light', label: 'Sáng' }] as const;
   protected readonly accents = [{ id: 'ember', label: 'Ember' }, { id: 'moss', label: 'Moss' }, { id: 'tide', label: 'Tide' }, { id: 'plum', label: 'Plum' }] as const;
@@ -135,14 +146,14 @@ export class Settings {
   protected readonly diag = inject(DiagnosticsService);
   protected readonly version = inject(VersionService);
   protected readonly busy = signal(false);
-  protected readonly tabs: { id: SettingsTab; label: string }[] = [
-    { id: 'general', label: 'Chung' },
-    { id: 'appearance', label: 'Giao diện' },
-    { id: 'project', label: 'Dự án' },
-    { id: 'agents', label: 'Agent' },
-    { id: 'connections', label: 'Kết nối' },
-    { id: 'usage', label: 'Sử dụng' },
-    { id: 'about', label: 'Giới thiệu' },
+  protected readonly tabs: { id: SettingsTab; label: I18nKey }[] = [
+    { id: 'general', label: 'settings.tab.general' },
+    { id: 'appearance', label: 'settings.tab.appearance' },
+    { id: 'project', label: 'settings.tab.project' },
+    { id: 'agents', label: 'settings.tab.agents' },
+    { id: 'connections', label: 'settings.tab.connections' },
+    { id: 'usage', label: 'settings.tab.usage' },
+    { id: 'about', label: 'settings.tab.about' },
   ];
 
   protected async save(): Promise<void> {
