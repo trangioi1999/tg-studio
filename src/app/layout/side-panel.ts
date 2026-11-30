@@ -10,6 +10,7 @@ import { Splitter } from '../shared/ui/splitter';
 import { PanelTab, SIDE_COMPACT_PX, UiService } from '../services/app/ui.service';
 import { RunsService } from '../services/runs/runs.service';
 import { WorkspaceService } from '../services/workspace.service';
+import { I18nKey, t } from '../i18n/translate';
 
 /**
  * Beside the chat: three tabs (the conversation's agents, its changes, the files) over a
@@ -23,12 +24,12 @@ import { WorkspaceService } from '../services/workspace.service';
   template: `
     <tg-splitter class="split-edge" pane="side" target="parent" [grow]="-1" />
     <div class="sp-tabs" role="tablist" aria-label="Panel">
-      @for (t of tabs; track t.id) {
-        <button class="sp-tab" role="tab" [id]="'sp-tab-' + t.id" [attr.aria-controls]="'sp-pane-' + t.id"
-          [attr.aria-selected]="ui.panelTab() === t.id" [attr.tabindex]="ui.panelTab() === t.id ? 0 : -1"
-          (click)="ui.panelTab.set(t.id)" (keydown.arrowRight)="step(1)" (keydown.arrowLeft)="step(-1)">
-          <span>{{ t.label }}</span>
-          @if (count(t.id); as n) { <span class="sp-n">{{ n }}</span> }
+      @for (tab of tabs; track tab.id) {
+        <button class="sp-tab" role="tab" [id]="'sp-tab-' + tab.id" [attr.aria-controls]="'sp-pane-' + tab.id"
+          [attr.aria-selected]="ui.panelTab() === tab.id" [attr.tabindex]="ui.panelTab() === tab.id ? 0 : -1"
+          (click)="ui.panelTab.set(tab.id)" (keydown.arrowRight)="step(1)" (keydown.arrowLeft)="step(-1)">
+          <span>{{ t(tab.label) }}</span>
+          @if (count(tab.id); as n) { <span class="sp-n">{{ n }}</span> }
         </button>
       }
     </div>
@@ -40,7 +41,7 @@ import { WorkspaceService } from '../services/workspace.service';
         @if (groupSize() > 1) {
           <div class="sp-bar">
             <button class="btn ghost sm" [attr.aria-pressed]="comparing()" (click)="ui.compareGroup.set(comparing() ? null : r.group)">
-              {{ comparing() ? 'Thay đổi của bản này' : 'So sánh ' + groupSize() + ' bản' }}
+              {{ comparing() ? t('shell.thisVersionChanges') : t('shell.compareVersions', { n: groupSize() }) }}
             </button>
           </div>
         }
@@ -50,7 +51,7 @@ import { WorkspaceService } from '../services/workspace.service';
           <tg-diff-viewer [runId]="r.id" [agent]="r.agent" [running]="r.status === 'running'" [suggestion]="commitSuggestion(r.prompt)" />
         }
       } @else {
-        <p class="sp-empty dim">Chưa có thay đổi. Khi agent sửa code, các tệp nó sửa sẽ hiện ở đây để bạn xem, commit hoặc hoàn tác.</p>
+        <p class="sp-empty dim">{{ t('shell.noChanges') }}</p>
       }
     </div>
     <div class="sp-pane sp-files" id="sp-pane-files" data-pane="files" role="tabpanel" aria-labelledby="sp-tab-files" [hidden]="ui.panelTab() !== 'files'">
@@ -65,10 +66,11 @@ export class SidePanel {
   protected readonly ui = inject(UiService);
   protected readonly workspace = inject(WorkspaceService);
   private readonly runs = inject(RunsService);
-  protected readonly tabs: { id: PanelTab; label: string }[] = [
-    { id: 'agents', label: 'Agent' },
-    { id: 'changes', label: 'Thay đổi' },
-    { id: 'files', label: 'Tệp' },
+  protected readonly t = t;
+  protected readonly tabs: { id: PanelTab; label: I18nKey }[] = [
+    { id: 'agents', label: 'shell.tabAgents' },
+    { id: 'changes', label: 'shell.tabChanges' },
+    { id: 'files', label: 'shell.tabFiles' },
   ];
 
   protected readonly selectedTask = computed(() => {

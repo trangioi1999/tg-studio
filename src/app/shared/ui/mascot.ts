@@ -1,4 +1,5 @@
 import { Component, computed, effect, input, output, SimpleChanges } from '@angular/core';
+import { I18nKey, t } from '../../i18n/translate';
 
 export type MascotPose = 'idle' | 'thinking' | 'typing' | 'running' | 'waiting' | 'success' | 'error' | 'sleep' | 'wave';
 
@@ -14,16 +15,16 @@ export const SPRITES: Record<Exclude<MascotPose, 'wave'>, { frames: 8; fps: numb
   sleep: { frames: 8, fps: 4 },
 };
 
-const LABEL: Record<MascotPose, string> = {
-  idle: 'Mèo TG đang đứng chờ',
-  thinking: 'Mèo TG đang suy nghĩ',
-  typing: 'Mèo TG đang gõ code',
-  running: 'Mèo TG đang chạy lệnh',
-  waiting: 'Mèo TG chờ bạn duyệt',
-  success: 'Mèo TG ăn mừng',
-  error: 'Mèo TG gặp lỗi',
-  sleep: 'Mèo TG đang ngủ',
-  wave: 'Mèo TG vẫy tay chào',
+const LABEL: Record<MascotPose, I18nKey> = {
+  idle: 'shell.mascotIdle',
+  thinking: 'shell.mascotThinking',
+  typing: 'shell.mascotTyping',
+  running: 'shell.mascotRunning',
+  waiting: 'shell.mascotWaiting',
+  success: 'shell.mascotSuccess',
+  error: 'shell.mascotError',
+  sleep: 'shell.mascotSleep',
+  wave: 'shell.mascotWave',
 };
 
 @Component({
@@ -41,7 +42,7 @@ export class Mascot {
   readonly lead = input(false);
   readonly waved = output<void>();
   private waveDone = false;
-  protected readonly label = computed(() => LABEL[this.pose()]);
+  protected readonly label = computed(() => t(LABEL[this.pose()]));
   private readonly sprite = computed(() => this.pose() === 'wave' ? 'waiting' : this.pose() as Exclude<MascotPose, 'wave'>);
   protected readonly image = computed(() => `url("mascot/sprite/${this.sprite()}.webp")`);
   protected readonly duration = computed(() => `${SPRITES[this.sprite()].frames / SPRITES[this.sprite()].fps}s`);

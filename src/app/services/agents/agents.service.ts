@@ -69,7 +69,7 @@ export class AgentsService {
       // A live session may have reported meanwhile; it is at least as fresh.
       this.commands.update((c) => (c[key] === 'loading' ? { ...c, [key]: found } : c));
     } catch (e) {
-      console.warn('Không đọc được skill của agent', e);
+      console.warn('Reading agent skills failed', e);
       this.commands.update((c) => {
         const { [key]: _, ...rest } = c;
         return rest;
@@ -110,7 +110,7 @@ export class AgentsService {
       const found = await this.backend.agentOptions(agent, cwd || null);
       this.options.update((o) => ({ ...o, [agent]: found }));
     } catch (e) {
-      console.warn('Không đọc được model của agent', e);
+      console.warn('Reading agent models failed', e);
       this.optionsError.update((m) => ({ ...m, [agent]: errorText(e) }));
       this.options.update((o) => ({ ...o, [agent]: 'error' }));
     }

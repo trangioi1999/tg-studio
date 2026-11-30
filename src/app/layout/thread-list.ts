@@ -9,6 +9,7 @@ import { Screen, UiService } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { errorText } from '../shared/utils/errors';
+import { t } from '../i18n/translate';
 
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 @Component({
@@ -16,80 +17,80 @@ import { errorText } from '../shared/utils/errors';
   imports: [AgentAvatar, NgTemplateOutlet],
   template: `
     @if (ui.sidebarCollapsed()) {
-      <div class="rail-nav" role="navigation" aria-label="Thanh bên thu gọn">
-        <button class="rail-btn" [disabled]="!workspace.folder()" aria-label="Trò chuyện mới"
-          [title]="workspace.folder() ? 'Trò chuyện mới (' + keys.newChat + ')' : 'Mở một thư mục trước'" (click)="startNew()">
+      <div class="rail-nav" role="navigation" [attr.aria-label]="t('shell.sidebarCollapsed')">
+        <button class="rail-btn" [disabled]="!workspace.folder()" [attr.aria-label]="t('shell.newChat')"
+          [title]="workspace.folder() ? t('shell.newChatKey', { key: keys.newChat }) : t('shell.openFolderFirst')" (click)="startNew()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         </button>
-        <button class="rail-btn" aria-label="Hiện danh sách cuộc trò chuyện" [title]="'Dự án và cuộc trò chuyện (' + keys.sidebar + ')'" (click)="ui.toggleSidebar()">
+        <button class="rail-btn" [attr.aria-label]="t('shell.showThreads')" [title]="t('shell.projectsAndChatsKey', { key: keys.sidebar })" (click)="ui.toggleSidebar()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h10"/></svg>
-          @if (needsAll(); as n) { <span class="dot-badge" [attr.aria-label]="n + ' cần bạn'">{{ n }}</span> }
+          @if (needsAll(); as n) { <span class="dot-badge" [attr.aria-label]="t('shell.needsYou', { n })">{{ n }}</span> }
         </button>
-        <button class="rail-btn" aria-label="Tìm kiếm" [title]="'Tìm kiếm (' + keys.search + ')'" (click)="search()">
+        <button class="rail-btn" [attr.aria-label]="t('shell.search')" [title]="t('shell.searchKey', { key: keys.search })" (click)="search()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
         </button>
-        <button class="rail-btn" [class.active]="ui.screen() === 'mission'" aria-label="Bảng agent" title="Bảng agent" (click)="toggleScreen('mission')">
+        <button class="rail-btn" [class.active]="ui.screen() === 'mission'" [attr.aria-label]="t('shell.board')" [title]="t('shell.board')" (click)="toggleScreen('mission')">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
           @if (waiting()) { <span class="dot-badge" aria-hidden="true">{{ waiting() }}</span> }
         </button>
         <span class="spacer"></span>
-        <button class="rail-btn" [class.active]="ui.screen() === 'settings'" aria-label="Cài đặt" title="Cài đặt" (click)="toggleScreen('settings')">
+        <button class="rail-btn" [class.active]="ui.screen() === 'settings'" [attr.aria-label]="t('shell.settings')" [title]="t('shell.settings')" (click)="toggleScreen('settings')">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
         </button>
       </div>
     } @else {
     <div class="sb-top">
-      <button class="tl-new" [disabled]="!workspace.folder()" [title]="workspace.folder() ? '' : 'Mở một thư mục trước'" (click)="startNew()">
+      <button class="tl-new" [disabled]="!workspace.folder()" [title]="workspace.folder() ? '' : t('shell.openFolderFirst')" (click)="startNew()">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
-        Trò chuyện mới<span class="spacer"></span><span class="kbd">{{ keys.newChat }}</span>
+        {{ t('shell.newChat') }}<span class="spacer"></span><span class="kbd">{{ keys.newChat }}</span>
       </button>
       <button class="sb-nav" (click)="search()">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
-        <span class="sb-nav-label">Tìm kiếm</span><span class="kbd">{{ keys.search }}</span>
+        <span class="sb-nav-label">{{ t('shell.search') }}</span><span class="kbd">{{ keys.search }}</span>
       </button>
       <button class="sb-nav" [attr.aria-current]="ui.screen() === 'mission' ? 'page' : null" (click)="toggleScreen('mission')">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
-        <span class="sb-nav-label">Bảng agent</span>
-        @if (waiting(); as n) { <span class="sb-count" [attr.aria-label]="n + ' yêu cầu chờ duyệt'">{{ n }}</span> }
+        <span class="sb-nav-label">{{ t('shell.board') }}</span>
+        @if (waiting(); as n) { <span class="sb-count" [attr.aria-label]="t('shell.pendingApprovals', { n })">{{ n }}</span> }
       </button>
     </div>
-    <ng-template #row let-t>
-      @if (confirming() === t.id) {
-        <div class="tl-confirm" role="group" [attr.aria-label]="'Xoá ' + t.title">
-          <span class="grow">{{ confirmText(t) }}</span>
-          <button class="btn ghost sm" (click)="confirming.set(null)">Huỷ</button>
-          <button class="btn danger sm" [disabled]="removing()" (click)="remove(t)">Xoá</button>
+    <ng-template #row let-th>
+      @if (confirming() === th.id) {
+        <div class="tl-confirm" role="group" [attr.aria-label]="t('shell.deleteNamed', { name: th.title })">
+          <span class="grow">{{ confirmText(th) }}</span>
+          <button class="btn ghost sm" (click)="confirming.set(null)">{{ t('common.cancel') }}</button>
+          <button class="btn danger sm" [disabled]="removing()" (click)="remove(th)">{{ t('common.delete') }}</button>
         </div>
       } @else {
         <div class="tl-item">
-            <button class="tl-thread" [class.active]="t.id === threads.selectedId() && ui.screen() === 'chat'" [title]="t.title + ' · ' + labelOf(t)" (click)="open(t)">
+            <button class="tl-thread" [class.active]="th.id === threads.selectedId() && ui.screen() === 'chat'" [title]="th.title + ' · ' + labelOf(th)" (click)="open(th)">
                 <span class="tl-agents" aria-hidden="true">
-                  @for (a of t.agents.slice(0, 3); track a) { <tg-agent-avatar [agent]="a" [size]="20" /> }
+                  @for (a of th.agents.slice(0, 3); track a) { <tg-agent-avatar [agent]="a" [size]="20" /> }
                 </span>
-                <span class="tl-title ellipsis">{{ t.title }}</span>
+                <span class="tl-title ellipsis">{{ th.title }}</span>
                 <!-- The turn header owns the spinner; here a dot says the same without moving. -->
-                @switch (t.status) {
-                  @case ('running') { <span class="tl-dot" data-status="running" role="img" [attr.aria-label]="labelOf(t)"></span> }
-                  @case ('needs_you') { <span class="tl-status"><span class="tl-dot" data-status="needs_you" aria-hidden="true"></span>{{ labelOf(t) }}</span> }
-                  @default { <span class="pill" [attr.data-status]="t.status"><span class="pill-dot" aria-hidden="true"></span>{{ labelOf(t) }}</span> }
+                @switch (th.status) {
+                  @case ('running') { <span class="tl-dot" data-status="running" role="img" [attr.aria-label]="labelOf(th)"></span> }
+                  @case ('needs_you') { <span class="tl-status"><span class="tl-dot" data-status="needs_you" aria-hidden="true"></span>{{ labelOf(th) }}</span> }
+                  @default { <span class="pill" [attr.data-status]="th.status"><span class="pill-dot" aria-hidden="true"></span>{{ labelOf(th) }}</span> }
                 }
               </button>
-          <button class="tl-del" [attr.aria-label]="'Xoá ' + t.title"
-            [disabled]="t.status === 'running' || t.status === 'needs_you'"
-            [title]="t.status === 'running' || t.status === 'needs_you' ? 'Dừng agent trước khi xoá' : 'Xoá cuộc trò chuyện'"
-            (click)="ask(t)">
+          <button class="tl-del" [attr.aria-label]="t('shell.deleteNamed', { name: th.title })"
+            [disabled]="th.status === 'running' || th.status === 'needs_you'"
+            [title]="th.status === 'running' || th.status === 'needs_you' ? t('shell.stopBeforeDelete') : t('shell.deleteChat')"
+            (click)="ask(th)">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
           </button>
         </div>
       }
-      @if (failed()?.id === t.id) { <p class="error-text tl-err">{{ failed()!.message }}</p> }
+      @if (failed()?.id === th.id) { <p class="error-text tl-err">{{ failed()!.message }}</p> }
     </ng-template>
-    <nav class="tl-tree" aria-label="Dự án và cuộc trò chuyện">
+    <nav class="tl-tree" [attr.aria-label]="t('shell.projectsAndChats')">
       <!-- On the welcome screen its big button opens a folder; a second one here would only repeat it. -->
       @if (workspace.folder() || threads.projects().length || ui.screen() !== 'chat') {
         <div class="tl-group-head">
-          <span class="tl-group-name">Dự án</span>
-          <button class="tl-add" aria-label="Mở thư mục" title="Mở thư mục…" (click)="workspace.pickFolder()">
+          <span class="tl-group-name">{{ t('shell.projects') }}</span>
+          <button class="tl-add" [attr.aria-label]="t('shell.openFolder')" [title]="t('shell.openFolderEllipsis')" (click)="workspace.pickFolder()">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM12 10v6M9 13h6"/></svg>
           </button>
         </div>
@@ -100,37 +101,37 @@ import { errorText } from '../shared/utils/errors';
             <button class="tl-project-name" [attr.aria-expanded]="!hidden().has(p.root)" [title]="p.root" (click)="toggle(p.root)">
               <svg class="ic folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
               <span class="ellipsis">{{ p.name }}</span>
-              @if (hidden().has(p.root) && waitingIn(p.threads); as n) { <span class="needs" [title]="n + ' cần bạn'">{{ n }}</span> }
+              @if (hidden().has(p.root) && waitingIn(p.threads); as n) { <span class="needs" [title]="t('shell.needsYou', { n })">{{ n }}</span> }
             </button>
-            <button class="tl-add" [attr.aria-label]="'Trò chuyện mới trong ' + p.name" title="Trò chuyện mới trong dự án này" (click)="startNew(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
+            <button class="tl-add" [attr.aria-label]="t('shell.newChatIn', { name: p.name })" [title]="t('shell.newChatInProject')" (click)="startNew(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             @if (!p.threads.length && p.root !== workspace.folder()) {
-              <button class="tl-add" [attr.aria-label]="'Bỏ ' + p.name + ' khỏi danh sách'" title="Bỏ khỏi danh sách" (click)="threads.forget(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+              <button class="tl-add" [attr.aria-label]="t('shell.forgetNamed', { name: p.name })" [title]="t('shell.forget')" (click)="threads.forget(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
             }
           </div>
           @if (!hidden().has(p.root)) {
-            @for (t of p.threads; track t.id) {
-              <ng-container *ngTemplateOutlet="row; context: { $implicit: t }" />
+            @for (th of p.threads; track th.id) {
+              <ng-container *ngTemplateOutlet="row; context: { $implicit: th }" />
             } @empty {
-              @if (p.root === workspace.folder() && !p.scopes.length) { <p class="dim tl-empty">Chưa có cuộc trò chuyện. Gõ yêu cầu ở ô chat để bắt đầu.</p> }
+              @if (p.root === workspace.folder() && !p.scopes.length) { <p class="dim tl-empty">{{ t('shell.noChats') }}</p> }
             }
             @for (g of p.scopes; track g.scope) {
               <div class="tl-scope mono ellipsis" [title]="g.scope">{{ g.scope }}/</div>
-              @for (t of g.threads; track t.id) {
-                <ng-container *ngTemplateOutlet="row; context: { $implicit: t }" />
+              @for (th of g.threads; track th.id) {
+                <ng-container *ngTemplateOutlet="row; context: { $implicit: th }" />
               }
             }
           }
         </section>
       } @empty {
         <div class="tl-empty">
-          <p class="dim">Chưa mở dự án nào</p>
+          <p class="dim">{{ t('shell.noProjects') }}</p>
         </div>
       }
     </nav>
     <div class="sb-foot">
       <button class="sb-nav" [attr.aria-current]="ui.screen() === 'settings' ? 'page' : null" (click)="toggleScreen('settings')">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
-        <span class="sb-nav-label">Cài đặt</span>
+        <span class="sb-nav-label">{{ t('shell.settings') }}</span>
       </button>
     </div>
     }
@@ -146,6 +147,7 @@ export class ThreadList {
   protected readonly label = THREAD_STATUS_LABEL;
   protected readonly hidden = signal(new Set<string>());
   protected readonly keys = KEYS;
+  protected readonly t = t;
   protected readonly icons = {
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',
     board: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
@@ -210,9 +212,9 @@ export class ThreadList {
   }
 
   /** Only a draft loses work; changes made in the folder itself stay there. */
-  protected confirmText(t: Thread): string {
-    const drafts = this.runs.runs().some((r) => r.thread === t.id && r.task && r.perm !== 'read' && r.place !== 'direct');
-    return drafts ? 'Xoá cuộc trò chuyện? Bản nháp chưa nhận sẽ mất.' : 'Xoá cuộc trò chuyện? Code của bạn giữ nguyên.';
+  protected confirmText(th: Thread): string {
+    const drafts = this.runs.runs().some((r) => r.thread === th.id && r.task && r.perm !== 'read' && r.place !== 'direct');
+    return drafts ? t('shell.confirmDeleteDrafts') : t('shell.confirmDeleteKeep');
   }
 
   protected ask(t: Thread): void {

@@ -1,5 +1,6 @@
 import { Injectable, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
+import { t } from '../../i18n/translate';
 import { MAX_ATTACHMENTS, MAX_ATTACHMENT_BYTES, attachmentName, isImageName, toBase64, withAttachments } from '../../shared/utils/attachments';
 
 /** A file picked for the next message, not saved yet. */
@@ -30,8 +31,8 @@ export class AttachmentsService {
     const refused: string[] = [];
     for (const file of files) {
       const name = attachmentName(file);
-      if (already + drafts.length >= MAX_ATTACHMENTS) { refused.push(`${name} (tối đa ${MAX_ATTACHMENTS} tệp)`); continue; }
-      if (file.size > MAX_ATTACHMENT_BYTES) { refused.push(`${name} (quá 25 MB)`); continue; }
+      if (already + drafts.length >= MAX_ATTACHMENTS) { refused.push(t('shell.attachTooMany', { name, n: MAX_ATTACHMENTS })); continue; }
+      if (file.size > MAX_ATTACHMENT_BYTES) { refused.push(t('shell.attachTooLarge', { name })); continue; }
       const data = toBase64(await file.arrayBuffer());
       const image = isImageName(name);
       drafts.push({ id: this.nextId++, name, size: file.size, image, data, url: image ? `data:${file.type || 'image/png'};base64,${data}` : null });

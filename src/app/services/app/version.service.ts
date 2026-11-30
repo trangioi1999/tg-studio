@@ -3,6 +3,7 @@ import { AgentBackend } from '../../core/backend';
 import { AppVersion, LatestVersion } from '../../core/protocol';
 import { errorText } from '../../shared/utils/errors';
 import { fmtDate } from '../../shared/utils/format';
+import { t } from '../../i18n/translate';
 
 /** How often a running app looks for a newer release. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -25,18 +26,18 @@ export class VersionService {
   readonly title = computed(() => {
     const v = this.current();
     if (!v) return '';
-    const built = v.builtAt ? `\nBuild lúc ${fmtDate(v.builtAt, { dateStyle: 'short', timeStyle: 'medium' })}` : '';
+    const built = v.builtAt ? `\n${t('shell.versionBuiltAt', { at: fmtDate(v.builtAt, { dateStyle: 'short', timeStyle: 'medium' }) })}` : '';
     const latest = this.latest();
     const status = this.checking()
-      ? 'Đang kiểm tra bản mới…'
+      ? t('shell.versionChecking')
       : this.error()
-        ? `Không kiểm tra được bản mới: ${this.error()}`
+        ? t('shell.versionCheckFailed', { error: this.error()! })
         : latest?.newer
-          ? `Đã có bản v${latest.latest}. Tải bản mới để cập nhật.`
+          ? t('shell.versionNewer', { version: latest.latest })
           : latest
-            ? `Đang dùng bản mới nhất (v${latest.latest}).`
+            ? t('shell.versionLatest', { version: latest.latest })
             : '';
-    return `TG Studio v${v.version} (commit ${v.commit})${built}\n${status}\nBấm để kiểm tra lại.`;
+    return `TG Studio v${v.version} (commit ${v.commit})${built}\n${status}\n${t('shell.versionClickToCheck')}`;
   });
 
   constructor() {

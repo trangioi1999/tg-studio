@@ -1,3 +1,4 @@
+import { setLang } from '../../i18n/translate';
 import { canCompact, categoryName, contextLabel, contextTone } from './context';
 
 describe('contextTone', () => {
@@ -38,5 +39,15 @@ describe('categoryName', () => {
   it('translates known ids and keeps the original name otherwise', () => {
     expect(categoryName({ id: 'messages', name: 'Messages', tokens: 1 })).toBe('Tin nhắn');
     expect(categoryName({ id: 'x', name: 'Khác', tokens: 1 })).toBe('Khác');
+  });
+});
+
+describe('categoryName · song ngữ', () => {
+  afterEach(() => setLang('vi'));
+
+  it('theo ngôn ngữ đang chọn', () => {
+    setLang('en');
+    expect(categoryName({ id: 'messages', name: 'Messages', tokens: 1 })).toBe('Messages');
+    expect(categoryName({ id: 'free_space', name: 'x', tokens: 1 })).toBe('Free space');
   });
 });

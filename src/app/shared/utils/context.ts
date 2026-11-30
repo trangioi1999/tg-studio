@@ -1,5 +1,6 @@
 import { AgentCommand, AgentId, ContextCategory, ContextUsage } from '../../core/protocol';
 import { fmtTokens as fmt } from './format';
+import { I18nKey, t } from '../../i18n/translate';
 
 const fmtTokens = (n: number) => fmt(n).replace(/\.0(?=[kM]$)/, '');
 
@@ -22,14 +23,15 @@ export function canCompact(agent: AgentId, commands: AgentCommand[]): boolean {
   return agent === 'claude' || commands.some((c) => c.name === 'compact');
 }
 
-const NAMES: Record<string, string> = {
-  messages: 'Tin nhắn', mcp_tools: 'Tool MCP', system_tools: 'Tool hệ thống', memory_files: 'Tệp ghi nhớ', skills: 'Skills',
-  system_prompt: 'System prompt', mcp_instructions: 'Hướng dẫn MCP server', custom_agents: 'Agent tuỳ chỉnh',
-  autocompact_buffer: 'Vùng đệm tự thu gọn', free_space: 'Còn trống',
+const NAMES: Record<string, I18nKey> = {
+  messages: 'shell.ctxMessages', mcp_tools: 'shell.ctxMcpTools', system_tools: 'shell.ctxSystemTools', memory_files: 'shell.ctxMemoryFiles', skills: 'shell.ctxSkills',
+  system_prompt: 'shell.ctxSystemPrompt', mcp_instructions: 'shell.ctxMcpInstructions', custom_agents: 'shell.ctxCustomAgents',
+  autocompact_buffer: 'shell.ctxAutocompact', free_space: 'shell.ctxFree',
 };
 
 export function categoryName(c: ContextCategory): string {
-  return (c.id && NAMES[c.id]) || c.name;
+  const key = c.id && Object.hasOwn(NAMES, c.id) ? NAMES[c.id] : null;
+  return key ? t(key) : c.name;
 }
 
 /** Bar colours for the used categories, in order; the buffer and free space have their own. */

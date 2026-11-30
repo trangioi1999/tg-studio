@@ -3,6 +3,7 @@ import { AgentBackend } from '../core/backend';
 import { ProjectSettings } from '../core/protocol';
 import { errorText } from '../shared/utils/errors';
 import { IS_MAC } from '../shared/utils/keys';
+import { t } from '../i18n/translate';
 
 const SETUP_EXAMPLE = IS_MAC
   ? 'cp "$TG_ROOT_PATH/.env" . && npm install'
@@ -12,28 +13,28 @@ const SETUP_EXAMPLE = IS_MAC
 @Component({
   selector: 'tg-project-settings',
   template: `
-    <form class="hk-form" (submit)="$event.preventDefault(); save()" aria-label="Thiết lập dự án">
+    <form class="hk-form" (submit)="$event.preventDefault(); save()" [attr.aria-label]="t('shell.projectSettings')">
       <label class="field">
-        <span>Script chuẩn bị bản nháp</span>
+        <span>{{ t('shell.setupScript') }}</span>
         <textarea class="mono" rows="2" [placeholder]="setupExample" [value]="value().setup" (input)="patch({ setup: $any($event.target).value })"></textarea>
-        <small class="dim">Chạy một lần trong mỗi bản nháp mới, trước khi agent bắt đầu. Bản nháp chỉ có tệp đã commit; dùng <code>TG_ROOT_PATH</code> để chép tệp như .env từ thư mục dự án.</small>
+        <small class="dim">{{ t('shell.setupHelpBefore') }}<code>TG_ROOT_PATH</code>{{ t('shell.setupHelpAfter') }}</small>
       </label>
       <label class="field">
-        <span>Lệnh kiểm tra</span>
+        <span>{{ t('shell.checkCommand') }}</span>
         <input class="mono" placeholder="npm test" [value]="value().check" (input)="patch({ check: $any($event.target).value })" />
-        <small class="dim">Chạy sau mỗi lượt agent có sửa tệp.</small>
+        <small class="dim">{{ t('shell.checkHelp') }}</small>
       </label>
       <label class="hk-row">
         <input type="checkbox" [checked]="value().autoFix" (change)="patch({ autoFix: $any($event.target).checked })" />
-        <span>Kiểm tra hỏng thì gửi lỗi cho agent tự sửa, tối đa</span>
+        <span>{{ t('shell.autoFixBefore') }}</span>
         <input class="hk-rounds" type="number" min="1" max="5" [value]="value().maxFixRounds" [disabled]="!value().autoFix"
-          (input)="patch({ maxFixRounds: +$any($event.target).value })" aria-label="Số lần tự sửa tối đa" />
-        <span>lần</span>
+          (input)="patch({ maxFixRounds: +$any($event.target).value })" [attr.aria-label]="t('shell.maxFixRounds')" />
+        <span>{{ t('shell.autoFixAfter') }}</span>
       </label>
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
       <div class="hk-actions">
-        @if (saved()) { <span class="ok-text" role="status">Đã lưu</span> }
-        <button type="button" class="btn primary sm hk-save" [disabled]="busy()" (click)="save()">Lưu</button>
+        @if (saved()) { <span class="ok-text" role="status">{{ t('common.saved') }}</span> }
+        <button type="button" class="btn primary sm hk-save" [disabled]="busy()" (click)="save()">{{ t('common.save') }}</button>
       </div>
     </form>
   `,
@@ -42,6 +43,7 @@ export class ProjectSettingsForm {
   private readonly backend = inject(AgentBackend);
   readonly root = input.required<string>();
   protected readonly setupExample = SETUP_EXAMPLE;
+  protected readonly t = t;
   protected readonly value = signal<ProjectSettings>({ setup: '', check: '', autoFix: true, maxFixRounds: 2 });
   protected readonly busy = signal(false);
   protected readonly saved = signal(false);

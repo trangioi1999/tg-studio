@@ -2,6 +2,7 @@ import { ThemeService } from './theme.service';
 import { Injectable, InjectionToken, effect, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 import { loadXterm } from '../../features/workbench/xterm';
 
 /** What the service needs of xterm.js, so tests can stand in for it. */
@@ -65,7 +66,7 @@ export class TerminalsService {
       } catch (e) {
         const p = document.createElement('p');
         p.className = 'error-text tty-error';
-        p.textContent = `Không tải được terminal: ${errorText(e)}`;
+        p.textContent = t('shell.terminalLoadFailed', { error: errorText(e) });
         el.replaceChildren(p);
         return;
       }
@@ -132,7 +133,7 @@ export class TerminalsService {
       }
       this.state.update((st) => ({ ...st, [s.key]: { alive: true, shell: info.shell, cwd: info.cwd } }));
     } catch (e) {
-      s.term.write(`\x1b[31mKhông mở được terminal: ${errorText(e)}\x1b[0m\r\n`);
+      s.term.write(`\x1b[31m${t('shell.terminalOpenFailed', { error: errorText(e) })}\x1b[0m\r\n`);
       this.state.update((st) => ({ ...st, [s.key]: { alive: false, shell: '', cwd } }));
     }
   }
@@ -153,7 +154,7 @@ export class TerminalsService {
         const s = this.byId(id);
         if (!s) return;
         s.id = null;
-        s.term.write('\r\n\x1b[2m[Shell đã thoát]\x1b[0m\r\n');
+        s.term.write(`\r\n\x1b[2m[${t('shell.terminalExited')}]\x1b[0m\r\n`);
         this.state.update((st) => ({ ...st, [s.key]: { ...st[s.key], alive: false } }));
       });
     })();

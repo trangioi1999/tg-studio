@@ -2,6 +2,7 @@ import type { common as vi } from '../vi/common';
 
 export const common: Record<keyof typeof vi, string> = {
   'common.save': 'Save',
+  'common.saved': 'Saved',
   'common.cancel': 'Cancel',
   'common.close': 'Close',
   'common.delete': 'Delete',

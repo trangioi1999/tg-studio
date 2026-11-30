@@ -1,3 +1,5 @@
+import { t } from '../../i18n/translate';
+
 /** Canvas converts CSS Color 4 (including oklch) to sRGB for Monaco and xterm. */
 export function colorHex(value: string): string {
   if (/^#[\da-f]{6}(?:[\da-f]{2})?$/i.test(value)) return value;
@@ -7,7 +9,7 @@ export function colorHex(value: string): string {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 1;
   const ctx = canvas.getContext('2d');
-  if (!ctx) throw new Error('Không đọc được màu giao diện');
+  if (!ctx) throw new Error(t('shell.themeColorError'));
   ctx.clearRect(0, 0, 1, 1);
   ctx.fillStyle = value;
   ctx.fillRect(0, 0, 1, 1);

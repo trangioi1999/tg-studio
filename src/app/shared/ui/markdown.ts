@@ -3,6 +3,7 @@ import { Marked } from 'marked';
 import { highlightCode } from '../utils/highlight';
 import { nextReveal } from '../utils/reveal';
 import { copyText } from '../utils/clipboard';
+import { t } from '../../i18n/translate';
 
 /**
  * An agent's message as rendered Markdown. Angular sanitizes the HTML bound to
@@ -51,8 +52,8 @@ export class Markdown {
         button.type = 'button';
         button.className = 'copy-code';
         button.innerHTML = COPY_ICON;
-        button.title = 'Chép đoạn code';
-        button.setAttribute('aria-label', 'Chép đoạn code');
+        button.title = t('shell.copyCode');
+        button.setAttribute('aria-label', t('shell.copyCode'));
         pre.prepend(button);
       }
     });
@@ -140,13 +141,13 @@ const DONE_ICON = '<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path 
 
 function flash(button: HTMLElement): void {
   button.innerHTML = DONE_ICON;
-  button.title = 'Đã chép';
-  button.setAttribute('aria-label', 'Đã chép');
+  button.title = t('common.copied');
+  button.setAttribute('aria-label', t('common.copied'));
   button.classList.add('done');
   setTimeout(() => {
     button.innerHTML = COPY_ICON;
-    button.title = 'Chép đoạn code';
-    button.setAttribute('aria-label', 'Chép đoạn code');
+    button.title = t('shell.copyCode');
+    button.setAttribute('aria-label', t('shell.copyCode'));
     button.classList.remove('done');
   }, 1500);
 }

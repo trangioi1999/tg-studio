@@ -8,6 +8,7 @@ import { UiService } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { KEYS } from '../shared/utils/keys';
 import { ThreadList } from './thread-list';
+import { setLang } from '../i18n/translate';
 
 const run = (id: string, over: Partial<Run> = {}): Run => ({
   id, agent: 'claude', prompt: 'Sửa giao diện', cwd: '/a', startedAt: 1, endedAt: null,
@@ -117,5 +118,22 @@ describe('ThreadList · trạng thái cuộc trò chuyện', () => {
     expect(rows[1].querySelector('.tl-status')?.textContent?.trim()).toBe('Chờ duyệt');
     expect(rows[1].querySelector('.tl-dot')?.getAttribute('data-status')).toBe('needs_you');
     expect(rows[2].querySelector('.pill')?.textContent).toContain('Xong');
+  });
+});
+
+describe('ThreadList · song ngữ', () => {
+  afterEach(() => setLang('vi'));
+
+  it('setLang("en") đổi nhãn sidebar ngay, không tạo lại component', () => {
+    const { el, fixture } = render({ runs: [run('A', { permissions: ask })] });
+    expect(el.textContent).toContain('Trò chuyện mới');
+    setLang('en');
+    fixture.detectChanges();
+    const text = el.textContent!;
+    expect(text).toContain('New chat');
+    expect(text).toContain('Agent board');
+    expect(text).toContain('Settings');
+    expect(text).not.toContain('Trò chuyện mới');
+    expect(el.querySelector('.sb-count')?.getAttribute('aria-label')).toBe('1 request awaiting approval');
   });
 });

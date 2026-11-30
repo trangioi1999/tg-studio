@@ -1,5 +1,6 @@
 import { Component, ElementRef, computed, inject, input, signal } from '@angular/core';
 import { LayoutService, Pane } from '../../services/app/layout';
+import { I18nKey, t } from '../../i18n/translate';
 
 /**
  * A drag handle that resizes one pane. `target` says which element is the pane: the handle's
@@ -18,7 +19,7 @@ import { LayoutService, Pane } from '../../services/app/layout';
     '[attr.aria-orientation]': "axis() === 'x' ? 'vertical' : 'horizontal'",
     '[attr.aria-label]': 'label()',
     '[attr.aria-valuenow]': 'layout.sizes()[pane()] ?? null',
-    '[title]': "label() + ' — kéo để đổi cỡ, bấm đúp để về mặc định'",
+    '[title]': 'hint()',
     '(pointerdown)': 'start($event)',
     '(dblclick)': 'layout.reset(pane())',
     '(keydown)': 'key($event)',
@@ -34,7 +35,8 @@ export class Splitter {
   /** +1 when dragging right/down grows the pane, -1 when it shrinks it. */
   readonly grow = input<1 | -1>(1);
   protected readonly dragging = signal(false);
-  protected readonly label = computed(() => LABELS[this.pane()]);
+  protected readonly label = computed(() => t(LABELS[this.pane()]));
+  protected readonly hint = computed(() => t('shell.splitterHint', { label: this.label() }));
 
   private paneEl(): HTMLElement | null {
     const me = this.el.nativeElement;
@@ -83,9 +85,9 @@ export class Splitter {
   }
 }
 
-const LABELS: Record<Pane, string> = {
-  sidebar: 'Đổi cỡ cột trò chuyện',
-  side: 'Đổi cỡ khung code',
-  files: 'Đổi cỡ cây tệp',
-  term: 'Đổi cỡ khung log',
+const LABELS: Record<Pane, I18nKey> = {
+  sidebar: 'shell.resizeSidebar',
+  side: 'shell.resizeSide',
+  files: 'shell.resizeFiles',
+  term: 'shell.resizeTerm',
 };

@@ -1,6 +1,7 @@
 /** Words used across the app. Only the shell task (Task 3) and the final cleanup edit this region. */
 export const common = {
   'common.save': 'Lưu',
+  'common.saved': 'Đã lưu',
   'common.cancel': 'Huỷ',
   'common.close': 'Đóng',
   'common.delete': 'Xoá',
