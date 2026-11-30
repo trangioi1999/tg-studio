@@ -1497,5 +1497,15 @@ tg-agent-board tg-mission-control { display: contents; }
 .cx-end [data-tip]::after { left: auto; right: 0; transform: translate(0, 2px); }
 .cx-end [data-tip]:hover::after, .cx-end [data-tip]:focus-visible::after { transform: none; }
 .cx [aria-expanded='true'][data-tip]::after { display: none; }
+/* The plan's limits in the context panel: percent, a thin bar, when it resets. */
+.ctx-limits { display: flex; flex-direction: column; gap: 10px; padding-top: 12px; border-top: 1px solid var(--line); }
+.ctx-limit { display: flex; flex-direction: column; gap: 4px; color: var(--text-2); }
+.ctx-limit-head { display: flex; justify-content: space-between; gap: 8px; }
+.ctx-limit-head .mono { color: var(--text); }
+.ctx-limit-bar { height: 4px; border-radius: 2px; background: var(--line); overflow: hidden; }
+.ctx-limit-bar i { display: block; height: 100%; border-radius: inherit; background: var(--text-2); }
+.ctx-limit[data-level='warn'] .ctx-limit-bar i { background: var(--wait); }
+.ctx-limit[data-level='over'] .ctx-limit-bar i { background: var(--fail); }
+.ctx-limit-reset { font-size: var(--fs-xs); }
 [data-motion='off'] .cx-ib, [data-motion='off'] .cx [data-tip]::after { transition: none; }
 @media (prefers-reduced-motion: reduce) { .cx-ib, .cx [data-tip]::after { transition: none; } }
