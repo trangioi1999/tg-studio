@@ -1,10 +1,25 @@
 import { ConsoleLine } from '../../features/chat/conversation/describe-line';
+import { I18nKey, t } from '../../i18n/translate';
 import { Approval, ContextUsage, LiveTokens, Delegation, PermissionRequest, Place, PlanEntry, AgentId, RunStatus, Usage } from '../../core/protocol';
 
 export type { RunStatus };
+export { lineText, type LineMsg } from '../../features/chat/conversation/describe-line';
+
+/**
+ * Words by state that follow the language: each read calls `t()`, so `LABEL[x]` in a template or a
+ * `computed` redraws when the language changes, and callers keep indexing it like a record.
+ */
+export function labelsOf<K extends string>(keys: Record<K, I18nKey>): Readonly<Record<K, string>> {
+  const out = {} as Record<K, string>;
+  for (const k of Object.keys(keys) as K[]) Object.defineProperty(out, k, { get: () => t(keys[k]), enumerable: true });
+  return out;
+}
 
 /** A run's status in words, where lists show it. */
-export const RUN_STATUS_LABEL: Record<RunStatus, string> = { running: 'đang chạy', idle: 'chờ bạn', done: 'xong', failed: 'lỗi', stopped: 'đã dừng', interrupted: 'gián đoạn' };
+export const RUN_STATUS_LABEL = labelsOf<RunStatus>({
+  running: 'conversation.runRunning', idle: 'conversation.runIdle', done: 'conversation.runDone',
+  failed: 'conversation.runFailed', stopped: 'conversation.runStopped', interrupted: 'conversation.runInterrupted',
+});
 
 /** Lines kept per run in memory; older ones stay in history. */
 export const MAX_LINES = 2000;
@@ -135,10 +150,10 @@ const RECAP_LIMIT = 8000;
 
 /** What a new session is told about a conversation it cannot reopen. Newest text wins the space. */
 export function recapOf(run: { prompt: string; lines: ConsoleLine[] }): string {
-  const said = run.lines.filter((l) => l.tone === 'user' || l.tone === 'text').map((l) => `${l.tone === 'user' ? 'Người dùng' : 'Agent'}: ${l.text}`);
-  const body = [`Người dùng: ${run.prompt}`, ...said].join('\n');
+  const said = run.lines.filter((l) => l.tone === 'user' || l.tone === 'text').map((l) => `${l.tone === 'user' ? 'Người dùng' : 'Agent'}: ${l.text}`); // i18n: agent
+  const body = [`Người dùng: ${run.prompt}`, ...said].join('\n'); // i18n: agent
   const kept = body.length > RECAP_LIMIT ? `…${body.slice(-RECAP_LIMIT)}` : body;
-  return `Tóm tắt cuộc trò chuyện trước. Thư mục này có thể đã có các thay đổi từ cuộc trò chuyện đó:\n${kept}`;
+  return `Tóm tắt cuộc trò chuyện trước. Thư mục này có thể đã có các thay đổi từ cuộc trò chuyện đó:\n${kept}`; // i18n: agent
 }
 
 /**

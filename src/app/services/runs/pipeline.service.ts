@@ -3,6 +3,7 @@ import { AgentId, Approval, FileDiff, Place } from '../../core/protocol';
 import { RunsService } from './runs.service';
 import { Run } from './run';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 
 export interface PipelineStep {
   name: string;
@@ -26,9 +27,9 @@ export interface Pipeline {
 }
 
 export const DEFAULT_TEMPLATES = {
-  plan: 'Bước Plan. Đọc code liên quan và lập kế hoạch ngắn gọn, đánh số từng bước, cho yêu cầu dưới đây. KHÔNG sửa tệp nào.\n\nYêu cầu: {{task}}',
-  build: 'Bước Build. Thực hiện yêu cầu dưới đây theo kế hoạch của bước trước. Không commit.\n\nYêu cầu: {{task}}\n\nKế hoạch của bước trước:\n{{previous}}',
-  review: 'Bước Review. Review các thay đổi chưa commit trong thư mục này cho yêu cầu dưới đây: lỗi, trường hợp biên, test còn thiếu. Chỉ nhận xét, KHÔNG sửa tệp.\n\nYêu cầu: {{task}}\n\nDiff:\n{{diff}}',
+  plan: 'Bước Plan. Đọc code liên quan và lập kế hoạch ngắn gọn, đánh số từng bước, cho yêu cầu dưới đây. KHÔNG sửa tệp nào.\n\nYêu cầu: {{task}}', // i18n: agent
+  build: 'Bước Build. Thực hiện yêu cầu dưới đây theo kế hoạch của bước trước. Không commit.\n\nYêu cầu: {{task}}\n\nKế hoạch của bước trước:\n{{previous}}', // i18n: agent
+  review: 'Bước Review. Review các thay đổi chưa commit trong thư mục này cho yêu cầu dưới đây: lỗi, trường hợp biên, test còn thiếu. Chỉ nhận xét, KHÔNG sửa tệp.\n\nYêu cầu: {{task}}\n\nDiff:\n{{diff}}', // i18n: agent
 };
 
 const DIFF_LIMIT = 30_000;
@@ -36,8 +37,8 @@ const DIFF_LIMIT = 30_000;
 /** Unified diff text of a run's pending changes, cut to a size an agent prompt can carry. */
 export function diffText(files: FileDiff[]): string {
   const text = files.map((f) => f.patchHeader + f.hunks.map((h) => `${h.header}\n${h.lines.join('\n')}\n`).join('')).join('');
-  if (!text.trim()) return '(không có thay đổi)';
-  return text.length > DIFF_LIMIT ? `${text.slice(0, DIFF_LIMIT)}\n… (đã cắt, diff dài hơn ${DIFF_LIMIT} ký tự)` : text;
+  if (!text.trim()) return '(không có thay đổi)'; // i18n: agent
+  return text.length > DIFF_LIMIT ? `${text.slice(0, DIFF_LIMIT)}\n… (đã cắt, diff dài hơn ${DIFF_LIMIT} ký tự)` : text; // i18n: agent
 }
 
 export function render(template: string, vars: { task: string; previous: string; diff: string }): string {
@@ -66,7 +67,7 @@ export class PipelineService {
   private readonly where = new Map<string, { place?: Place; base?: string | null; approval?: Approval }>();
 
   async start(task: string, repo: string, steps: PipelineStep[], opts: { place?: Place; base?: string | null; approval?: Approval } = {}): Promise<Pipeline> {
-    if (!steps.length) throw new Error('Pipeline cần ít nhất một bước.');
+    if (!steps.length) throw new Error(t('conversation.pipelineEmpty'));
     const p: Pipeline = { id: crypto.randomUUID(), task, repo, steps, runIds: steps.map(() => null), current: 0, status: 'running', error: null };
     this.where.set(p.id, opts);
     this.pipelines.update((list) => [p, ...list]);
@@ -97,7 +98,7 @@ export class PipelineService {
     const run = runId ? runs.find((r) => r.id === runId) : null;
     if (!run || run.status === 'running' || this.advancing.has(p.id)) return;
     if (run.status !== 'done') {
-      this.patch(p.id, { status: run.status === 'stopped' ? 'stopped' : 'failed', error: run.status === 'stopped' ? null : `Bước ${p.steps[p.current].name} không hoàn tất.` });
+      this.patch(p.id, { status: run.status === 'stopped' ? 'stopped' : 'failed', error: run.status === 'stopped' ? null : t('conversation.stepIncomplete', { name: p.steps[p.current].name }) });
       return;
     }
     if (p.current + 1 >= p.steps.length) {
@@ -118,14 +119,14 @@ export class PipelineService {
     const previousId = index > 0 ? p.runIds[index - 1] : null;
     const previous = previousId ? this.runs.runs().find((r) => r.id === previousId) : null;
     try {
-      const diff = previousId ? diffText(await this.runs.getDiff(previousId)) : '(chưa có thay đổi)';
-      const prompt = render(step.template, { task: p.task, previous: previous?.lastMessage || '(bước trước không để lại tin nhắn)', diff });
+      const diff = previousId ? diffText(await this.runs.getDiff(previousId)) : '(chưa có thay đổi)'; // i18n: agent
+      const prompt = render(step.template, { task: p.task, previous: previous?.lastMessage || '(bước trước không để lại tin nhắn)', diff }); // i18n: agent
       this.patch(id, { current: index });
       const where = this.where.get(id) ?? {};
       const runId = await this.runs.startTask(step.agent, prompt, p.repo, { singleTurn: true, thread: id, reuse: previousId ?? undefined, title: `${step.name} · ${p.task}`, place: where.place, base: where.base, approval: where.approval });
       this.patch(id, { runIds: this.get(id)!.runIds.map((r, i) => (i === index ? runId : r)) });
     } catch (e) {
-      this.patch(id, { status: 'failed', error: `Không chạy được bước ${step.name}: ${errorText(e)}` });
+      this.patch(id, { status: 'failed', error: t('conversation.stepFailed', { name: step.name, error: errorText(e) }) });
     }
   }
 }

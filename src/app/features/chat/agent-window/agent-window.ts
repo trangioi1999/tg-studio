@@ -13,6 +13,7 @@ import { mascotPose } from '../dock/dock-mascot';
 import { AgentTerminal, TURN_LABEL, canMessage, clock, runEnd, taskOf } from '../conversation/agent-terminal';
 import { turnStatus } from '../conversation/turn-status';
 import { logSections } from '../../workbench/log-sections';
+import { t } from '../../../i18n/translate';
 
 type Tab = 'live' | 'changes' | 'task';
 
@@ -27,8 +28,8 @@ type Tab = 'live' | 'changes' | 'task';
     @if (run(); as r) {
       <div class="aw-backdrop" (pointerdown)="ui.closeAgentWindow()"></div>
       <div #dialog class="aw" role="dialog" aria-modal="true" [attr.aria-label]="meta[r.agent].name + ' · ' + task()" tabindex="-1" (keydown)="key($event)">
-        <aside class="aw-list" aria-label="Agent trong cuộc trò chuyện">
-          <div class="aw-cap">Cuộc trò chuyện này</div>
+        <aside class="aw-list" [attr.aria-label]="t('conversation.awList')">
+          <div class="aw-cap">{{ t('conversation.awThisChat') }}</div>
           <div class="aw-rows" role="listbox" aria-label="Agent">
             @for (s of agents(); track s.run.id) {
               <button class="aw-row" role="option" [class.active]="s.run.id === r.id" [class.nested]="s.nested" [attr.aria-selected]="s.run.id === r.id"
@@ -42,31 +43,31 @@ type Tab = 'live' | 'changes' | 'task';
             }
           </div>
           <span class="spacer"></span>
-          <div class="mono aw-keys">↑ ↓ đổi agent<br />@if (dm()) {Enter nhắn riêng<br />}Esc đóng</div>
+          <div class="mono aw-keys">{{ t('conversation.awKeysMove') }}<br />@if (dm()) {<span>{{ t('conversation.awKeysMessage') }}</span><br />}{{ t('conversation.awKeysClose') }}</div>
         </aside>
         <section class="aw-main">
           <header class="aw-head">
             <tg-agent-avatar [agent]="r.agent" [size]="20" />
             <strong>{{ meta[r.agent].name }}</strong>
-            <span class="ellipsis aw-task" [title]="task()">{{ task() }}@if (parentName(); as p) {<span class="dim"> · việc con của {{ p }}</span>}</span>
+            <span class="ellipsis aw-task" [title]="task()">{{ task() }}@if (parentName(); as p) {<span class="dim">{{ t('conversation.awChildOf', { name: p }) }}</span>}</span>
             <span class="pill" [attr.data-status]="stateOf(r)">{{ labelOf(r) }}</span>
             <span class="mono dim aw-meta">{{ elapsed() }}@if (cost() !== null) { @if (elapsed()) { · }{{ usd(cost()) }} }@if (r.context?.percent != null) { @if (elapsed() || cost() !== null) { · }ctx {{ r.context!.percent }}% }</span>
-            <button class="aw-icon" (click)="ui.pinLog(r.id)" aria-label="Ghim xuống khung dưới" title="Ghim xuống khung dưới">
+            <button class="aw-icon" (click)="ui.pinLog(r.id)" [attr.aria-label]="t('conversation.awPin')" [title]="t('conversation.awPin')">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>
             </button>
             @if (r.status === 'running' && !subagent(r)) {
-              <button class="aw-icon aw-stop" (click)="runs.stop(r.id)" [attr.aria-label]="'Dừng ' + meta[r.agent].name" title="Dừng">
+              <button class="aw-icon aw-stop" (click)="runs.stop(r.id)" [attr.aria-label]="t('conversation.awStop', { name: meta[r.agent].name })" [title]="t('common.stop')">
                 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
               </button>
             }
-            <button class="aw-icon" (click)="ui.closeAgentWindow()" aria-label="Thu về trong chat" title="Thu về trong chat (Esc)">
+            <button class="aw-icon" (click)="ui.closeAgentWindow()" [attr.aria-label]="t('conversation.awClose')" [title]="t('conversation.awCloseKey')">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
             </button>
           </header>
-          <div class="aw-tabs" role="tablist" aria-label="Nội dung">
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'live'" [attr.aria-selected]="tab() === 'live'" (click)="tab.set('live')">Trực tiếp</button>
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'changes'" [attr.aria-selected]="tab() === 'changes'" (click)="tab.set('changes')">Thay đổi · {{ files().length }}</button>
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'task'" [attr.aria-selected]="tab() === 'task'" (click)="tab.set('task')">Việc được giao</button>
+          <div class="aw-tabs" role="tablist" [attr.aria-label]="t('conversation.awTabs')">
+            <button role="tab" class="aw-tab" [class.active]="tab() === 'live'" [attr.aria-selected]="tab() === 'live'" (click)="tab.set('live')">{{ t('conversation.awLive') }}</button>
+            <button role="tab" class="aw-tab" [class.active]="tab() === 'changes'" [attr.aria-selected]="tab() === 'changes'" (click)="tab.set('changes')">{{ t('conversation.awChanges', { n: files().length }) }}</button>
+            <button role="tab" class="aw-tab" [class.active]="tab() === 'task'" [attr.aria-selected]="tab() === 'task'" (click)="tab.set('task')">{{ t('conversation.awTask') }}</button>
           </div>
           <div class="aw-body" role="tabpanel">
             @switch (tab()) {
@@ -76,7 +77,7 @@ type Tab = 'live' | 'changes' | 'task';
                   @for (f of files(); track f.path) {
                     <button class="aw-file mono" (click)="openChanges(r.id)"><span class="aw-fst" [attr.data-st]="f.status">{{ f.status }}</span> {{ f.path }}</button>
                   } @empty {
-                    <p class="dim">{{ r.task ? 'Agent này chưa sửa tệp nào.' : 'Agent này không sửa tệp.' }}</p>
+                    <p class="dim">{{ r.task ? t('conversation.awNoEditsYet') : t('conversation.awNoEdits') }}</p>
                   }
                 </div>
               }
@@ -87,9 +88,9 @@ type Tab = 'live' | 'changes' | 'task';
             <div class="aw-foot">
               <tg-mascot class="aw-cat" [pose]="pose()" [size]="54" />
               <form class="aw-dm" (submit)="$event.preventDefault(); send(box)">
-                <label class="dim aw-dm-label" for="aw-dm">Nhắn riêng cho {{ meta[r.agent].name }}</label>
-                <input #box id="aw-dm" class="aw-input" placeholder="Ví dụ: kiểm tra cả bản mobile" autocomplete="off" />
-                <button class="aw-send" type="submit" aria-label="Gửi">
+                <label class="dim aw-dm-label" for="aw-dm">{{ t('conversation.messageAgentFor', { name: meta[r.agent].name }) }}</label>
+                <input #box id="aw-dm" class="aw-input" [placeholder]="t('conversation.awPlaceholder')" autocomplete="off" />
+                <button class="aw-send" type="submit" [attr.aria-label]="t('conversation.send')">
                   <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>
                 </button>
               </form>
@@ -106,6 +107,7 @@ export class AgentWindow {
   protected readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
   protected readonly meta = AGENT_META;
+  protected readonly t = t;
   protected readonly subagent = isSubagent;
   protected readonly taskOf = taskOf;
   protected readonly tab = signal<Tab>('live');

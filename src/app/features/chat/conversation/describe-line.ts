@@ -1,5 +1,7 @@
 import { MiniDiff, ToolHead } from './tool-step';
 import { AgentId } from '../../../core/protocol';
+import { I18nKey, I18nParams, t } from '../../../i18n/translate';
+import { vi } from '../../../i18n/vi';
 
 /** `delegate` marks where a run handed work to another agent (`label`: the delegation id, live only). */
 export type LineTone = 'text' | 'user' | 'tool' | 'muted' | 'error' | 'ok' | 'delegate';
@@ -15,6 +17,24 @@ export interface ConsoleLine {
   /** Tool lines: when the call started and finished (event `atMs`), live only. */
   at?: number;
   end?: number;
+  /**
+   * A line the app wrote itself (`RunsService.note`, a delegation mark): drawn through `t()` so it
+   * follows the language. `text` stays the Vietnamese sentence, for search, copying and history.
+   */
+  msg?: LineMsg;
+}
+
+export interface LineMsg { key: I18nKey; params?: I18nParams }
+
+/** A line the app writes: `text` in Vietnamese (as every saved line is), `msg` for drawing. */
+export function msgLine(msg: LineMsg): { text: string; msg: LineMsg } {
+  const params = msg.params ?? {};
+  return { text: vi[msg.key].replace(/\{(\w+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all)), msg };
+}
+
+/** What a line shows: its message in the current language, or the text as it came. */
+export function lineText(line: Pick<ConsoleLine, 'text' | 'msg'>): string {
+  return line.msg ? t(line.msg.key, line.msg.params) : line.text;
 }
 
 export const MESSAGE_KEY = 'message';

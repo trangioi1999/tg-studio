@@ -9,7 +9,8 @@ import { Markdown, plainText } from '../../../shared/ui/markdown';
 import { costOf } from '../../../services/usage/pricing';
 import { turnStart } from '../../../services/runs/run';
 import { Delegations } from './delegations';
-import { PROGRESS_KEY } from './describe-line';
+import { PROGRESS_KEY, lineText } from './describe-line';
+import { t } from '../../../i18n/translate';
 import { UserMessage } from './user-message';
 import { segmentsOf } from './timeline';
 import { middleTruncate } from './tool-step';
@@ -35,7 +36,7 @@ import { ChatState } from '../chat.state';
               @for (line of diff.lines; track $index) {
                 <div class="cl-diff-line" [attr.data-sign]="line.sign">{{ line.sign }} {{ line.text }}</div>
               }
-              @if (diff.more) { <div class="cl-more">… và {{ diff.more }} dòng nữa</div> }
+              @if (diff.more) { <div class="cl-more">{{ t('conversation.moreLines', { n: diff.more }) }}</div> }
             </div>
           } @else if (st.result) {
             <div class="cl-result" [title]="st.result">└ {{ st.result }}</div>
@@ -68,7 +69,7 @@ import { ChatState } from '../chat.state';
         <div class="turn-progress" [attr.title]="p.note ?? ''">
           <span class="ellipsis">{{ p.step }}</span>
           @if (p.pct !== null) {
-            <span class="meter" role="meter" aria-label="Tiến độ agent báo" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.pct"><span [style.width.%]="p.pct"></span></span>
+            <span class="meter" role="meter" [attr.aria-label]="t('conversation.progress')" aria-valuemin="0" aria-valuemax="100" [attr.aria-valuenow]="p.pct"><span [style.width.%]="p.pct"></span></span>
             <span class="mono dim">{{ p.pct }}%</span>
           }
         </div>
@@ -78,11 +79,11 @@ import { ChatState } from '../chat.state';
           @case ('user') { <tg-user-message [text]="seg.text" /> }
           @case ('text') { <tg-markdown [animate]="last && tr.status === 'running'" class="msg-agent" [class.typing]="last && tr.status === 'running'" [text]="seg.text" /> }
           @case ('work') {
-            <section class="cl-work" aria-label="Nhật ký làm việc">
+            <section class="cl-work" [attr.aria-label]="t('conversation.workLog')">
               @if (seg.live) {
                 <div class="cl-live">
                   @if (tr.permissions.length) {
-                    <span class="pill-dot wait-dot" aria-hidden="true"></span><span class="ellipsis">Chờ bạn duyệt · {{ seg.steps.at(-1)?.text }}</span>
+                    <span class="pill-dot wait-dot" aria-hidden="true"></span><span class="ellipsis">{{ t('conversation.waitingStep', { step: seg.steps.at(-1)?.text ?? '' }) }}</span>
                   } @else {
                     <span class="ellipsis">{{ seg.steps.at(-1)?.text }}</span>
                   }
@@ -90,7 +91,7 @@ import { ChatState } from '../chat.state';
               }
               @if (seg.steps.length > 3) {
                 <details class="cl-earlier">
-                  <summary>{{ seg.steps.length - 3 }} bước trước@if (seg.failed) { · {{ seg.failed }} lỗi }</summary>
+                  <summary>{{ t('conversation.earlierSteps', { n: seg.steps.length - 3 }) }}@if (seg.failed) { · {{ t('conversation.stepErrors', { n: seg.failed }) }} }</summary>
                   <ol class="cl-list">
                     @for (st of seg.steps.slice(0, -3); track $index) {
                       <ng-container [ngTemplateOutlet]="step" [ngTemplateOutletContext]="{ $implicit: st }" />
@@ -110,10 +111,10 @@ import { ChatState } from '../chat.state';
         @if (answers()[$index]; as answer) {
           <div class="answer-actions">
             <button class="act-btn" [class.done]="copied() === tr.id + ':' + $index + ':plain'" (click)="copyAnswer(tr.id, $index, answer, false)">
-              @if (copied() === tr.id + ':' + $index + ':plain') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Đã chép } @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Chép }
+              @if (copied() === tr.id + ':' + $index + ':plain') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ t('common.copied') }} } @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>{{ t('common.copy') }} }
             </button>
             <button class="act-btn" [class.done]="copied() === tr.id + ':' + $index + ':md'" (click)="copyAnswer(tr.id, $index, answer, true)">
-              @if (copied() === tr.id + ':' + $index + ':md') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>Đã chép } @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Chép Markdown }
+              @if (copied() === tr.id + ':' + $index + ':md') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ t('common.copied') }} } @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>{{ t('conversation.copyMarkdown') }} }
             </button>
           </div>
         }
@@ -128,6 +129,7 @@ export class ChatTurn {
   protected readonly meta = AGENT_META;
   readonly run = input.required<Run>();
   protected readonly usd = fmtUsd;
+  protected readonly t = t;
   protected readonly turnLabel = TURN_STATUS_LABEL;
   protected readonly turnStatus = turnStatus;
   /** A live progress report already shows as the bar above; the Log keeps its line. */
@@ -172,14 +174,14 @@ export class ChatTurn {
   }
 
   protected permLabel(r: Run): string {
-    if (!r.task || r.perm === 'read') return 'Chỉ hỏi';
-    const where = r.place === 'direct' ? 'thư mục hiện tại' : 'bản nháp';
-    return `${r.perm === 'auto' ? 'Tự làm' : 'Hỏi trước'} · ${where}`;
+    if (!r.task || r.perm === 'read') return t('conversation.permRead');
+    const where = t(r.place === 'direct' ? 'conversation.placeDirect' : 'conversation.placeDraft');
+    return `${t(r.perm === 'auto' ? 'conversation.permAuto' : 'conversation.permAsk')} · ${where}`;
   }
 
   protected failureOf(r: Run): string {
     const last = [...r.lines].reverse().find((l) => l.tone === 'error');
-    return last?.text ?? 'Lượt chạy thất bại. Xem chi tiết ở Cài đặt → Chẩn đoán.';
+    return last ? lineText(last) : t('conversation.turnFailed');
   }
 
   protected fmtCredits(n: number): string {
@@ -190,7 +192,8 @@ export class ChatTurn {
   protected creditsTitle(r: Run): string {
     const c = r.credits!;
     const usd = this.costOf(r);
-    return `Credit ước tính của lượt này: ${this.fmtCredits(c.turn)}\nCả cuộc trò chuyện: ${this.fmtCredits(c.total)} credit${usd !== null ? ` (≈ ${this.usd(usd)})` : ''}`;
+    const text = t('conversation.creditsTitle', { turn: this.fmtCredits(c.turn), total: this.fmtCredits(c.total) });
+    return usd !== null ? `${text} ${t('conversation.creditsUsd', { usd: this.usd(usd) })}` : text;
   }
 
   protected costOf(r: Run): number | null {

@@ -12,8 +12,8 @@ function tail(output: string, lines: number): string {
 
 /** What the agent is told when the project's check fails after its turn. */
 export function fixMessage(command: string, r: CheckResult): string {
-  const code = r.code === null ? 'bị dừng' : `mã ${r.code}`;
-  return `Lệnh kiểm tra \`${command}\` của dự án báo lỗi (${code}). Hãy sửa cho đạt, đừng sửa hay bỏ qua test chỉ để qua. Phần cuối output:\n\`\`\`\n${tail(r.output, 60)}\n\`\`\``;
+  const code = r.code === null ? 'bị dừng' : `mã ${r.code}`; // i18n: agent
+  return `Lệnh kiểm tra \`${command}\` của dự án báo lỗi (${code}). Hãy sửa cho đạt, đừng sửa hay bỏ qua test chỉ để qua. Phần cuối output:\n\`\`\`\n${tail(r.output, 60)}\n\`\`\``; // i18n: agent
 }
 
 /**
@@ -100,32 +100,33 @@ export class CheckService {
     if (!command) return;
     const t = this.bump(runId);
     const key = `check:${runId}:${t}`;
-    const label = `Kiểm tra \`${command}\``;
-    this.runs.note(runId, `${label}: đang chạy…`, key);
+    this.runs.note(runId, { key: 'conversation.checkRunning', params: { command } }, key);
     let result: CheckResult | null;
     try {
       result = await this.backend.runProjectCheck(runId);
     } catch (e) {
-      this.runs.note(runId, `${label}: không chạy được (${errorText(e)})`, key);
+      this.runs.note(runId, { key: 'conversation.checkCouldNotRun', params: { command, error: errorText(e) } }, key);
       return;
     }
     if (this.ticket.get(runId) !== t) {
-      this.runs.note(runId, `${label}: bỏ qua, bạn đã gửi câu mới`, key);
+      this.runs.note(runId, { key: 'conversation.checkSkipped', params: { command } }, key);
       return;
     }
-    if (!result) return this.runs.note(runId, `${label}: dự án không còn lệnh kiểm tra`, key);
+    if (!result) return this.runs.note(runId, { key: 'conversation.checkGone', params: { command } }, key);
     const secs = Math.round(result.durationMs / 1000);
     if (result.code === 0) {
       this.round.set(runId, 0);
-      return this.runs.note(runId, `${label}: đạt (${secs} s)`, key);
+      return this.runs.note(runId, { key: 'conversation.checkPassed', params: { command, secs } }, key);
     }
-    const code = result.code === null ? 'bị dừng' : `mã ${result.code}`;
-    const summary = tail(result.output, 3).split('\n').map((l) => l.trim()).filter(Boolean).join(' · ');
-    this.runs.note(runId, `${label}: hỏng (${code})${summary ? ` — ${summary}` : ''}`, key);
+    const lastLines = tail(result.output, 3).split('\n').map((l) => l.trim()).filter(Boolean).join(' · ');
+    const summary = lastLines ? ` — ${lastLines}` : '';
+    this.runs.note(runId, result.code === null
+      ? { key: 'conversation.checkFailedStopped', params: { command, summary } }
+      : { key: 'conversation.checkFailed', params: { command, code: result.code, summary } }, key);
     if (!canFix || !settings.autoFix) return;
     const n = this.rounds(runId);
     if (n >= settings.maxFixRounds) {
-      this.runs.note(runId, `Đã thử ${n} lần, vẫn hỏng. Bạn xem giúp.`);
+      this.runs.note(runId, { key: 'conversation.checkGaveUp', params: { n } });
       return;
     }
     this.round.set(runId, n + 1);
@@ -135,7 +136,7 @@ export class CheckService {
       await this.backend.sendMessage(runId, message);
     } catch (e) {
       this.sentFix.delete(runId);
-      this.runs.note(runId, `Không gửi được lỗi cho agent: ${errorText(e)}`);
+      this.runs.note(runId, { key: 'conversation.checkSendFailed', params: { error: errorText(e) } });
     }
   }
 }

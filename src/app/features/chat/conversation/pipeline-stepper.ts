@@ -1,4 +1,5 @@
 import { Component, inject } from '@angular/core';
+import { t } from '../../../i18n/translate';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { ChatState } from '../chat.state';
 
@@ -8,7 +9,7 @@ import { ChatState } from '../chat.state';
   imports: [AgentAvatar],
   template: `
 @if (chat.pipelineOf(); as po) {
-  <ol class="stepper" aria-label="Các bước">
+  <ol class="stepper" [attr.aria-label]="t('conversation.steps')">
     @for (s of po.pipeline.steps; track $index; let i = $index) {
       <li [attr.data-state]="stepState(po.pipeline, i)" [class.current]="i === po.step">
         <button [disabled]="!po.pipeline.runIds[i]" (click)="chat.runs.selectedId.set(po.pipeline.runIds[i]!)">
@@ -25,6 +26,7 @@ import { ChatState } from '../chat.state';
 })
 export class PipelineStepper {
   protected readonly chat = inject(ChatState);
+  protected readonly t = t;
   protected stepState(p: { runIds: (string | null)[]; current: number; status: string }, i: number): string {
     const id = p.runIds[i];
     const run = id ? this.chat.runs.runs().find((r) => r.id === id) : null;

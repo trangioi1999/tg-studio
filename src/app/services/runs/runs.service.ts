@@ -5,7 +5,9 @@ import { estimateCost } from '../usage/pricing';
 import { AccountLimits, Approval, Place, AgentEvent, CheckResult, Composite, Pick, AgentId, FileDiff, OwnChanges, StoredRun } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
 import { errorCode, errorText } from '../../shared/utils/errors';
-import { AgentActivity, AgentUsage, GroupChoice, Handoff, Run } from './run';
+import { AgentActivity, AgentUsage, GroupChoice, Handoff, LineMsg, Run } from './run';
+import { msgLine } from '../../features/chat/conversation/describe-line';
+import { t } from '../../i18n/translate';
 import { RunEffect, applyEvent, dataOf, reattach, restoreRun } from './run-events';
 
 const CLAUDE_LIMITS_EVERY = 5 * 60_000;
@@ -85,7 +87,7 @@ export class RunsService {
     try {
       this.mergeLimits(await this.backend.accountLimits());
     } catch (e) {
-      console.warn('Không đọc được hạn mức đã lưu', e);
+      console.warn('Could not read saved plan limits', e);
     }
   }
 
@@ -135,7 +137,7 @@ export class RunsService {
     try {
       stored = await this.backend.listRuns();
     } catch (e) {
-      console.warn('Không đọc được lịch sử lượt chạy', e);
+      console.warn('Could not read run history', e);
       return;
     }
     this.runs.update((live) => {
@@ -236,7 +238,7 @@ export class RunsService {
 
   /** "Use this": applies the whole run and remembers it as the group's choice. */
   async useRun(group: string, runId: string): Promise<void> {
-    if (this.choices()[group]) throw new Error('Nhóm này đã chọn một bản.');
+    if (this.choices()[group]) throw new Error(t('conversation.groupChosen'));
     const files = await this.backend.acceptAll(runId);
     this.choices.update((c) => ({ ...c, [group]: { runId, compositeId: null, files, commit: null } }));
   }
@@ -251,7 +253,7 @@ export class RunsService {
 
   checkComposite(group: string, command: string): Promise<CheckResult> {
     const composite = this.composites()[group];
-    if (!composite) return Promise.reject(new Error('Chưa có bản ghép.'));
+    if (!composite) return Promise.reject(new Error(t('conversation.noComposite')));
     this.checkCommand.set(command);
     return this.backend.checkComposite(composite.id, command);
   }
@@ -259,8 +261,8 @@ export class RunsService {
   /** "Use the mix": applies the composite whole, as the group's choice. */
   async useComposite(group: string): Promise<void> {
     const composite = this.composites()[group];
-    if (!composite) throw new Error('Chưa có bản ghép.');
-    if (this.choices()[group]) throw new Error('Nhóm này đã chọn một bản.');
+    if (!composite) throw new Error(t('conversation.noComposite'));
+    if (this.choices()[group]) throw new Error(t('conversation.groupChosen'));
     const files = await this.backend.applyComposite(composite.id);
     this.choices.update((c) => ({ ...c, [group]: { runId: null, compositeId: composite.id, files, commit: null } }));
   }
@@ -274,7 +276,7 @@ export class RunsService {
 
   async commitChoice(group: string, message: string): Promise<string> {
     const choice = this.choices()[group];
-    if (!choice) throw new Error('Chưa chọn bản nào trong nhóm.');
+    if (!choice) throw new Error(t('conversation.noChoice'));
     const hash = choice.compositeId
       ? await this.backend.commitComposite(choice.compositeId, message)
       : await this.backend.commitAccepted(choice.runId!, message);
@@ -288,10 +290,10 @@ export class RunsService {
    */
   async acceptHandoff(id: string, repo: string): Promise<string> {
     const h = this.handoffs().find((x) => x.id === id);
-    if (!h) throw new Error('Đề xuất này không còn.');
+    if (!h) throw new Error(t('conversation.handoffGone'));
     const source = this.runs().find((r) => r.id === h.runId);
-    const files = h.files.length ? `\n\nTệp liên quan: ${h.files.join(', ')}` : '';
-    const prompt = `${h.task}${files}\n\n(Chuyển từ ${AGENT_META[h.from].name} qua tg-bridge.)`;
+    const files = h.files.length ? `\n\nTệp liên quan: ${h.files.join(', ')}` : ''; // i18n: agent
+    const prompt = `${h.task}${files}\n\n(Chuyển từ ${AGENT_META[h.from].name} qua tg-bridge.)`; // i18n: agent
     const reuse = source?.task && (source.status === 'done' || source.status === 'idle') ? source.id : undefined;
     const runId = await this.startTask(h.agent, prompt, repo, { reuse, title: h.task, thread: source?.thread, scope: source?.scope });
     this.dismissHandoff(id);
@@ -380,11 +382,14 @@ export class RunsService {
     this.runs.update((list) => list.map((r) => (r.id === id ? { ...r, proposal: null } : r)));
   }
 
-  /** A line from the app itself (the project's check), shown as a note in the work log; `key` updates it in place. */
-  note(runId: string, text: string, key?: string): void {
+  /**
+   * A line from the app itself (the project's check), shown as a note in the work log; `key` updates
+   * it in place. A message (`LineMsg`) follows the language; plain text shows as given.
+   */
+  note(runId: string, text: string | LineMsg, key?: string): void {
     this.runs.update((list) => list.map((r) => {
       if (r.id !== runId) return r;
-      const line = { text, tone: 'error' as const, ...(key ? { key } : {}) };
+      const line = { ...(typeof text === 'string' ? { text } : msgLine(text)), tone: 'error' as const, ...(key ? { key } : {}) };
       const at = key ? r.lines.findIndex((l) => l.key === key) : -1;
       return { ...r, lines: at >= 0 ? r.lines.map((l, i) => (i === at ? line : l)) : [...r.lines, line] };
     }));
