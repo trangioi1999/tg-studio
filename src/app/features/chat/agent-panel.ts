@@ -16,6 +16,7 @@ import { PendingMessage } from './conversation/pending-message';
 import { PipelineStepper } from './conversation/pipeline-stepper';
 import { PlanTab } from './plan/plan-tab';
 import { ProposalCard } from './dock/proposal-card';
+import { t } from '../../i18n/translate';
 
 /**
  * The middle of the window: the selected conversation (its turns, plan and notes), what is
@@ -30,9 +31,9 @@ import { ProposalCard } from './dock/proposal-card';
     @if (chat.menu()) { <div class="pop-backdrop" (click)="chat.menu.set(null)"></div> }
 
     @if (chat.run(); as r) {
-      <div class="chat-tabs" role="tablist" aria-label="Nội dung cuộc trò chuyện">
-        @for (t of panelTabs; track t.id) {
-          <button role="tab" class="chat-tab" [class.active]="chat.tab() === t.id" [attr.aria-selected]="chat.tab() === t.id" (click)="chat.tab.set(t.id)">{{ t.label }}</button>
+      <div class="chat-tabs" role="tablist" [attr.aria-label]="t('chat.tabsLabel')">
+        @for (tab of panelTabs; track tab.id) {
+          <button role="tab" class="chat-tab" [class.active]="chat.tab() === tab.id" [attr.aria-selected]="chat.tab() === tab.id" (click)="chat.tab.set(tab.id)">{{ t(tab.label) }}</button>
         }
       </div>
       <div class="chat-scroll" #scroller (scroll)="measure()">
@@ -43,7 +44,7 @@ import { ProposalCard } from './dock/proposal-card';
               @if (chat.otherApprovals().length) {
                 <div class="chat-notice">
                   @for (o of chat.otherApprovals(); track o.id) {
-                    <button class="pill-btn" (click)="chat.runs.selectedId.set(o.id)"><tg-agent-avatar [agent]="o.agent" [size]="16" /> {{ meta[o.agent].name }} ở cuộc trò chuyện khác đang chờ duyệt</button>
+                    <button class="pill-btn" (click)="chat.runs.selectedId.set(o.id)"><tg-agent-avatar [agent]="o.agent" [size]="16" /> {{ t('chat.otherWaiting', { agent: meta[o.agent].name }) }}</button>
                   }
                 </div>
               }
@@ -52,8 +53,8 @@ import { ProposalCard } from './dock/proposal-card';
               }
               @if (quiet()) {
                 <div class="chat-notice" role="status">
-                  <span>Agent chưa phản hồi 30 giây. Có thể vẫn đang xử lý.</span>
-                  <button class="btn ghost sm" (click)="chat.runs.stop(r.id)">Dừng</button>
+                  <span>{{ t('chat.quiet') }}</span>
+                  <button class="btn ghost sm" (click)="chat.runs.stop(r.id)">{{ t('common.stop') }}</button>
                 </div>
               }
               <tg-changes-card [run]="r" />
@@ -81,7 +82,8 @@ export class AgentPanel {
   protected readonly chat = inject(ChatState);
   private readonly ui = inject(UiService);
   protected readonly meta = AGENT_META;
-  protected readonly panelTabs = [{ id: 'thread', label: 'Trò chuyện' }, { id: 'plan', label: 'Kế hoạch & ghi chú' }] as const;
+  protected readonly panelTabs = [{ id: 'thread', label: 'chat.tabThread' }, { id: 'plan', label: 'chat.tabPlan' }] as const;
+  protected readonly t = t;
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly remeasure = effect(() => {
     this.chat.run(); // new lines change the height

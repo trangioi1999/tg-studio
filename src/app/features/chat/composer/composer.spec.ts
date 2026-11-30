@@ -7,6 +7,7 @@ import { AgentsService } from '../../../services/agents/agents.service';
 import { WorkspaceService } from '../../../services/workspace.service';
 import { AgentPanel } from '../agent-panel';
 import { ChatState } from '../chat.state';
+import { setLang } from '../../../i18n/translate';
 
 const run = (over: Partial<Run> = {}): Run => ({
   id: 'r1', agent: 'claude', prompt: 'p', cwd: '/demo', startedAt: 1, endedAt: null, status: 'idle', lines: [], usage: null, exitCode: null, restored: false,
@@ -49,6 +50,26 @@ describe('composer, icons only', () => {
       expect(b.getAttribute('data-tip')).toBe(label);
       expect(shown(b), b.outerHTML).toBe('');
     }
+  });
+
+  it('switches its labels to English while open', async () => {
+    const { fixture, el, chat } = await setup(run());
+    chat.setPerm('ask');
+    fixture.detectChanges();
+    expect(tipOf(el, '.cx-plus')).toBe('Thêm tệp, lệnh hoặc skill');
+    setLang('en');
+    try {
+      fixture.detectChanges();
+      expect(tipOf(el, '.cx-plus')).toBe('Add a file, command or skill');
+      expect(tipOf(el, 'tg-perm-menu button')).toBe('Ask first');
+      expect(tipOf(el, 'tg-place-menu button')).toBe('Current folder');
+      expect(el.querySelector('textarea')!.getAttribute('placeholder')).toBe('Give an agent a task or ask it something');
+      expect(el.querySelector('.chat-tab')!.textContent!.trim()).toBe('Chat');
+    } finally {
+      setLang('vi');
+    }
+    fixture.detectChanges();
+    expect(tipOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
   });
 
   it('says who works, what it may do, where, and how full the context is', async () => {

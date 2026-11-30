@@ -1,4 +1,5 @@
 import { AgentCommand, AgentId } from '../../../core/protocol';
+import type { I18nKey } from '../../../i18n/translate';
 
 /** The word being typed that asks for a skill: "/" at the start of the message, or "$" for Codex. */
 export interface CommandQuery {
@@ -23,11 +24,11 @@ export function commandQuery(text: string, caret: number, agent: AgentId | ''): 
 
 export type CommandGroup = 'project' | 'user' | 'plugin' | 'command';
 
-export const GROUP_LABEL: Record<CommandGroup, string> = {
-  project: 'Skill của dự án',
-  user: 'Skill trên máy',
-  plugin: 'Plugin',
-  command: 'Lệnh',
+export const GROUP_KEY: Record<CommandGroup, I18nKey> = {
+  project: 'chat.cmd.group.project',
+  user: 'chat.cmd.group.user',
+  plugin: 'chat.cmd.group.plugin',
+  command: 'chat.cmd.group.command',
 };
 
 export function groupOf(c: AgentCommand): CommandGroup {

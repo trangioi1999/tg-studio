@@ -2,6 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { ChatState } from '../chat.state';
+import { t } from '../../../i18n/translate';
 
 /** Who works: one agent and its model and effort, several agents to compare, or pipeline steps. */
 @Component({
@@ -26,50 +27,50 @@ import { ChatState } from '../chat.state';
         }
       </button>
       @if (chat.menu() === 'agent') {
-        <div class="pop agent-pop" role="dialog" aria-label="Chọn agent và model" (keydown.escape)="chat.menu.set(null)">
-          <div class="pop-col agents-col" role="listbox" aria-label="Agent">
+        <div class="pop agent-pop" role="dialog" [attr.aria-label]="t('chat.agent.menu')" (keydown.escape)="chat.menu.set(null)">
+          <div class="pop-col agents-col" role="listbox" [attr.aria-label]="t('chat.agent.list')">
             @for (a of chat.agents.agents(); track a.id) {
               <button role="option" class="opt" [class.on]="chat.team() === 'single' && chat.agent() === a.id" [attr.aria-selected]="chat.team() === 'single' && chat.agent() === a.id"
                 [disabled]="!chat.usable(a.id)" (click)="chat.pickAgent(a.id)">
                 <tg-agent-avatar [agent]="a.id" [size]="20" /><span class="ellipsis grow">{{ a.name }}</span>
-                @if (!a.path) { <span class="dim">chưa cài</span> } @else { <span class="dim">›</span> }
+                @if (!a.path) { <span class="dim">{{ t('chat.agent.notInstalled') }}</span> } @else { <span class="dim">›</span> }
               </button>
             }
             <hr />
             <button class="opt" [class.on]="chat.team() === 'parallel'" (click)="chat.setTeam('parallel')">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="8" height="8" rx="2"/><rect x="13" y="13" width="8" height="8" rx="2"/><path d="M13 7h4a2 2 0 0 1 2 2v2M11 17H7a2 2 0 0 1-2-2v-2"/></svg>
-              <span class="grow">Giao cho nhiều agent…</span>
+              <span class="grow">{{ t('chat.agent.parallel') }}</span>
             </button>
             <button class="opt" [class.on]="chat.team() === 'pipeline'" (click)="chat.setTeam('pipeline')">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 6h4M15 6h4M5 18h14M9 6a3 3 0 1 0 6 0 3 3 0 1 0-6 0M12 9v6"/></svg>
-              <span class="grow">Theo các bước…</span>
+              <span class="grow">{{ t('chat.agent.pipeline') }}</span>
             </button>
           </div>
           <div class="pop-col detail-col">
             @switch (chat.team()) {
               @case ('parallel') {
-                <p class="pop-note">Cùng một việc, mỗi agent làm một bản nháp riêng. Xong thì so sánh và chọn bản tốt nhất.</p>
+                <p class="pop-note">{{ t('chat.agent.parallelNote') }}</p>
                 @for (a of chat.choices(); track a.id) {
                   <label class="opt" [class.on]="chat.picked().includes(a.id)">
                     <input type="checkbox" [checked]="chat.picked().includes(a.id)" (change)="chat.toggle(a.id)" />
                     <tg-agent-avatar [agent]="a.id" [size]="20" /><span class="grow">{{ a.name }}</span>
-                    <span class="dim">{{ chat.agents.modelLabel(a.id) ?? 'mặc định' }}</span>
+                    <span class="dim">{{ chat.agents.modelLabel(a.id) ?? t('chat.agent.defaultModel') }}</span>
                   </label>
                 }
               }
               @case ('pipeline') {
-                <p class="pop-note">Các agent làm nối tiếp trong cùng một bản nháp: lên kế hoạch → viết code → review. Chọn agent cho từng bước ngay dưới ô chat.</p>
+                <p class="pop-note">{{ t('chat.agent.pipelineNote') }}</p>
               }
               @default {
                 @if (chat.agent(); as a) {
-                  <div class="pop-title">Model của {{ meta[a].name }}</div>
+                  <div class="pop-title">{{ t('chat.agent.modelOf', { agent: meta[a].name }) }}</div>
                   @switch (chat.optionsState(a)) {
-                    @case ('loading') { <p class="pop-note"><span class="spin"></span> Đang hỏi {{ meta[a].name }}…</p> }
+                    @case ('loading') { <p class="pop-note"><span class="spin"></span> {{ t('chat.agent.asking', { agent: meta[a].name }) }}</p> }
                     @case ('error') {
-                      <p class="pop-note">Không đọc được danh sách model. <button class="link" (click)="chat.retryOptions(a)">Thử lại</button></p>
+                      <p class="pop-note">{{ t('chat.agent.modelsFailed') }} <button class="link" (click)="chat.retryOptions(a)">{{ t('common.retry') }}</button></p>
                       @if (chat.agents.optionsError()[a]; as why) { <pre class="pop-error mono">{{ why }}</pre> }
                     }
-                    @case ('none') { <p class="pop-note">{{ meta[a].name }} không cho chọn model ở đây; dùng cài đặt của CLI.</p> }
+                    @case ('none') { <p class="pop-note">{{ t('chat.agent.noModels', { agent: meta[a].name }) }}</p> }
                     @default {
                       @for (o of chat.modelOptions(a); track o.value) {
                         <button class="opt" [class.on]="chat.currentModel(a) === o.value" (click)="chat.agents.setPref(a, { model: o.value, effort: null })">
@@ -81,8 +82,8 @@ import { ChatState } from '../chat.state';
                       @if (chat.effortOptions(a).length) {
                         <hr />
                         <div class="effort-row">
-                          <span class="dim">Mức suy nghĩ</span>
-                          <div class="segbar" role="group" aria-label="Mức suy nghĩ">
+                          <span class="dim">{{ t('chat.agent.effort') }}</span>
+                          <div class="segbar" role="group" [attr.aria-label]="t('chat.agent.effort')">
                             @for (o of chat.effortOptions(a); track o.value) {
                               <button [class.on]="chat.currentEffort(a) === o.value" [attr.aria-pressed]="chat.currentEffort(a) === o.value" (click)="chat.agents.setPref(a, { effort: o.value })">{{ chat.effortLabel(o) }}</button>
                             }
@@ -100,17 +101,18 @@ import { ChatState } from '../chat.state';
   `,
 })
 export class AgentMenu {
+  protected readonly t = t;
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
   /** "Claude Code, Opus 5.5": the tooltip and the label of the icon. */
   protected readonly tip = computed(() => {
     const chat = this.chat;
     switch (chat.team()) {
-      case 'parallel': return `${chat.picked().length} agent · so sánh`;
-      case 'pipeline': return 'Theo các bước';
+      case 'parallel': return t('chat.agent.tipParallel', { n: chat.picked().length });
+      case 'pipeline': return t('chat.agent.tipPipeline');
     }
     const a = chat.agent();
-    if (!a) return 'Chưa có agent';
+    if (!a) return t('chat.agent.none');
     const model = chat.agents.modelLabel(a);
     return model ? `${AGENT_META[a].name}, ${model}` : AGENT_META[a].name;
   });

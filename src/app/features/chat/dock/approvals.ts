@@ -3,6 +3,7 @@ import { AGENT_META } from '../../../services/agents/agent-meta';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { PermissionCard } from './permission-card';
 import { ChatState } from '../chat.state';
+import { t } from '../../../i18n/translate';
 
 /**
  * The first approval of this conversation (or of an agent it delegated to), as the strip on top
@@ -15,15 +16,16 @@ import { ChatState } from '../chat.state';
 @if (first(); as f) {
   <div class="cx-approve">
     @if (f.child; as c) {
-      <p class="dim ap-child-label"><tg-agent-avatar [agent]="c.agent" [size]="14" /> {{ meta[c.agent].name }} (việc con) cần bạn duyệt:</p>
+      <p class="dim ap-child-label"><tg-agent-avatar [agent]="c.agent" [size]="14" /> {{ t('chat.dock.childApproval', { agent: meta[c.agent].name }) }}</p>
     }
     <tg-permission-card [runId]="f.runId" [agent]="f.agent" [request]="f.request" />
-    @if (f.more) { <p class="dim cx-approve-more">Còn {{ f.more }} yêu cầu nữa đang chờ.</p> }
+    @if (f.more) { <p class="dim cx-approve-more">{{ t('chat.dock.more', { n: f.more }) }}</p> }
   </div>
 }
   `,
 })
 export class Approvals {
+  protected readonly t = t;
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
   protected readonly first = computed(() => {

@@ -7,6 +7,7 @@ import { Composer } from '../composer/composer';
 import { PendingMessage } from '../conversation/pending-message';
 import { ChatState } from '../chat.state';
 import { UiService } from '../../../services/app/ui.service';
+import { t } from '../../../i18n/translate';
 
 /** The start screen: open a folder, then ask; the agents found on this machine. */
 @Component({
@@ -17,12 +18,12 @@ import { UiService } from '../../../services/app/ui.service';
   <div class="home-col">
     @if (!chat.workspace.folder()) {
       <header class="home-head">
-        <button class="home-mascot" type="button" title="Chào!" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
-        <h1>Mở một repo để bắt đầu</h1>
-        <p class="dim">Giao việc cho các agent code đã cài trên máy, duyệt và gộp thay đổi trong một cửa sổ.</p>
+        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
+        <h1>{{ t('chat.home.title') }}</h1>
+        <p class="dim">{{ t('chat.home.lede') }}</p>
         <button class="btn primary lg" (click)="chat.workspace.pickFolder()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
-          Mở thư mục dự án…
+          {{ t('chat.home.openFolder') }}
         </button>
       </header>
     } @else if (chat.pending()) {
@@ -30,29 +31,29 @@ import { UiService } from '../../../services/app/ui.service';
       <tg-composer />
     } @else {
       <header class="home-head">
-        <button class="home-mascot" type="button" title="Chào!" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
+        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
         <h1>{{ projectName() }}</h1>
         <p class="home-repo dim">
           @switch (chat.workspace.project()?.git) {
-            @case ('ready') { <span class="status-dot" data-status="ok" aria-hidden="true"></span>Repo Git · nhánh {{ chat.workspace.project()!.branch ?? 'HEAD tách rời' }} }
-            @case ('no_commits') { <span class="status-dot" data-status="warn" aria-hidden="true"></span>Repo Git chưa có commit: Sửa code cần ít nhất một commit }
-            @default { <span class="status-dot" data-status="warn" aria-hidden="true"></span>Không phải repo Git: chỉ dùng được Chỉ hỏi }
+            @case ('ready') { <span class="status-dot" data-status="ok" aria-hidden="true"></span>{{ t('chat.home.repoReady', { branch: chat.workspace.project()!.branch ?? t('chat.home.detached') }) }} }
+            @case ('no_commits') { <span class="status-dot" data-status="warn" aria-hidden="true"></span>{{ t('chat.home.noCommits') }} }
+            @default { <span class="status-dot" data-status="warn" aria-hidden="true"></span>{{ t('chat.home.noRepo') }} }
           }
         </p>
       </header>
       <tg-composer />
       <div class="suggest">
         @for (s of suggestions; track s.label) {
-          <button class="pill-btn" (click)="chat.prompt.set(s.prompt)">{{ s.label }}</button>
+          <button class="pill-btn" (click)="chat.prompt.set(t(s.prompt))">{{ t(s.label) }}</button>
         }
       </div>
     }
     <!-- In a project the composer's agent picker already says which agents work: list only those that need something. -->
     @if (chat.workspace.folder() && !chat.pending() && !attention().length && ready().length) {
-      <p class="dim home-agents-line">{{ ready().length }} agent sẵn sàng<span aria-hidden="true">·</span><button class="link" (click)="ui.openSettings('agents')">Xem trong Cài đặt</button></p>
+      <p class="dim home-agents-line">{{ t('chat.home.ready', { n: ready().length }) }}<span aria-hidden="true">·</span><button class="link" (click)="ui.openSettings('agents')">{{ t('chat.home.inSettings') }}</button></p>
     }
     @if (showList()) {
-    <section class="home-agents" aria-label="Agent trên máy">
+    <section class="home-agents" [attr.aria-label]="t('chat.home.agents')">
       @for (a of shown(); track a.id) {
         <div class="home-agent">
           <tg-agent-avatar [agent]="a.id" [size]="20" />
@@ -60,12 +61,12 @@ import { UiService } from '../../../services/app/ui.service';
           @if (a.version) { <span class="dim mono ellipsis">{{ a.version }}</span> }
           <span class="spacer"></span>
           @if (!a.path) {
-            <span class="dim">chưa cài</span>
-            <button class="btn ghost sm" [title]="meta[a.id].install" (click)="copy(meta[a.id].install)">Chép lệnh cài</button>
+            <span class="dim">{{ t('chat.home.notInstalled') }}</span>
+            <button class="btn ghost sm" [title]="meta[a.id].install" (click)="copy(meta[a.id].install)">{{ t('chat.home.copyInstall') }}</button>
           } @else if (a.auth === 'none') {
-            <span class="pill" data-status="needs_you">Cần đăng nhập</span>
+            <span class="pill" data-status="needs_you">{{ t('chat.home.needsLogin') }}</span>
           } @else {
-            <span class="dim">sẵn sàng</span>
+            <span class="dim">{{ t('chat.home.agentReady') }}</span>
           }
         </div>
       }
@@ -76,13 +77,14 @@ import { UiService } from '../../../services/app/ui.service';
   `,
 })
 export class ChatHome {
+  protected readonly t = t;
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
   protected readonly suggestions = [
-    { label: 'Giải thích dự án', prompt: 'Giải thích cấu trúc thư mục này trong 5 gạch đầu dòng.' },
-    { label: 'Tìm lỗi tiềm ẩn', prompt: 'Đọc code và liệt kê 5 lỗi tiềm ẩn đáng sửa nhất, kèm vị trí tệp.' },
-    { label: 'Viết test còn thiếu', prompt: 'Tìm phần code quan trọng chưa có test và viết test cho nó.' },
-  ];
+    { label: 'chat.home.explain', prompt: 'chat.home.explainPrompt' },
+    { label: 'chat.home.bugs', prompt: 'chat.home.bugsPrompt' },
+    { label: 'chat.home.tests', prompt: 'chat.home.testsPrompt' },
+  ] as const;
   protected readonly ui = inject(UiService);
   /** Waves hello when the screen opens (and when clicked), then stands by. */
   protected readonly pose = signal<MascotPose>('wave');
