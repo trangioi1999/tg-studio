@@ -3,6 +3,7 @@ import { effect, signal, untracked } from '@angular/core';
 import { BridgeNote } from '../../../core/protocol';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { ChatState } from '../chat.state';
+import { fmtDate } from '../../../shared/utils/format';
 
 /** The agent's plan and the notes agents share through tg-bridge. */
 @Component({
@@ -51,6 +52,6 @@ export class PlanTab {
   });
 
   protected time(ms: number): string {
-    return new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' }).format(ms);
+    return fmtDate(ms, { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' });
   }
 }

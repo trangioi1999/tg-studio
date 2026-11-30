@@ -1,3 +1,4 @@
+import { setLang } from '../../i18n/translate';
 import { limitView, limitsTitle } from './limits';
 import { AccountLimits, LimitWindow } from '../../core/protocol';
 
@@ -23,8 +24,18 @@ describe('limitView', () => {
   it('shows Kiro credits with the plan name, like Kiro does', () => {
     const kiro = limitView(w({ id: 'monthly', utilization: 334.17 / 2000, used: 334.17, limit: 2000, plan: 'Kiro Pro+' }), NOW);
     expect(kiro).toMatchObject({ name: 'Tháng', percent: 17, credits: { used: 334.17, limit: 2000 } });
-    expect(kiro.label).toBe(`Kiro Pro+ ${(334.17).toLocaleString('vi-VN')} / ${(2000).toLocaleString('vi-VN')}`);
+    expect(kiro.label).toBe('Kiro Pro+ 334,17 / 2.000');
     expect(limitView(w(), NOW).label).toBe('5 giờ 23%');
+  });
+
+  it('writes Kiro credits in the chosen language', () => {
+    const win = w({ id: 'monthly', utilization: 334.17 / 2000, used: 334.17, limit: 2000, plan: 'Kiro Pro+' });
+    setLang('en');
+    try {
+      expect(limitView(win, NOW).label).toBe('Kiro Pro+ 334.17 / 2,000');
+    } finally {
+      setLang('vi');
+    }
   });
 
   it('keeps the percent when no reset time is known', () => {

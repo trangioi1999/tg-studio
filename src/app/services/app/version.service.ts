@@ -2,6 +2,7 @@ import { Injectable, computed, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { AppVersion, LatestVersion } from '../../core/protocol';
 import { errorText } from '../../shared/utils/errors';
+import { fmtDate } from '../../shared/utils/format';
 
 /** How often a running app looks for a newer release. */
 const CHECK_EVERY_MS = 6 * 60 * 60 * 1000;
@@ -24,7 +25,7 @@ export class VersionService {
   readonly title = computed(() => {
     const v = this.current();
     if (!v) return '';
-    const built = v.builtAt ? `\nBuild lúc ${new Date(v.builtAt).toLocaleString('vi-VN')}` : '';
+    const built = v.builtAt ? `\nBuild lúc ${fmtDate(v.builtAt, { dateStyle: 'short', timeStyle: 'medium' })}` : '';
     const latest = this.latest();
     const status = this.checking()
       ? 'Đang kiểm tra bản mới…'

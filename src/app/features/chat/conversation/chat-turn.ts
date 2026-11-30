@@ -4,7 +4,7 @@ import { Run } from '../../../services/runs/run';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { copyText } from '../../../shared/utils/clipboard';
-import { fmtDuration, fmtUsd } from '../../../shared/utils/format';
+import { fmtDuration, fmtNumber, fmtUsd } from '../../../shared/utils/format';
 import { Markdown, plainText } from '../../../shared/ui/markdown';
 import { costOf } from '../../../services/usage/pricing';
 import { turnStart } from '../../../services/runs/run';
@@ -183,7 +183,7 @@ export class ChatTurn {
   }
 
   protected fmtCredits(n: number): string {
-    return n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+    return fmtNumber(n, { maximumFractionDigits: 2 });
   }
 
   /** Kiro shows credits per answer; the session total and its rough USD stay in the tooltip. */

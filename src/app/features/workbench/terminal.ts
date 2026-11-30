@@ -11,6 +11,7 @@ import { AgentId } from '../../core/protocol';
 import { RUN_STATUS_LABEL } from '../../services/runs/run';
 import { copyText } from '../../shared/utils/clipboard';
 import { LogSection, filterSections, logSections, logText, sectionTitle } from './log-sections';
+import { fmtTime } from '../../shared/utils/format';
 
 const TAB_KEY = 'tg.bottom';
 type BottomTab = 'log' | 'shell';
@@ -169,7 +170,7 @@ export class Terminal {
   protected readonly copied = signal(false);
 
   protected title(s: LogSection): string { return sectionTitle(s); }
-  protected clock(ms: number): string { return new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' }); }
+  protected clock(ms: number): string { return fmtTime(ms); }
 
   protected async copyLog(): Promise<void> {
     if (!(await copyText(logText(this.shownSections())))) return;

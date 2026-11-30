@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { BudgetService } from '../../services/usage/budget.service';
-import { fmtTokens, fmtUsd } from '../../shared/utils/format';
+import { fmtDate, fmtTokens, fmtUsd } from '../../shared/utils/format';
 import { PRICE_HISTORY, costOf, priceAt } from '../../services/usage/pricing';
 import { AgentId, UsageRow } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
@@ -232,15 +232,15 @@ export class UsageState {
   }
 
   when(ms: number): string {
-    return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }).format(ms);
+    return fmtDate(ms, { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
   }
 
   date(ms: number): string {
-    return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' }).format(ms);
+    return fmtDate(ms, { day: '2-digit', month: '2-digit', year: 'numeric' });
   }
 
   shortDate(ms: number): string {
-    return new Intl.DateTimeFormat('vi-VN', { day: '2-digit', month: '2-digit' }).format(ms);
+    return fmtDate(ms, { day: '2-digit', month: '2-digit' });
   }
 
   draft(agent: AgentId, field: 'input' | 'cachedInput' | 'output', value: string): void {

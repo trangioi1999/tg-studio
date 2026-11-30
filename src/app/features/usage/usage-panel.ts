@@ -4,6 +4,7 @@ import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
+import { fmtDate, fmtNumber, fmtTime } from '../../shared/utils/format';
 
 /** Agents with a known source of plan limits. Gemini has none yet. */
 const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
@@ -88,7 +89,7 @@ export class UsagePanel implements OnDestroy {
   }
 
   protected credits(n: number): string {
-    return n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+    return fmtNumber(n, { maximumFractionDigits: 2 });
   }
 
   protected windowLabel(id: string): string {
@@ -110,9 +111,9 @@ export class UsagePanel implements OnDestroy {
 
   protected resetLabel(ms: number): string {
     const sameDay = new Date(ms).toDateString() === new Date(this.now()).toDateString();
-    const time = new Intl.DateTimeFormat('vi-VN', { hour: '2-digit', minute: '2-digit' }).format(ms);
+    const time = fmtTime(ms);
     if (sameDay) return `lúc ${time}`;
-    return `${new Intl.DateTimeFormat('vi-VN', { weekday: 'long', day: 'numeric', month: 'numeric' }).format(ms)} ${time}`;
+    return `${fmtDate(ms, { weekday: 'long', day: 'numeric', month: 'numeric' })} ${time}`;
   }
 
   protected ago(at: number): string {
@@ -124,7 +125,7 @@ export class UsagePanel implements OnDestroy {
   }
 
   protected exact(at: number): string {
-    return new Intl.DateTimeFormat('vi-VN', { dateStyle: 'short', timeStyle: 'short' }).format(at);
+    return fmtDate(at, { dateStyle: 'short', timeStyle: 'short' });
   }
 }
 

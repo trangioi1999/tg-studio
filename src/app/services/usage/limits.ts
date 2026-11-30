@@ -1,4 +1,5 @@
 import { AccountLimits, LimitWindow } from '../../core/protocol';
+import { fmtNumber, fmtTime } from '../../shared/utils/format';
 
 const NAMES: Record<string, string> = { five_hour: '5 giờ', seven_day: '7 ngày', monthly: 'Tháng', bonus: 'Thưởng' };
 
@@ -17,7 +18,7 @@ export interface LimitView {
   credits: { used: number; limit: number } | null;
 }
 
-const num = (n: number) => n.toLocaleString('vi-VN', { maximumFractionDigits: 2 });
+const num = (n: number) => fmtNumber(n, { maximumFractionDigits: 2 });
 
 export function limitView(w: LimitWindow, now: number): LimitView {
   const reset = w.resetsAt !== null && w.resetsAt <= now;
@@ -41,7 +42,7 @@ export function limitView(w: LimitWindow, now: number): LimitView {
 
 function clock(ms: number): string {
   const d = new Date(ms);
-  const time = d.toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' });
+  const time = fmtTime(ms);
   return `${time} ${d.getDate()}/${d.getMonth() + 1}`;
 }
 

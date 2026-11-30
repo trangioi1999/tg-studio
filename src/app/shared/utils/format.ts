@@ -1,3 +1,34 @@
+import { locale } from '../../i18n/translate';
+
+// Usage redraws call these many times per frame, so each locale + options pair builds its formatter once.
+const numberFormats = new Map<string, Intl.NumberFormat>();
+const dateFormats = new Map<string, Intl.DateTimeFormat>();
+
+function cached<F>(cache: Map<string, F>, opts: object | undefined, make: (loc: string) => F): F {
+  const loc = locale();
+  const key = loc + JSON.stringify(opts ?? {});
+  let f = cache.get(key);
+  if (!f) cache.set(key, (f = make(loc)));
+  return f;
+}
+
+/** A number in the UI language: 1.234,5 (vi) or 1,234.5 (en). */
+export function fmtNumber(n: number, opts?: Intl.NumberFormatOptions): string {
+  return cached(numberFormats, opts, (loc) => new Intl.NumberFormat(loc, opts)).format(n);
+}
+
+/** A date or time in the UI language. */
+export function fmtDate(ms: number, opts: Intl.DateTimeFormatOptions): string {
+  return cached(dateFormats, opts, (loc) => new Intl.DateTimeFormat(loc, opts)).format(ms);
+}
+
+/** 15:07 or 15:07:09, 24-hour in both languages. */
+export function fmtTime(ms: number, seconds = false): string {
+  return fmtDate(ms, seconds
+    ? { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }
+    : { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+}
+
 export function fmtTokens(n: number): string {
   if (n >= 1_000_000) return (n / 1_000_000).toFixed(n >= 10_000_000 ? 0 : 1) + 'M';
   if (n >= 1_000) return (n / 1_000).toFixed(n >= 100_000 ? 0 : 1) + 'k';

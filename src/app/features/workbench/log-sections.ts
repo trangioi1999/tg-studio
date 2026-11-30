@@ -3,6 +3,7 @@ import { AGENT_META } from '../../services/agents/agent-meta';
 import { Run } from '../../services/runs/run';
 import { ConsoleLine } from '../chat/conversation/describe-line';
 import { splitAttachments } from '../../shared/utils/attachments';
+import { fmtTime } from '../../shared/utils/format';
 
 /** What the user said (a bubble), or one line of the agent's log. */
 export type LogEntry = { kind: 'user'; text: string; files: number } | { kind: 'line'; line: ConsoleLine };
@@ -82,7 +83,7 @@ export function sectionTitle(s: LogSection): string {
   return name;
 }
 
-const clock = (ms: number) => new Date(ms).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+const clock = (ms: number) => fmtTime(ms, true);
 
 /** The log as plain text, to paste into a bug report. */
 export function logText(sections: LogSection[]): string {
