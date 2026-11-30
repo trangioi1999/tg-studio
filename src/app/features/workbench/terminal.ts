@@ -10,8 +10,9 @@ import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { AgentId } from '../../core/protocol';
 import { RUN_STATUS_LABEL } from '../../services/runs/run';
 import { copyText } from '../../shared/utils/clipboard';
-import { LogSection, filterSections, logSections, logText, sectionTitle } from './log-sections';
+import { LogSection, filterSections, lineText, logSections, logText, sectionTitle } from './log-sections';
 import { fmtTime } from '../../shared/utils/format';
+import { t } from '../../i18n/translate';
 
 const TAB_KEY = 'tg.bottom';
 type BottomTab = 'log' | 'shell';
@@ -37,7 +38,7 @@ function readTab(): BottomTab {
   template: `
     <div class="term" [class.collapsed]="collapsed()">
       @if (!collapsed()) { <tg-splitter class="split-edge" pane="term" axis="y" target="parent" [grow]="-1" /> }
-      <div class="term-tabs" role="tablist" aria-label="Ngăn dưới">
+      <div class="term-tabs" role="tablist" [attr.aria-label]="t('code.term.drawer')">
         <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'shell'" [attr.aria-selected]="tab() === 'shell'" (click)="show('shell')">Terminal</button>
         <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" (click)="show('log')">Log</button>
         <span class="tty-sep" aria-hidden="true"></span>
@@ -49,20 +50,20 @@ function readTab(): BottomTab {
           @if (key() && cwd()) {
             @if (shellState(); as st) {
               @if (!st.alive) {
-                <button class="btn ghost sm" (click)="reopen()">Mở lại</button>
+                <button class="btn ghost sm" (click)="reopen()">{{ t('code.term.reopen') }}</button>
               } @else if (st.cwd !== cwd()) {
-                <button class="btn ghost sm" (click)="reopen()" [title]="'Agent đang làm ở ' + cwd()">Mở ở thư mục của agent</button>
+                <button class="btn ghost sm" (click)="reopen()" [title]="t('code.term.agentAt', { cwd: cwd() ?? '' })">{{ t('code.term.openAtAgent') }}</button>
               }
             }
           }
         } @else {
           <span class="spacer"></span>
           @for (r of runningInThread(); track r.id) {
-            <button class="btn ghost sm" (click)="runs.stop(r.id)">Dừng {{ meta[r.agent].name }}</button>
+            <button class="btn ghost sm" (click)="runs.stop(r.id)">{{ t('code.term.stop', { agent: meta[r.agent].name }) }}</button>
           }
         }
-        <button class="icon-btn sp-drawer-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? 'Mở ngăn dưới' : 'Thu ngăn dưới'"
-          [title]="collapsed() ? 'Mở ngăn dưới' : 'Thu ngăn dưới'" (click)="collapsed.set(!collapsed())">
+        <button class="icon-btn sp-drawer-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')"
+          [title]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')" (click)="collapsed.set(!collapsed())">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
@@ -70,19 +71,19 @@ function readTab(): BottomTab {
         @if (key()) {
           <div #shell class="tty-host"></div>
         } @else {
-          <p class="dim term-body">Mở một dự án để dùng terminal.</p>
+          <p class="dim term-body">{{ t('code.term.noProject') }}</p>
         }
       }
       @if (!collapsed() && tab() === 'log') {
         <div class="lg-tools">
           @if (pinned(); as p) {
-            <button class="lg-chip active lg-pin" aria-pressed="true" aria-label="Bỏ lọc theo agent này" title="Bỏ lọc, hiện mọi agent" (click)="ui.logRun.set(null)">
-              <tg-agent-avatar [agent]="p.agent" [size]="14" />Chỉ {{ meta[p.agent].name }}<span aria-hidden="true">✕</span>
+            <button class="lg-chip active lg-pin" aria-pressed="true" [attr.aria-label]="t('code.log.unpin')" [title]="t('code.log.unpinTitle')" (click)="ui.logRun.set(null)">
+              <tg-agent-avatar [agent]="p.agent" [size]="14" />{{ t('code.log.only', { agent: meta[p.agent].name }) }}<span aria-hidden="true">✕</span>
             </button>
           }
           @if (logAgents().length > 1) {
-            <span class="lg-chips" role="group" aria-label="Lọc theo agent">
-              <button class="lg-chip" [class.active]="!logAgent() && !pinned()" [attr.aria-pressed]="!logAgent() && !pinned()" (click)="logAgent.set(null); ui.logRun.set(null)">Tất cả</button>
+            <span class="lg-chips" role="group" [attr.aria-label]="t('code.log.byAgent')">
+              <button class="lg-chip" [class.active]="!logAgent() && !pinned()" [attr.aria-pressed]="!logAgent() && !pinned()" (click)="logAgent.set(null); ui.logRun.set(null)">{{ t('code.log.all') }}</button>
               @for (a of logAgents(); track a) {
                 <button class="lg-chip" [class.active]="logAgent() === a" [attr.aria-pressed]="logAgent() === a" (click)="logAgent.set(logAgent() === a ? null : a); ui.logRun.set(null)">
                   <tg-agent-avatar [agent]="a" [size]="14" />{{ meta[a].name }}
@@ -90,10 +91,10 @@ function readTab(): BottomTab {
               }
             </span>
           }
-          <button class="lg-chip" [class.active]="errorsOnly()" [attr.aria-pressed]="errorsOnly()" (click)="errorsOnly.set(!errorsOnly())">Chỉ lỗi</button>
-          <input class="lg-search" type="search" placeholder="Tìm trong log" aria-label="Tìm trong log" [value]="logQuery()" (input)="logQuery.set($any($event.target).value)" />
+          <button class="lg-chip" [class.active]="errorsOnly()" [attr.aria-pressed]="errorsOnly()" (click)="errorsOnly.set(!errorsOnly())">{{ t('code.log.errorsOnly') }}</button>
+          <input class="lg-search" type="search" [placeholder]="t('code.log.search')" [attr.aria-label]="t('code.log.search')" [value]="logQuery()" (input)="logQuery.set($any($event.target).value)" />
           @if (sections().length) {
-            <button class="lg-copy" [class.done]="copied()" (click)="copyLog()" [title]="copied() ? 'Đã chép' : 'Chép log đang hiện (theo bộ lọc)'" [attr.aria-label]="copied() ? 'Đã chép' : 'Chép log đang hiện'">
+            <button class="lg-copy" [class.done]="copied()" (click)="copyLog()" [title]="copied() ? t('code.log.copied') : t('code.log.copyTitle')" [attr.aria-label]="copied() ? t('code.log.copied') : t('code.log.copy')">
               @if (copied()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> }
               @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg> }
             </button>
@@ -113,16 +114,16 @@ function readTab(): BottomTab {
               </header>
               @for (e of s.entries; track $index) {
                 @if (e.kind === 'user') {
-                  <div class="lg-user">@if (e.text) {<span>{{ e.text }}</span>}@if (e.files) {<span class="dim">📎 {{ e.files }} tệp</span>}</div>
+                  <div class="lg-user">@if (e.text) {<span>{{ e.text }}</span>}@if (e.files) {<span class="dim">📎 {{ t('code.log.files', { n: e.files }) }}</span>}</div>
                 } @else {
-                  <div class="line lg-line mono" [attr.data-tone]="e.line.tone">{{ e.line.text }}</div>
+                  <div class="line lg-line mono" [attr.data-tone]="e.line.tone">{{ lineText(e.line) }}</div>
                 }
               } @empty {
-                <div class="dim lg-line">Chưa có dòng log nào.</div>
+                <div class="dim lg-line">{{ t('code.log.noLines') }}</div>
               }
             </section>
           } @empty {
-            <p class="dim">{{ sections().length ? 'Không có dòng nào khớp bộ lọc.' : 'Log của cuộc trò chuyện sẽ hiện ở đây: mọi agent, kể cả agent con, theo thứ tự.' }}</p>
+            <p class="dim">{{ sections().length ? t('code.log.noMatch') : t('code.log.empty') }}</p>
           }
         </div>
       }
@@ -135,6 +136,8 @@ export class Terminal {
   private readonly workspace = inject(WorkspaceService);
   private readonly terminals = inject(TerminalsService);
   protected readonly ui = inject(UiService);
+  protected readonly t = t;
+  protected readonly lineText = lineText;
   protected readonly meta = AGENT_META;
   protected readonly tab = signal<BottomTab>(readTab());
   private readonly shell = viewChild<ElementRef<HTMLElement>>('shell');

@@ -6,6 +6,7 @@ import { CodeEditor } from '../editor/code-editor';
 import { FileIcon } from '../../shared/ui/file-icon';
 import { SourceViewer } from '../editor/source-viewer';
 import { UiService } from '../../services/app/ui.service';
+import { t } from '../../i18n/translate';
 
 /** While an agent edits, file and diff reloads wait this long to batch several edits. */
 const REFRESH_BATCH_MS = 1500;
@@ -15,20 +16,20 @@ const REFRESH_BATCH_MS = 1500;
   selector: 'tg-workbench',
   imports: [CodeEditor, FileIcon, SourceViewer],
   template: `
-    <div class="tabs" role="tablist" aria-label="Tab đang mở">
-      <button class="icon-btn tabs-tool" [class.on]="ui.filesShown()" [attr.aria-pressed]="ui.filesShown()" aria-label="Cây tệp"
-        [title]="ui.filesShown() ? 'Ẩn cây tệp' : 'Hiện cây tệp'" (click)="ui.filesOpen.set(!ui.filesShown())">
+    <div class="tabs" role="tablist" [attr.aria-label]="t('code.wb.openTabs')">
+      <button class="icon-btn tabs-tool" [class.on]="ui.filesShown()" [attr.aria-pressed]="ui.filesShown()" [attr.aria-label]="t('code.wb.fileTree')"
+        [title]="ui.filesShown() ? t('code.wb.hideTree') : t('code.wb.showTree')" (click)="ui.filesOpen.set(!ui.filesShown())">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       </button>
-      @for (t of openTabs(); track key(t)) {
-        <div class="tab" role="tab" [class.active]="key(t) === workspace.activeKey()" [class.preview]="key(t) === workspace.previewKey()"
-          [attr.aria-selected]="key(t) === workspace.activeKey()" [style.--agent]="colorOf(t)" (auxclick)="$event.button === 1 && workspace.close(key(t))">
-          <button class="tab-open" [title]="tooltip(t)" (click)="workspace.activeKey.set(key(t)); selectRunOf(t)" (dblclick)="workspace.pin(key(t))">
-            <tg-file-icon [name]="$any(t).path" />
-            <span class="ellipsis">{{ title(t) }}</span>
-            @if (pendingIn(t)) { <span class="agent-dot" aria-label="Agent có sửa tệp này, chưa commit"></span> }
+      @for (tab of openTabs(); track key(tab)) {
+        <div class="tab" role="tab" [class.active]="key(tab) === workspace.activeKey()" [class.preview]="key(tab) === workspace.previewKey()"
+          [attr.aria-selected]="key(tab) === workspace.activeKey()" [style.--agent]="colorOf(tab)" (auxclick)="$event.button === 1 && workspace.close(key(tab))">
+          <button class="tab-open" [title]="tooltip(tab)" (click)="workspace.activeKey.set(key(tab)); selectRunOf(tab)" (dblclick)="workspace.pin(key(tab))">
+            <tg-file-icon [name]="$any(tab).path" />
+            <span class="ellipsis">{{ title(tab) }}</span>
+            @if (pendingIn(tab)) { <span class="agent-dot" [attr.aria-label]="t('code.wb.pending')"></span> }
           </button>
-          <button class="tab-close" [attr.aria-label]="'Đóng ' + title(t)" (click)="workspace.close(key(t))"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
+          <button class="tab-close" [attr.aria-label]="t('code.wb.close', { name: title(tab) })" (click)="workspace.close(key(tab))"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
       }
     </div>
@@ -46,14 +47,15 @@ const REFRESH_BATCH_MS = 1500;
         }
       } @else {
         <div class="empty">
-          <p>Chưa mở tệp nào.</p>
-          <p class="dim">Chọn một tệp trong cây tệp để xem, hoặc giao việc ở ô chat bên trái. Khi agent sửa code, tệp nó đang làm sẽ tự mở ở đây.</p>
+          <p>{{ t('code.wb.empty') }}</p>
+          <p class="dim">{{ t('code.wb.emptyHint') }}</p>
         </div>
       }
     </div>
   `,
 })
 export class Workbench {
+  protected readonly t = t;
   protected readonly workspace = inject(WorkspaceService);
   private readonly runs = inject(RunsService);
   protected readonly ui = inject(UiService);
@@ -130,12 +132,12 @@ export class Workbench {
     return t.kind === 'file' || t.kind === 'source' ? (t.path.split('/').pop() ?? t.path) : '';
   }
 
-  protected tooltip(t: Tab): string {
-    const preview = tabKey(t) === this.workspace.previewKey() ? '\nXem trước: bấm đúp để giữ tab' : '';
-    if (t.kind === 'source') return `${t.path}\nChỉ đọc${preview}`;
-    if (t.kind !== 'file') return '';
-    const prompt = this.runs.runs().find((r) => r.id === t.runId)?.prompt;
-    return [t.path, prompt ? `Task: ${prompt}` : null].filter(Boolean).join('\n') + preview;
+  protected tooltip(tab: Tab): string {
+    const preview = tabKey(tab) === this.workspace.previewKey() ? '\n' + t('code.wb.previewTip') : '';
+    if (tab.kind === 'source') return `${tab.path}\n${t('code.wb.readOnly')}${preview}`;
+    if (tab.kind !== 'file') return '';
+    const prompt = this.runs.runs().find((r) => r.id === tab.runId)?.prompt;
+    return [tab.path, prompt ? t('code.wb.task', { prompt }) : null].filter(Boolean).join('\n') + preview;
   }
 
   protected colorOf(t: Tab): string | null {

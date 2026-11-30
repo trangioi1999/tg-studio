@@ -9,6 +9,7 @@ import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService, tabKey } from '../../services/workspace.service';
 import { EditorStatusBar } from './editor-status';
 import { errorText } from '../../shared/utils/errors';
+import { t } from '../../i18n/translate';
 
 interface Buffer {
   model: Monaco.editor.ITextModel;
@@ -31,23 +32,23 @@ const REMOVED = '#f29b8b';
   template: `
     <div class="editor-main" [style.--agent]="color()">
       <div class="editor-bar">
-        <nav class="crumbs mono ellipsis" aria-label="Đường dẫn">
+        <nav class="crumbs mono ellipsis" [attr.aria-label]="t('code.ed.path')">
           @for (part of crumbs(); track $index; let last = $last) {
             <span [class.crumb-last]="last">{{ part }}</span>
             @if (!last) { <span class="dim">›</span> }
           }
         </nav>
-        @if (dirty()) { <span class="dirty" title="Chưa lưu"><span class="pill-dot" aria-hidden="true"></span>chưa lưu</span> }
+        @if (dirty()) { <span class="dirty" [title]="t('code.ed.unsavedTitle')"><span class="pill-dot" aria-hidden="true"></span>{{ t('code.ed.unsaved') }}</span> }
         <span class="spacer"></span>
         @if (agentHere()) {
           <span class="live-dot" aria-hidden="true"></span><span class="dim">{{ meta[agent()].name }} {{ hereLabel() }}</span>
         }
-        @if (dirty()) { <button class="btn ghost sm" [disabled]="busy()" (click)="revert()">Hoàn tác</button> }
-        <button class="btn primary sm" [disabled]="busy() || running() || !dirty()" (click)="save()">Lưu<span class="kbd">{{ keys.save }}</span></button>
+        @if (dirty()) { <button class="btn ghost sm" [disabled]="busy()" (click)="revert()">{{ t('code.ed.revert') }}</button> }
+        <button class="btn primary sm" [disabled]="busy() || running() || !dirty()" (click)="save()">{{ t('code.ed.save') }}<span class="kbd">{{ keys.save }}</span></button>
       </div>
       @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
       <div #host class="editor-host"></div>
-      <tg-editor-status [status]="status()" [wrap]="wrap()" [note]="running() ? 'Chỉ đọc khi agent chạy' : null" (toggleWrap)="toggleWrap?.()" />
+      <tg-editor-status [status]="status()" [wrap]="wrap()" [note]="running() ? t('code.ed.readOnlyRunning') : null" (toggleWrap)="toggleWrap?.()" />
     </div>
   `,
 })
@@ -61,6 +62,7 @@ export class CodeEditor implements OnDestroy {
   readonly path = input.required<string>();
 
   private readonly host = viewChild.required<ElementRef<HTMLElement>>('host');
+  protected readonly t = t;
   protected readonly meta = AGENT_META;
   protected readonly keys = KEYS;
   protected readonly busy = signal(false);
@@ -78,7 +80,7 @@ export class CodeEditor implements OnDestroy {
     const a = this.activity();
     return !!a && this.workspace.relative(this.runId(), a.path) === this.path();
   });
-  protected readonly hereLabel = computed(() => (this.activity()?.editing ? 'đang sửa tệp này' : 'đang xem tệp này'));
+  protected readonly hereLabel = computed(() => (this.activity()?.editing ? t('code.ed.editingFile') : t('code.ed.viewingFile')));
 
   private monaco: MonacoApi | null = null;
   private editor: Monaco.editor.IStandaloneCodeEditor | null = null;
@@ -153,7 +155,7 @@ export class CodeEditor implements OnDestroy {
       this.monaco = await loadMonaco();
       this.themes.bind(this.monaco);
     } catch (e) {
-      this.error.set(`Không tải được editor: ${errorText(e)}`);
+      this.error.set(t('code.ed.loadFailed', { error: errorText(e) }));
       return;
     }
     if (this.editor) return;

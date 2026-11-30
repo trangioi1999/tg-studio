@@ -1,6 +1,7 @@
 import { Injectable, effect, inject, signal } from '@angular/core';
 import { ThemeService } from '../../services/app/theme.service';
 import { colorHex, withThemeColors } from '../../shared/utils/theme-colors';
+import { t } from '../../i18n/translate';
 /** The editor core only; the full `monaco-editor` entry also bundles language services. */
 export type MonacoApi = typeof import('monaco-editor/editor/editor.api.js');
 
@@ -43,7 +44,7 @@ export function trackStatus(monaco: MonacoApi, editor: Monaco.editor.IStandalone
     const sel = editor.getSelection();
     const id = model.getLanguageId();
     const language = monaco.languages.getLanguages().find((l) => l.id === id)?.aliases?.[0] ?? id;
-    set({ line: pos.lineNumber, column: pos.column, selected: sel ? model.getValueInRange(sel).length : 0, lines: model.getLineCount(), language: id === 'plaintext' ? 'Văn bản' : language });
+    set({ line: pos.lineNumber, column: pos.column, selected: sel ? model.getValueInRange(sel).length : 0, lines: model.getLineCount(), language: id === 'plaintext' ? id : language });
   };
   editor.onDidChangeCursorSelection(update);
   editor.onDidChangeModel(update);
@@ -97,7 +98,7 @@ function loadStylesheet(href: string): Promise<void> {
     link.href = href;
     link.dataset['tg'] = href;
     link.onload = () => resolve();
-    link.onerror = () => reject(new Error(`Không tải được ${href}`));
+    link.onerror = () => reject(new Error(t('code.ed.cssFailed', { href })));
     document.head.append(link);
   });
 }

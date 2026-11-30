@@ -5,6 +5,7 @@ import { AgentEvent, DetectedAgent } from '../../core/protocol';
 import { UiService } from '../../services/app/ui.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { Run } from '../../services/runs/run';
+import { setLang } from '../../i18n/translate';
 import { Terminal } from './terminal';
 
 class FakeBackend extends MockBackend {
@@ -69,5 +70,25 @@ describe('Bottom panel log', () => {
     ui.pinLog('c');
     fixture.detectChanges();
     expect(el.querySelector('.lg-body')).toBeTruthy();
+  });
+
+  it('switches its labels to English without being recreated', async () => {
+    try { localStorage.removeItem('tg.bottom'); } catch { /* none */ }
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });
+    await flush();
+    const fixture = TestBed.createComponent(Terminal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const toggle = el.querySelector('.sp-drawer-toggle')!;
+    const before = toggle.getAttribute('aria-label');
+    expect(['Mở ngăn dưới', 'Thu ngăn dưới']).toContain(before);
+    try {
+      setLang('en');
+      fixture.detectChanges();
+      expect(toggle.getAttribute('aria-label')).toBe(before === 'Mở ngăn dưới' ? 'Open the bottom drawer' : 'Fold the bottom drawer');
+      expect(el.querySelector('.term-tabs')!.getAttribute('aria-label')).toBe('Bottom drawer');
+    } finally {
+      setLang('vi');
+    }
   });
 });

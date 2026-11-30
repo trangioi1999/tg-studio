@@ -5,6 +5,7 @@ import { EDITOR_OPTIONS, EditorStatus, MonacoApi, MonacoThemeService, addWrapTog
 import { EditorStatusBar } from './editor-status';
 import { errorText } from '../../shared/utils/errors';
 import { copyText } from '../../shared/utils/clipboard';
+import { t } from '../../i18n/translate';
 
 /** Read-only Monaco on a file of the opened project. Changes go through an agent's draft. */
 @Component({
@@ -13,22 +14,23 @@ import { copyText } from '../../shared/utils/clipboard';
   template: `
     <div class="editor-main">
       <div class="editor-bar">
-        <nav class="crumbs mono ellipsis" aria-label="Đường dẫn">
+        <nav class="crumbs mono ellipsis" [attr.aria-label]="t('code.ed.path')">
           @for (part of crumbs(); track $index; let last = $last) {
             <span [class.crumb-last]="last">{{ part }}</span>
             @if (!last) { <span class="dim">›</span> }
           }
         </nav>
         <span class="spacer"></span>
-        <button class="btn ghost sm" title="Chép đường dẫn tương đối" (click)="copyPath()">{{ copied() ? 'Đã chép' : 'Chép đường dẫn' }}</button>
+        <button class="btn ghost sm" [title]="t('code.ed.copyPathTitle')" (click)="copyPath()">{{ copied() ? t('code.ed.copied') : t('code.ed.copyPath') }}</button>
       </div>
       @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
       <div #host class="editor-host" [class.hidden]="error()"></div>
-      <tg-editor-status [status]="status()" [wrap]="wrap()" note="Chỉ đọc · giao cho agent để sửa" (toggleWrap)="toggleWrap?.()" />
+      <tg-editor-status [status]="status()" [wrap]="wrap()" [note]="t('code.ed.readOnlySource')" (toggleWrap)="toggleWrap?.()" />
     </div>
   `,
 })
 export class SourceViewer implements OnDestroy {
+  protected readonly t = t;
   private readonly themes = inject(MonacoThemeService);
   private readonly backend = inject(AgentBackend);
   readonly root = input.required<string>();
