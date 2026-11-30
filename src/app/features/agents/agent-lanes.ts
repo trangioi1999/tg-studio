@@ -1,50 +1,143 @@
-import { Component, computed, inject } from '@angular/core';
-import { RUN_STATUS_LABEL } from '../../services/runs/run';
-import { RunsService } from '../../services/runs/runs.service';
+import { Component, computed, inject, signal } from '@angular/core';
+import { AgentId } from '../../core/protocol';
+import { AGENT_META } from '../../services/agents/agent-meta';
 import { UiService } from '../../services/app/ui.service';
+import { RunsService } from '../../services/runs/runs.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
+import { Mascot, MascotPose } from '../../shared/ui/mascot';
 import { withoutAttachments } from '../../shared/utils/attachments';
-import { LogSection, logSections, sectionTitle } from '../workbench/log-sections';
+import { fmtDuration } from '../../shared/utils/format';
+import { Lane, laneRows, Seg } from './lanes';
+
+/** Log lines drawn in an open lane; the big window has the rest. */
+const LOG_TAIL = 200;
+
+/** The colour family of a lane's state word. */
+function stateKind(p: MascotPose): string {
+  if (p === 'waiting') return 'wait';
+  if (p === 'success' || p === 'idle') return 'done';
+  if (p === 'error') return 'fail';
+  if (p === 'sleep') return 'sleep';
+  return 'run';
+}
 
 /**
- * The side panel's Agent tab. For now one row per run of the open conversation (agent, task,
- * status); a row opens that agent's big window. Wave 3 replaces it with lanes on a shared timeline.
+ * The side panel's Agent tab: one lane per run of the open conversation on one shared time axis,
+ * children indented under the run that started them. A lane's head opens its own log in place;
+ * "Mở to" opens the agent's big window.
  */
 @Component({
   selector: 'tg-agent-lanes',
-  imports: [AgentAvatar],
+  imports: [AgentAvatar, Mascot],
   template: `
-    <ul class="sp-lanes" aria-label="Agent của cuộc trò chuyện">
-      @for (s of sections(); track s.run.id) {
-        <li>
-          <button class="sp-lane" [class.nested]="s.role !== 'main'" [attr.data-run]="s.run.id" [title]="title(s) + ' · mở cửa sổ lớn'"
-            (click)="ui.openAgentWindow(s.run.id, $any($event.currentTarget))">
-            <tg-agent-avatar [agent]="s.run.agent" [size]="20" />
-            <span class="sp-lane-text">
-              <span class="sp-lane-who">{{ title(s) }}</span>
-              <span class="sp-lane-task ellipsis">{{ task(s) }}</span>
-            </span>
-            <span class="pill" [attr.data-status]="s.run.status">{{ statusLabel[s.run.status] }}</span>
-          </button>
-        </li>
-      } @empty {
-        <li class="sp-empty dim">Chưa có agent nào. Giao việc ở ô chat, các agent của cuộc trò chuyện sẽ hiện ở đây.</li>
-      }
-    </ul>
+    @if (rows().lanes.length) {
+      <div class="ln-axis" aria-hidden="true">
+        @for (t of ticks(); track $index) { <span>{{ t }}</span> }
+      </div>
+      <div class="ln-body" role="list" aria-label="Agent của cuộc trò chuyện">
+        @for (l of rows().lanes; track l.runId) {
+          <article class="ln-lane" role="listitem" [class.ln-child]="l.depth === 1" [class.ln-open]="opened().has(l.runId)"
+            [attr.data-run]="l.runId" [attr.data-s]="stateKind(l.state)">
+            <div class="ln-head">
+              <button class="ln-top" type="button" [attr.aria-expanded]="opened().has(l.runId)" [attr.aria-controls]="'ln-log-' + l.runId"
+                (click)="toggle(l.runId)">
+                <tg-mascot [pose]="l.state" [size]="48" />
+                <span class="ln-id">
+                  <span class="ln-name"><tg-agent-avatar [agent]="l.agent" [size]="14" />{{ name(l.agent) }}</span>
+                  <span class="ln-task">@if (l.sub) {<span class="ln-sub">subagent</span> }{{ task(l) }}</span>
+                </span>
+                <span class="ln-state" [attr.data-s]="stateKind(l.state)">
+                  <b>{{ label(l) }}</b>
+                  <span class="mono">{{ elapsed(l.runId) }}</span>
+                </span>
+                <svg class="ln-chev" viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="m9 6 6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" /></svg>
+              </button>
+              <button class="ln-big btn sm" type="button" [attr.aria-label]="'Mở to ' + name(l.agent)" title="Mở cửa sổ lớn"
+                (click)="ui.openAgentWindow(l.runId, $any($event.currentTarget))">Mở to</button>
+            </div>
+            @if (opened().has(l.runId)) {
+              <div class="ln-log" [id]="'ln-log-' + l.runId" role="log">
+                @for (line of tail(l.log); track $index) { <div>{{ line }}</div> } @empty { <div class="dim">Chưa có gì.</div> }
+              </div>
+            } @else {
+              <div class="ln-now">{{ l.now || ' ' }}</div>
+            }
+            <div class="ln-track" aria-hidden="true">
+              @for (s of l.segs; track $index) {
+                <i [attr.data-k]="s.kind" [style.left.%]="left(s)" [style.width.%]="width(s)"></i>
+              }
+            </div>
+          </article>
+        }
+      </div>
+      <div class="ln-legend" aria-label="Chú thích">
+        <span><i data-k="read"></i>Đọc</span>
+        <span><i data-k="edit"></i>Sửa</span>
+        <span><i data-k="exec"></i>Chạy lệnh</span>
+        <span><i data-k="wait"></i>Chờ duyệt</span>
+      </div>
+    } @else {
+      <div class="ln-empty">
+        <tg-mascot pose="sleep" [size]="72" />
+        <p>Chưa có agent nào chạy. Gửi một việc, mỗi agent sẽ có một làn ở đây.</p>
+      </div>
+    }
   `,
 })
 export class AgentLanes {
   private readonly runs = inject(RunsService);
   protected readonly ui = inject(UiService);
-  protected readonly statusLabel = RUN_STATUS_LABEL;
-  readonly sections = computed(() => logSections(this.runs.runs(), this.runs.selected()?.thread));
+  protected readonly stateKind = stateKind;
+  protected readonly opened = signal<ReadonlySet<string>>(new Set());
 
-  protected title(s: LogSection): string {
-    return sectionTitle(s);
+  readonly rows = computed(() => {
+    const thread = this.runs.selected()?.thread;
+    const now = this.runs.now();
+    return thread ? laneRows(this.runs.runs(), thread, now, this.runs.lastEvent()) : { lanes: [] as Lane[], from: now, to: now };
+  });
+  private readonly span = computed(() => Math.max(1, this.rows().to - this.rows().from));
+  private readonly byId = computed(() => new Map(this.runs.runs().map((r) => [r.id, r])));
+
+  /** 0 s … N s along the top, the same scale every track uses. */
+  protected readonly ticks = computed(() => [0, 1 / 3, 2 / 3, 1].map((f) => fmtDuration(f * this.span())));
+
+  protected toggle(id: string): void {
+    this.opened.update((s) => {
+      const next = new Set(s);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   }
 
-  protected task(s: LogSection): string {
-    if (s.role === 'subagent') return 'subagent';
-    return withoutAttachments(s.run.prompt).split('\n')[0] || '—';
+  protected left(s: Seg): number {
+    return Math.max(0, ((s.at - this.rows().from) / this.span()) * 100);
+  }
+
+  /** At least a sliver, so a one-off read still shows. */
+  protected width(s: Seg): number {
+    const end = s.end ?? this.rows().to;
+    return Math.max(0, Math.min(100 - this.left(s), Math.max(0.6, ((end - s.at) / this.span()) * 100)));
+  }
+
+  protected name(a: AgentId): string {
+    return AGENT_META[a].name;
+  }
+
+  protected task(l: Lane): string {
+    const first = withoutAttachments(l.task).split('\n')[0].trim();
+    return first || (l.sub ? '' : '—');
+  }
+
+  protected label(l: Lane): string {
+    return l.label.charAt(0).toUpperCase() + l.label.slice(1);
+  }
+
+  protected elapsed(id: string): string {
+    const r = this.byId().get(id);
+    return r ? fmtDuration((r.endedAt ?? this.runs.now()) - r.startedAt) : '';
+  }
+
+  protected tail(log: string[]): string[] {
+    return log.length > LOG_TAIL ? log.slice(-LOG_TAIL) : log;
   }
 }
