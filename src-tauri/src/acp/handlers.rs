@@ -23,9 +23,9 @@ fn number(params: &Value, key: &str, default: usize) -> Result<usize, RpcError> 
 
 pub struct Sandbox { root: PathBuf }
 impl Sandbox {
-    pub fn new(root: &Path) -> Result<Self, String> {
-        let root = dunce::canonicalize(root).map_err(|e| format!("Không mở được worktree: {e}"))?;
-        if !root.is_dir() { return Err("Worktree phải là thư mục".into()); }
+    pub fn new(root: &Path) -> Result<Self, crate::AppError> {
+        let root = dunce::canonicalize(root).map_err(|e| app_err!("acp.worktreeUnreadable", "Không mở được worktree: {detail}", detail = e))?;
+        if !root.is_dir() { return Err(app_err!("acp.worktreeNotDir", "Worktree phải là thư mục")); }
         Ok(Self { root })
     }
     pub fn resolve(&self, path: &str) -> Result<PathBuf, RpcError> {
@@ -292,6 +292,13 @@ mod tests {
         let (result, ()) = tokio::join!(read, write);
         result.unwrap();
         assert_eq!(output.lock().await.text, "ế🙂�z�");
+    }
+    #[test]
+    fn a_sandbox_needs_an_existing_folder() {
+        let f = Fixture::new();
+        assert_eq!(Sandbox::new(&f.0.join("missing")).err().unwrap().code, "acp.worktreeUnreadable");
+        fs::write(f.0.join("file"), "x").unwrap();
+        assert_eq!(Sandbox::new(&f.0.join("file")).err().unwrap().code, "acp.worktreeNotDir");
     }
     #[test]
     fn text_content_can_contain_nul() {

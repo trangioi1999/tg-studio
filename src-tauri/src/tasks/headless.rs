@@ -43,7 +43,7 @@ impl HeadlessSession {
         let input = self.input.lock().unwrap();
         let Some(tx) = input.as_ref().filter(|tx| !tx.is_closed()) else { return Err(session_closed()) };
         if self.busy.compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst).is_err() {
-            return Err("Agent đang chạy. Hãy chờ hoặc dừng trước.".into());
+            return Err(super::agent_busy());
         }
         self.generation.fetch_add(1, Ordering::SeqCst);
         before();
@@ -88,6 +88,9 @@ fn turn_status(line: &str) -> Option<&'static str> {
 /// The next question of an open headless session. `None`: no such session (an ACP run).
 /// The session's process is gone. The UI matches this code to reopen a question's session.
 pub(crate) fn session_closed() -> AppError { app_err!("task.sessionClosed", "Phiên này đã đóng.") }
+
+/// The run has no live process or session any more.
+pub(crate) fn run_ended() -> AppError { app_err!("task.runEnded", "Lượt chạy này đã kết thúc.") }
 
 pub(crate) fn send_headless(app: &AppHandle, run_id: &str, prompt: &str) -> Option<Result<(), AppError>> {
     let session = app.state::<HeadlessSessions>().0.lock().ok()?.get(run_id).cloned()?;
@@ -193,15 +196,15 @@ pub async fn start_agent(
     scope: Option<String>,
     prefs: Option<crate::agents::options::SessionPrefs>,
 ) -> Result<String, AppError> {
-    let unsupported = || format!("{} chưa hỗ trợ quyền Chỉ hỏi. Chọn quyền Sửa code để dùng agent này.", agent.display_name());
-    if agent.headless_args(&prompt).is_none() { return Err(unsupported().into()); }
+    let unsupported = || app_err!("task.askUnsupported", "{agent} chưa hỗ trợ quyền Chỉ hỏi. Chọn quyền Sửa code để dùng agent này.", agent = agent.display_name());
+    if agent.headless_args(&prompt).is_none() { return Err(unsupported()); }
     if !std::path::Path::new(&cwd).is_dir() {
-        return Err(format!("Thư mục không tồn tại: {cwd}").into());
+        return Err(app_err!("task.missingDir", "Thư mục không tồn tại: {path}", path = &cwd));
     }
     let bin = tauri::async_runtime::spawn_blocking(move || env::which(agent.binary()))
         .await
         .map_err(|e| e.to_string())?
-        .ok_or_else(|| format!("Không tìm thấy `{}` trong PATH.", agent.binary()))?;
+        .ok_or_else(|| app_err!("task.binaryMissing", "Không tìm thấy `{binary}` trong PATH.", binary = agent.binary()))?;
 
     let (mut args, input) = agent.headless_invocation(&prompt, &bin).ok_or_else(unsupported)?;
     // The next question of a conversation continues the CLI's session, if it was this agent's.
@@ -229,7 +232,7 @@ pub async fn start_agent(
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     env::isolate(&mut command);
-    let mut child = command.spawn().map_err(|e| format!("Không chạy được {}: {e}", bin.display()))?;
+    let mut child = command.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = bin.display(), detail = e))?;
     let run_id = uuid::Uuid::new_v4().to_string();
     let registration = crate::system::resources::Registration::new(child.id(), crate::system::resources::Owner::Run(run_id.clone()));
     // A live session keeps stdin open and writes each question as it comes.
@@ -239,7 +242,7 @@ pub async fn start_agent(
         let _ = tx.send(text);
         if live {
             let session = Arc::new(HeadlessSession { agent, input: Mutex::new(Some(tx)), busy: AtomicBool::new(true), generation: AtomicU64::new(0) });
-            app.state::<HeadlessSessions>().0.lock().map_err(|e| e.to_string())?.insert(run_id.clone(), session);
+            app.state::<HeadlessSessions>().0.lock().map_err(|_| super::sessions_unreadable())?.insert(run_id.clone(), session);
         } else {
             drop(tx);
         }
@@ -253,12 +256,12 @@ pub async fn start_agent(
     }
     let pid = child.id();
 
-    let stdout = child.stdout.take().ok_or("Không đọc được stdout")?;
-    let stderr = child.stderr.take().ok_or("Không đọc được stderr")?;
+    let stdout = child.stdout.take().ok_or_else(|| app_err!("task.outputUnreadable", "Không đọc được {stream}", stream = "stdout"))?;
+    let stderr = child.stderr.take().ok_or_else(|| app_err!("task.outputUnreadable", "Không đọc được {stream}", stream = "stderr"))?;
     let (stop_tx, stop_rx) = oneshot::channel::<()>();
     runs.0
         .lock()
-        .map_err(|e| e.to_string())?
+        .map_err(|_| super::sessions_unreadable())?
         .insert(run_id.clone(), stop_tx);
 
     log_store_error(app.state::<Store>().insert_run(&NewRun {
@@ -384,16 +387,16 @@ pub fn stop_agent(runs: State<'_, Runs>, delegations: State<'_, std::sync::Arc<c
     // Stopping an agent stops the agents it delegated to as well.
     for d in delegations.of_parent(&run_id).into_iter().filter(|d| d.active()) {
         if let Some(child) = &d.child {
-            if let Some(tx) = runs.0.lock().map_err(|e| e.to_string())?.remove(child) { let _ = tx.send(()); }
+            if let Some(tx) = runs.0.lock().map_err(|_| super::sessions_unreadable())?.remove(child) { let _ = tx.send(()); }
         }
     }
-    let sender = runs.0.lock().map_err(|e| e.to_string())?.remove(&run_id);
+    let sender = runs.0.lock().map_err(|_| super::sessions_unreadable())?.remove(&run_id);
     match sender {
         Some(tx) => {
             let _ = tx.send(());
             Ok(())
         }
-        None => Err("Lượt chạy này đã kết thúc.".into()),
+        None => Err(run_ended()),
     }
 }
 
@@ -490,7 +493,7 @@ mod tests {
         session.ask("hai", || {}).unwrap();
         let line: serde_json::Value = serde_json::from_str(rx.try_recv().unwrap().trim()).unwrap();
         assert_eq!(line["message"]["content"], "hai");
-        assert!(session.ask("ba", || {}).is_err());
+        assert_eq!(session.ask("ba", || {}).unwrap_err().code, "task.agentBusy");
     }
 
     #[test]

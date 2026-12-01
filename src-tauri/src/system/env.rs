@@ -205,14 +205,14 @@ pub async fn kill_tree(pid: u32) {
 }
 
 /// A subfolder an agent works from. It is where the agent starts, not a fence.
-pub fn scoped_dir(base: &std::path::Path, scope: Option<&str>) -> Result<PathBuf, String> {
+pub fn scoped_dir(base: &std::path::Path, scope: Option<&str>) -> Result<PathBuf, crate::AppError> {
     let Some(scope) = scope.filter(|s| !s.is_empty()) else { return Ok(base.to_path_buf()); };
     let relative = std::path::Path::new(scope);
     if relative.is_absolute() || relative.components().any(|c| !matches!(c, std::path::Component::Normal(_))) {
-        return Err(format!("Thư mục không hợp lệ: {scope}"));
+        return Err(app_err!("system.invalidScope", "Thư mục không hợp lệ: {scope}", scope = scope));
     }
     let dir = base.join(relative);
-    if !dir.is_dir() { return Err(format!("Thư mục {scope} không có ở đây. Nếu nó chưa được commit thì bản nháp chưa có nó.")); }
+    if !dir.is_dir() { return Err(app_err!("system.scopeMissing", "Thư mục {scope} không có ở đây. Nếu nó chưa được commit thì bản nháp chưa có nó.", scope = scope)); }
     Ok(dir)
 }
 
@@ -337,9 +337,11 @@ mod tests {
         assert_eq!(super::scoped_dir(&base, Some("")).unwrap(), base);
         assert_eq!(super::scoped_dir(&base, Some("goi/api")).unwrap(), base.join("goi/api"));
         for bad in ["../x", "goi/../..", "/tmp", "./goi"] {
-            assert!(super::scoped_dir(&base, Some(bad)).unwrap_err().contains("không hợp lệ"), "{bad}");
+            assert_eq!(super::scoped_dir(&base, Some(bad)).unwrap_err().code, "system.invalidScope", "{bad}");
         }
-        assert!(super::scoped_dir(&base, Some("khong-co")).unwrap_err().contains("chưa được commit"));
+        let missing = super::scoped_dir(&base, Some("khong-co")).unwrap_err();
+        assert_eq!(missing.code, "system.scopeMissing");
+        assert!(missing.message.contains("chưa được commit"));
         fs::remove_dir_all(base).unwrap();
     }
 

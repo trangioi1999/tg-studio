@@ -123,14 +123,16 @@ fn group_processes(processes: &[ProcStat], registry: &HashMap<u32, Owner>, app: 
     (groups, webview)
 }
 
-fn registry_snapshot() -> Result<HashMap<u32, Owner>, String> {
-    REGISTRY.lock().map(|r| r.clone()).map_err(|e| format!("Không đọc được sổ tiến trình: {e}"))
+fn registry_snapshot() -> Result<HashMap<u32, Owner>, AppError> {
+    REGISTRY.lock().map(|r| r.clone()).map_err(|e| app_err!("system.registryUnreadable", "Không đọc được sổ tiến trình: {detail}", detail = e))
 }
 
-fn sample() -> Result<Vec<ProcStat>, String> {
-    let mut slot = SYSTEM.lock().map_err(|e| format!("Không đo được tài nguyên: {e}"))?;
+fn not_measured(e: impl std::fmt::Display) -> AppError { app_err!("system.resourcesUnreadable", "Không đo được tài nguyên: {detail}", detail = e) }
+
+fn sample() -> Result<Vec<ProcStat>, AppError> {
+    let mut slot = SYSTEM.lock().map_err(not_measured)?;
     let first = slot.is_none();
-    if first { *slot = Some(System::new().map_err(|e| format!("Không đo được tài nguyên: {e}"))?); }
+    if first { *slot = Some(System::new().map_err(not_measured)?); }
     let system = slot.as_mut().expect("đã khởi tạo bộ đo");
     system.refresh_processes_specifics(ProcessesToUpdate::All, true, ProcessRefreshKind::nothing().without_tasks().with_cpu().with_memory());
     Ok(system.processes().iter().map(|(pid, p)| ProcStat {
@@ -150,12 +152,12 @@ pub async fn resource_usage() -> Result<ResourceReport, AppError> {
             cores: std::thread::available_parallelism().map(usize::from).unwrap_or(1), groups,
             webview: webview && !cfg!(target_os = "macos"),
         })
-    }).await.map_err(|e| format!("Không đo được tài nguyên: {e}"))?;
+    }).await.map_err(not_measured)?;
     if let Err(e) = &result { eprintln!("{e}"); }
     result
 }
 
-fn validate_kill(pid: u32, processes: &[ProcStat], registry: &HashMap<u32, Owner>, app: u32) -> Result<(), String> {
+fn validate_kill(pid: u32, processes: &[ProcStat], registry: &HashMap<u32, Owner>, app: u32) -> Result<(), AppError> {
     let parents: HashMap<_, _> = processes.iter().map(|p| (p.pid, p.parent)).collect();
     let descendant = |child: u32, ancestor: u32| {
         let mut current = Some(child);
@@ -168,12 +170,12 @@ fn validate_kill(pid: u32, processes: &[ProcStat], registry: &HashMap<u32, Owner
         false
     };
     if pid == app || !parents.contains_key(&pid) || !descendant(pid, app) {
-        return Err("Chỉ được dừng tiến trình con của ứng dụng trong nhóm Khác.".into());
+        return Err(app_err!("system.killNotChild", "Chỉ được dừng tiến trình con của ứng dụng trong nhóm Khác."));
     }
     let (groups, _) = group_processes(processes, registry, app);
     let protected: Vec<_> = groups.iter().filter(|g| g.kind != "other").flat_map(|g| g.processes.iter()).collect();
     if protected.iter().any(|p| p.pid == pid || descendant(p.pid, pid)) {
-        return Err("Không được dừng tiến trình của ứng dụng, WebView hoặc phiên agent đang mở.".into());
+        return Err(app_err!("system.killProtected", "Không được dừng tiến trình của ứng dụng, WebView hoặc phiên agent đang mở."));
     }
     Ok(())
 }
@@ -183,7 +185,7 @@ pub async fn kill_process(pid: u32) -> Result<(), AppError> {
     tauri::async_runtime::spawn_blocking(move || {
         let processes = sample()?;
         validate_kill(pid, &processes, &registry_snapshot()?, std::process::id())
-    }).await.map_err(|e| format!("Không kiểm tra được tiến trình: {e}"))??;
+    }).await.map_err(|e| app_err!("system.killCheckFailed", "Không kiểm tra được tiến trình: {detail}", detail = e))??;
     crate::system::env::kill_tree(pid).await;
     Ok(())
 }
@@ -206,8 +208,9 @@ mod tests {
         assert_eq!(groups[1].kind, "terminal");
         assert_eq!(groups[1].run_id.as_deref(), Some("thread"));
         assert_eq!(groups[1].processes.iter().map(|p| p.pid).collect::<Vec<_>>(), vec![2, 3]);
-        assert!(validate_kill(2, &processes, &registry, 1).is_err());
+        assert_eq!(validate_kill(2, &processes, &registry, 1).unwrap_err().code, "system.killProtected");
         assert!(validate_kill(3, &processes, &registry, 1).is_err());
+        assert_eq!(validate_kill(9, &processes, &registry, 1).unwrap_err().code, "system.killNotChild");
     }
     #[test]
     fn groups_trees_once_and_ignores_dead_roots() {

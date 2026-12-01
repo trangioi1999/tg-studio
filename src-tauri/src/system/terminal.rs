@@ -55,15 +55,15 @@ pub fn shell_for(os_is_windows: bool, shell_env: Option<String>, has_pwsh: bool)
     }
 }
 
-fn size(cols: u16, rows: u16) -> Result<PtySize, String> {
-    if cols == 0 || rows == 0 { return Err("Kích thước terminal phải lớn hơn 0.".into()); }
+fn size(cols: u16, rows: u16) -> Result<PtySize, AppError> {
+    if cols == 0 || rows == 0 { return Err(app_err!("system.terminalSizeInvalid", "Kích thước terminal phải lớn hơn 0.")); }
     Ok(PtySize { cols, rows, pixel_width: 0, pixel_height: 0 })
 }
 
 impl Terminals {
     pub fn open(&self, key: &str, cwd: &Path, cols: u16, rows: u16,
         on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
-    ) -> Result<TerminalInfo, String> {
+    ) -> Result<TerminalInfo, AppError> {
         let (program, args) = shell_for(cfg!(windows), std::env::var("SHELL").ok(), cfg!(windows) && env::which("pwsh.exe").is_some());
         self.open_with(key, cwd, cols, rows, &program, &args, on_output, on_exit)
     }
@@ -71,23 +71,23 @@ impl Terminals {
     #[allow(clippy::too_many_arguments)]
     fn open_with(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String],
         on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
-    ) -> Result<TerminalInfo, String> {
-        let mut sessions = self.0.lock().map_err(|e| format!("Không mở được terminal: {e}"))?;
+    ) -> Result<TerminalInfo, AppError> {
+        let mut sessions = self.0.lock().map_err(open_failed)?;
         if let Some(session) = sessions.get(key) {
             return Ok(TerminalInfo { fresh: false, ..session.info.clone() });
         }
-        if !cwd.is_dir() { return Err(format!("Thư mục không còn: {}", cwd.display())); }
+        if !cwd.is_dir() { return Err(app_err!("system.terminalDirGone", "Thư mục không còn: {path}", path = cwd.display())); }
         let pair = portable_pty::native_pty_system().openpty(size(cols, rows)?)
-            .map_err(|e| format!("Không tạo được terminal: {e}"))?;
-        let mut reader = pair.master.try_clone_reader().map_err(|e| format!("Không đọc được terminal: {e}"))?;
-        let writer = pair.master.take_writer().map_err(|e| format!("Không ghi được terminal: {e}"))?;
+            .map_err(|e| app_err!("system.terminalCreateFailed", "Không tạo được terminal: {detail}", detail = e))?;
+        let mut reader = pair.master.try_clone_reader().map_err(|e| app_err!("system.terminalReadFailed", "Không đọc được terminal: {detail}", detail = e))?;
+        let writer = pair.master.take_writer().map_err(write_failed)?;
         let resolved = env::which(program).unwrap_or_else(|| program.into());
         let mut command = CommandBuilder::new(resolved);
         command.args(args);
         command.cwd(cwd);
         command.env("PATH", env::login_path());
         command.env("TERM", "xterm-256color");
-        let mut child = pair.slave.spawn_command(command).map_err(|e| format!("Không mở được shell: {e}"))?;
+        let mut child = pair.slave.spawn_command(command).map_err(|e| app_err!("system.shellFailed", "Không mở được shell: {detail}", detail = e))?;
         drop(pair.slave);
         let registration = resources::Registration::new(child.process_id(), Owner::Terminal(key.into()));
         let info = TerminalInfo { id: uuid::Uuid::new_v4().to_string(), shell: Path::new(program).file_name().unwrap_or_default().to_string_lossy().into_owned(), cwd: cwd.to_string_lossy().into_owned(), fresh: true };
@@ -125,29 +125,34 @@ impl Terminals {
         Ok(info)
     }
 
-    pub fn write(&self, id: &str, data: &str) -> Result<(), String> {
-        let mut sessions = self.0.lock().map_err(|e| format!("Không ghi được terminal: {e}"))?;
-        let session = sessions.values_mut().find(|s| s.info.id == id).ok_or("Terminal đã đóng.")?;
-        session.writer.write_all(data.as_bytes()).and_then(|_| session.writer.flush()).map_err(|e| format!("Không ghi được terminal: {e}"))
+    pub fn write(&self, id: &str, data: &str) -> Result<(), AppError> {
+        let mut sessions = self.0.lock().map_err(write_failed)?;
+        let session = sessions.values_mut().find(|s| s.info.id == id).ok_or_else(closed)?;
+        session.writer.write_all(data.as_bytes()).and_then(|_| session.writer.flush()).map_err(write_failed)
     }
 
-    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), String> {
-        let sessions = self.0.lock().map_err(|e| format!("Không đổi được kích thước terminal: {e}"))?;
-        let session = sessions.values().find(|s| s.info.id == id).ok_or("Terminal đã đóng.")?;
-        session.master.resize(size(cols, rows)?).map_err(|e| format!("Không đổi được kích thước terminal: {e}"))
+    pub fn resize(&self, id: &str, cols: u16, rows: u16) -> Result<(), AppError> {
+        let resize_failed = |e: &dyn std::fmt::Display| app_err!("system.terminalResizeFailed", "Không đổi được kích thước terminal: {detail}", detail = e);
+        let sessions = self.0.lock().map_err(|e| resize_failed(&e))?;
+        let session = sessions.values().find(|s| s.info.id == id).ok_or_else(closed)?;
+        session.master.resize(size(cols, rows)?).map_err(|e| resize_failed(&e))
     }
 
-    pub fn close(&self, id: &str) -> Result<(), String> {
-        let mut sessions = self.0.lock().map_err(|e| format!("Không đóng được terminal: {e}"))?;
+    pub fn close(&self, id: &str) -> Result<(), AppError> {
+        let mut sessions = self.0.lock().map_err(|e| app_err!("system.terminalCloseFailed", "Không đóng được terminal: {detail}", detail = e))?;
         let key = sessions.iter().find(|(_, s)| s.info.id == id).map(|(key, _)| key.clone());
         if let Some(key) = key {
             // Keep the entry if kill fails, so closing can be retried.
-            sessions.get_mut(&key).unwrap().kill().map_err(|e| format!("Không dừng được terminal: {e}"))?;
+            sessions.get_mut(&key).unwrap().kill().map_err(|e| app_err!("system.terminalStopFailed", "Không dừng được terminal: {detail}", detail = e))?;
             sessions.remove(&key);
         }
         Ok(())
     }
 }
+
+fn open_failed(e: impl std::fmt::Display) -> AppError { app_err!("system.terminalOpenFailed", "Không mở được terminal: {detail}", detail = e) }
+fn write_failed(e: impl std::fmt::Display) -> AppError { app_err!("system.terminalWriteFailed", "Không ghi được terminal: {detail}", detail = e) }
+fn closed() -> AppError { app_err!("system.terminalClosed", "Terminal đã đóng.") }
 
 impl Drop for Terminals {
     fn drop(&mut self) {
@@ -187,7 +192,7 @@ struct Exit { id: String, code: Option<i32> }
 pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: String, cols: u16, rows: u16) -> Result<TerminalInfo, AppError> {
     // Hold this gate until open returns its id: even immediate output/exit gets the correct id.
     let id = Arc::new(Mutex::new(String::new()));
-    let mut assigned = id.lock().map_err(|e| format!("Không mở được terminal: {e}"))?;
+    let mut assigned = id.lock().map_err(open_failed)?;
     let output_id = id.clone();
     let exit_id = id.clone();
     let output_app = app.clone();
@@ -203,11 +208,11 @@ pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: 
 }
 
 #[tauri::command]
-pub fn terminal_write(state: State<Terminals>, id: String, data: String) -> Result<(), AppError> { state.write(&id, &data).map_err(AppError::from) }
+pub fn terminal_write(state: State<Terminals>, id: String, data: String) -> Result<(), AppError> { state.write(&id, &data) }
 #[tauri::command]
-pub fn terminal_resize(state: State<Terminals>, id: String, cols: u16, rows: u16) -> Result<(), AppError> { state.resize(&id, cols, rows).map_err(AppError::from) }
+pub fn terminal_resize(state: State<Terminals>, id: String, cols: u16, rows: u16) -> Result<(), AppError> { state.resize(&id, cols, rows) }
 #[tauri::command]
-pub fn terminal_close(state: State<Terminals>, id: String) -> Result<(), AppError> { state.close(&id).map_err(AppError::from) }
+pub fn terminal_close(state: State<Terminals>, id: String) -> Result<(), AppError> { state.close(&id) }
 
 #[cfg(test)]
 mod tests {
@@ -249,7 +254,14 @@ mod tests {
     fn open_missing_dir_errors() {
         let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
         let result = Terminals::default().open("missing", &path, 80, 24, |_| {}, |_| {});
-        assert_eq!(result.err().unwrap(), format!("Thư mục không còn: {}", path.display()));
+        let error = result.err().unwrap();
+        assert_eq!(error.code, "system.terminalDirGone");
+        assert_eq!(error.message, format!("Thư mục không còn: {}", path.display()));
+        let terminals = Terminals::default();
+        assert_eq!(terminals.write("none", "x").unwrap_err().code, "system.terminalClosed");
+        assert_eq!(terminals.resize("none", 80, 24).unwrap_err().code, "system.terminalClosed");
+        assert!(terminals.close("none").is_ok());
+        assert_eq!(size(0, 24).unwrap_err().code, "system.terminalSizeInvalid");
     }
 
     #[cfg(unix)]

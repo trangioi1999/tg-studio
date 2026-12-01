@@ -78,7 +78,7 @@ pub enum Approval { #[default] Ask, Auto, Deny }
 fn cancelled() -> Value { json!({"outcome":{"outcome":"cancelled"}}) }
 fn selected(option: &str) -> Value { json!({"outcome":{"outcome":"selected","optionId":option}}) }
 impl TaskSession {
-    pub fn new(run_id:&str, agent:AgentKind, root:&Path, sink:Arc<dyn EventSink>, rules:Arc<dyn RuleMemory>) -> Result<Self,String> {
+    pub fn new(run_id:&str, agent:AgentKind, root:&Path, sink:Arc<dyn EventSink>, rules:Arc<dyn RuleMemory>) -> Result<Self,crate::AppError> {
         let sandbox = Arc::new(Sandbox::new(root)?);
         Ok(Self {run_id:run_id.into(),agent,cwd:root.to_path_buf(),sink,rules,terminals:Terminals::new(sandbox.clone()),sandbox,permissions:Mutex::default(),events:Mutex::default(),events_idle:tokio::sync::Notify::new(),operation_gate:Arc::new(tokio::sync::Mutex::new(false)),last_cost:Mutex::new(None),totals:Mutex::default(),cost_base:Mutex::new(0.0),muted:AtomicBool::new(false),busy:AtomicBool::new(false),approval:Mutex::new(Approval::Ask),throwaway:AtomicBool::new(false),mode_hook:Mutex::new(None),context_hook:Mutex::new(None),reply:Mutex::default(),subagents:Mutex::default(),turn_seq:AtomicU64::new(0),kiro:Mutex::default(),kiro_seen:Mutex::default(),turn_chars:AtomicU64::new(0),progress_at:Mutex::new(None),real_progress:AtomicBool::new(false),rich_context:AtomicBool::new(false)})
     }
@@ -140,10 +140,10 @@ impl TaskSession {
             }
         }
     }
-    pub fn respond_permission(&self, request_id:&str, option_id:&str, always:bool)->Result<(),String> {
+    pub fn respond_permission(&self, request_id:&str, option_id:&str, always:bool)->Result<(),crate::AppError> {
         let mut permissions = self.permissions.lock().unwrap();
-        let pending = permissions.pending.get(request_id).ok_or("Yêu cầu duyệt đã kết thúc.")?;
-        let option = pending.options.iter().find(|o|o["optionId"] == option_id).ok_or("Lựa chọn không hợp lệ.")?;
+        let pending = permissions.pending.get(request_id).ok_or_else(|| app_err!("task.permissionEnded", "Yêu cầu duyệt đã kết thúc."))?;
+        let option = pending.options.iter().find(|o|o["optionId"] == option_id).ok_or_else(|| app_err!("task.invalidOption", "Lựa chọn không hợp lệ."))?;
         if always && matches!(option["kind"].as_str(), Some("allow_once" | "allow_always")) {
             let tool = policy::tool_info(&pending.tool);
             if tool.kind == "execute" {
@@ -1030,12 +1030,12 @@ mod tests {
         let turn = tokio::spawn(prompt(client));
         let id=wait_permission(&sink).await;
         assert!(!turn.is_finished());
-        assert!(session.respond_permission(&id,"invalid",true).is_err());
+        assert_eq!(session.respond_permission(&id,"invalid",true).unwrap_err().code,"task.invalidOption");
         assert!(session.rules.rules().unwrap().is_empty());
         session.respond_permission(&id,"allow",true).unwrap();
         assert_eq!(session.rules.rules().unwrap(),vec!["npm test *"]);
         assert_eq!(turn.await.unwrap().unwrap(),"end_turn");
-        assert!(session.respond_permission(&id,"allow",true).is_err());
+        assert_eq!(session.respond_permission(&id,"allow",true).unwrap_err().code,"task.permissionEnded");
         assert!(log.lock().unwrap().iter().any(|v|v["result"] == selected("allow")));
         assert!(sink.0.lock().unwrap().iter().any(|ev|ev.kind == "message"));
         session.finish().await;
