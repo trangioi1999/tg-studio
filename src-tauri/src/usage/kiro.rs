@@ -123,27 +123,27 @@ pub fn parse_usage_text(raw: &str, now: DateTime<Local>) -> Option<Vec<LimitWind
 }
 
 /** Why a report gave no numbers, in words for the status bar's tooltip. */
-pub fn usage_problem(raw: &str) -> String {
+pub fn usage_problem(raw: &str) -> AppError {
     let text = strip_ansi(raw);
     let lower = text.to_lowercase();
     if lower.contains("not logged in") || lower.contains("kiro-cli login") {
-        return "Kiro CLI báo chưa đăng nhập. Chạy kiro-cli login trong terminal.".into();
+        return app_err!("usage.kiroNotLoggedIn", "Kiro CLI báo chưa đăng nhập. Chạy kiro-cli login trong terminal.");
     }
     let tail: Vec<&str> = text.lines().map(str::trim).filter(|l| !l.is_empty()).rev().take(3).collect();
-    if tail.is_empty() { return "Lệnh /usage của Kiro không in ra gì.".into(); }
+    if tail.is_empty() { return app_err!("usage.kiroNoOutput", "Lệnh /usage của Kiro không in ra gì."); }
     let tail: Vec<&str> = tail.into_iter().rev().collect();
-    format!("Lệnh /usage của Kiro không có số credit. Kiro in ra: {}", tail.join(" · "))
+    app_err!("usage.kiroNoCredits", "Lệnh /usage của Kiro không có số credit. Kiro in ra: {output}", output = tail.join(" · "))
 }
 
-fn saved_limits(store: &Store) -> Result<Option<AccountLimits>, String> {
+fn saved_limits(store: &Store) -> Result<Option<AccountLimits>, AppError> {
     store.all_limits()
         .map(|limits| limits.into_iter().find(|limits| limits.agent == AgentKind::Kiro))
-        .map_err(|e| format!("Không đọc được hạn mức Kiro đã lưu: {e}"))
+        .map_err(|e| app_err!("usage.limitsUnreadable", "Không đọc được hạn mức {agent} đã lưu: {detail}", agent = "Kiro", detail = e))
 }
 
-async fn usage_report(kiro: &std::path::Path, v2: bool) -> Result<String, String> {
+async fn usage_report(kiro: &std::path::Path, v2: bool) -> Result<String, AppError> {
     let dir = std::env::temp_dir().join("tg-studio-usage");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Không tạo được thư mục tạm {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| app_err!("usage.tempDirFailed", "Không tạo được thư mục tạm {path}: {detail}", path = dir.display(), detail = e))?;
     let mut command = env::command(kiro);
     command.args(["chat", "--no-interactive", "/usage"]);
     if v2 { command.arg("--v2"); }
@@ -152,8 +152,8 @@ async fn usage_report(kiro: &std::path::Path, v2: bool) -> Result<String, String
     // Kiro waits for the user's MCP servers before it answers (up to its
     // mcp.noInteractiveTimeout), so this can take a while.
     let output = tokio::time::timeout(Duration::from_secs(120), command.output()).await
-        .map_err(|_| "Đọc hạn mức Kiro quá 2 phút; đã dừng. Kiro có thể đang chờ MCP server (xem q settings mcp.noInteractiveTimeout).".to_string())?
-        .map_err(|e| format!("Không chạy được lệnh đọc hạn mức Kiro: {e}"))?;
+        .map_err(|_| app_err!("usage.kiroTimeout", "Đọc hạn mức Kiro quá 2 phút; đã dừng. Kiro có thể đang chờ MCP server (xem q settings mcp.noInteractiveTimeout)."))?
+        .map_err(|e| app_err!("usage.limitsCommandFailed", "Không chạy được lệnh đọc hạn mức {agent}: {detail}", agent = "Kiro", detail = e))?;
     Ok(format!("{}\n{}", String::from_utf8_lossy(&output.stdout), String::from_utf8_lossy(&output.stderr)))
 }
 
@@ -161,7 +161,7 @@ async fn usage_report(kiro: &std::path::Path, v2: bool) -> Result<String, String
 #[tauri::command]
 pub async fn refresh_kiro_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, AppError> {
     let mut last = LAST_REFRESH.lock().await;
-    if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) { return saved_limits(&store).map_err(AppError::from); }
+    if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) { return saved_limits(&store); }
     let Some(kiro) = env::which("kiro-cli") else { return Ok(None); };
     *last = Some(Instant::now());
     let now = Local::now();
@@ -170,10 +170,10 @@ pub async fn refresh_kiro_limits(store: State<'_, Store>) -> Result<Option<Accou
     if parse_usage_text(&report, now).is_none() && report.contains("--v2") {
         report = usage_report(&kiro, false).await?;
     }
-    let Some(windows) = parse_usage_text(&report, now) else { return Err(usage_problem(&report).into()); };
-    let now_ms = u64::try_from(now.timestamp_millis()).map_err(|_| "Đồng hồ hệ thống không hợp lệ.".to_string())?;
-    store.set_limits(AgentKind::Kiro, &windows, now_ms).map_err(|e| format!("Không lưu được hạn mức Kiro: {e}"))?;
-    saved_limits(&store).map_err(AppError::from)
+    let Some(windows) = parse_usage_text(&report, now) else { return Err(usage_problem(&report)); };
+    let now_ms = u64::try_from(now.timestamp_millis()).map_err(|_| app_err!("usage.badClock", "Đồng hồ hệ thống không hợp lệ."))?;
+    store.set_limits(AgentKind::Kiro, &windows, now_ms).map_err(|e| app_err!("usage.limitsNotSaved", "Không lưu được hạn mức {agent}: {detail}", agent = "Kiro", detail = e))?;
+    saved_limits(&store)
 }
 
 #[cfg(test)]
@@ -223,9 +223,11 @@ mod tests {
 
     #[test]
     fn a_report_without_numbers_says_what_kiro_printed() {
-        assert!(usage_problem("error: unexpected argument '--v2' found\n\nUsage: kiro-cli chat [OPTIONS]").contains("unexpected argument"));
-        assert!(usage_problem("You are not logged in").contains("chưa đăng nhập"));
-        assert_eq!(usage_problem("  \n"), "Lệnh /usage của Kiro không in ra gì.");
+        let flag = usage_problem("error: unexpected argument '--v2' found\n\nUsage: kiro-cli chat [OPTIONS]");
+        assert_eq!(flag.code, "usage.kiroNoCredits");
+        assert!(flag.message.contains("unexpected argument"));
+        assert_eq!(usage_problem("You are not logged in").code, "usage.kiroNotLoggedIn");
+        assert_eq!(usage_problem("  \n").message, "Lệnh /usage của Kiro không in ra gì.");
     }
 
     #[test]

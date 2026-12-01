@@ -1,5 +1,5 @@
 import type { AppError } from '../../core/protocol';
-import { tryT } from '../../i18n/translate';
+import { t, tryT } from '../../i18n/translate';
 
 function isAppError(e: unknown): e is AppError {
   return !!e && typeof e === 'object' && typeof (e as AppError).code === 'string' && typeof (e as AppError).message === 'string';
@@ -7,11 +7,22 @@ function isAppError(e: unknown): e is AppError {
 
 /** Translated text of an error; falls back to the core's message when the code has no key. */
 export function errorText(e: unknown): string {
-  if (isAppError(e)) return (e.code !== 'unknown' && tryT(`err.${e.code}`, e.params ?? {})) || e.message;
+  if (isAppError(e)) {
+    const text = e.code !== 'unknown' && tryT(`err.${e.code}`, e.params ?? {});
+    return text ? text + adapterLog(e.params) : e.message;
+  }
   if (e instanceof Error) return e.message;
   if (typeof e === 'string') return e;
   if (e && typeof e === 'object' && typeof (e as { message?: unknown }).message === 'string') return (e as { message: string }).message;
   return e && typeof e === 'object' ? json(e) : String(e);
+}
+
+/** An adapter that failed to open hands its last log lines (`params.log`, Rust `with_adapter_log`). */
+function adapterLog(params: AppError['params'] | undefined): string {
+  const log = params?.['log'];
+  if (typeof log !== 'string' || !log) return '';
+  const hint = params?.['hint'] === 'claudeExe' ? `\n\n${t('common.claudeExeHint')}` : '';
+  return `${hint}\n\n${t('common.adapterLog')}\n${log}`;
 }
 
 /** Anything else rejected as an object: its JSON, never `[object Object]`. */

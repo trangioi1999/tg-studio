@@ -113,7 +113,7 @@ pub async fn diagnostics(app: AppHandle, store: State<'_, Store>) -> Result<Valu
     report["os"] = json!({ "family": std::env::consts::OS, "arch": std::env::consts::ARCH });
     report["generatedAt"] = json!(crate::system::clock::now_ms());
     report["dataDir"] = json!(app.path().app_data_dir().ok().map(|p| tilde(&p.to_string_lossy(), &home)));
-    report["agents"] = serde_json::to_value(detect::detect_agents().await).map_err(|e| e.to_string())?;
+    report["agents"] = serde_json::to_value(detect::detect_agents().await).map_err(|e| app_err!("system.diagnosticsFailed", "Không tạo được gói chẩn đoán: {detail}", detail = e))?;
     // Why an agent is not found is almost always the PATH. The home folder is shortened to ~.
     let tilde = |p: &str| if !home.is_empty() && p.starts_with(&home) { format!("~{}", &p[home.len()..]) } else { p.to_string() };
     let source = crate::system::env::path_source();

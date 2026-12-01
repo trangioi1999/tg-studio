@@ -362,7 +362,7 @@ export class MockBackend extends AgentBackend {
   async acceptAll(runId: string): Promise<number> {
     const task = this.task(runId);
     if (this.runs.get(runId)?.active) throw appError('task.busyAccept', 'Agent vẫn đang chạy. Hãy chờ agent xong rồi mới dùng bản này.');
-    if (!task.files.length) throw appError('unknown', 'Không còn thay đổi nào để áp dụng.');
+    if (!task.files.length) throw appError('workspace.nothingToApply', 'Không còn thay đổi nào để áp dụng.');
     const count = task.files.length;
     task.accepted += task.files.reduce((n, f) => n + f.hunks.length, 0);
     for (const f of task.files) task.staged.add(f.path);
@@ -373,7 +373,7 @@ export class MockBackend extends AgentBackend {
   async commitAccepted(runId: string, message: string): Promise<string> {
     const task = this.task(runId);
     if (!task.accepted) throw appError('unknown', 'Chưa có thay đổi nào được chấp nhận để commit.');
-    if (!message.trim()) throw appError('unknown', 'Cần nhập nội dung commit.');
+    if (!message.trim()) throw appError('workspace.emptyCommitMessage', 'Hãy nhập nội dung commit.');
     task.accepted = 0;
     task.staged.clear();
     return 'abc1234def5678';
@@ -388,7 +388,7 @@ export class MockBackend extends AgentBackend {
     if (this.runs.get(runId)?.active) throw appError('task.busyRevert', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới hoàn tác.');
     const task = this.task(runId);
     const missing = paths.find((p) => !task.files.some((f) => f.path === p));
-    if (missing) throw appError('unknown', `${missing} không còn trong thay đổi của agent; hãy tải lại.`);
+    if (missing) throw appError('workspace.notPendingAnymore', `${missing} không còn trong thay đổi của agent; hãy tải lại.`, { path: missing });
     task.files = task.files.filter((f) => !paths.includes(f.path));
   }
 
@@ -424,8 +424,8 @@ export class MockBackend extends AgentBackend {
 
   async commitFiles(runId: string, paths: string[], message: string): Promise<string> {
     if (this.runs.get(runId)?.active) throw appError('task.busyCommit', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
-    if (!paths.length) throw appError('unknown', 'Chưa chọn tệp nào để commit.');
-    if (!message.trim()) throw appError('unknown', 'Hãy nhập nội dung commit.');
+    if (!paths.length) throw appError('workspace.noFilesToCommit', 'Chưa chọn tệp nào để commit.');
+    if (!message.trim()) throw appError('workspace.emptyCommitMessage', 'Hãy nhập nội dung commit.');
     const task = this.task(runId);
     task.files = task.files.filter((f) => !paths.includes(f.path));
     task.own = task.own.filter((f) => !paths.includes(f.path));
@@ -463,7 +463,7 @@ export class MockBackend extends AgentBackend {
   async writeFile(runId: string, path: string, content: string): Promise<void> {
     const task = this.task(runId);
     if (this.runs.get(runId)?.active) throw appError('task.busyEdit', 'Agent đang chạy. Hãy chờ agent xong rồi mới sửa tệp.');
-    if (!task.contents.has(path)) throw appError('unknown', `${path} không còn trong worktree.`);
+    if (!task.contents.has(path)) throw appError('workspace.fileGone', `${path} không còn trong worktree.`, { path });
     task.contents.set(path, content);
   }
 
@@ -573,7 +573,7 @@ export class MockBackend extends AgentBackend {
 
   async readAttachment(path: string): Promise<string> {
     const url = this.attached.get(path);
-    if (!url?.startsWith('data:image/')) throw appError('unknown', 'Không tìm thấy tệp đính kèm.');
+    if (!url?.startsWith('data:image/')) throw appError('system.attachmentMissing', 'Không tìm thấy tệp đính kèm.');
     return url;
   }
 
@@ -688,7 +688,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async addPrice(price: PriceRow): Promise<void> {
-    if ([price.input, price.cachedInput, price.output].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) throw appError('unknown', 'Giá phải là số không âm.');
+    if ([price.input, price.cachedInput, price.output].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) throw appError('usage.invalidPrice', 'Giá phải là số không âm.');
     this.prices = [...this.prices.filter((p) => !(p.agent === price.agent && p.fromMs === price.fromMs)), price];
   }
 
@@ -821,7 +821,7 @@ export class MockBackend extends AgentBackend {
 
   async terminalWrite(id: string, data: string): Promise<void> {
     const shell = [...this.shells.values()].find((s) => s.id === id);
-    if (!shell) throw appError('unknown', 'Terminal đã đóng.');
+    if (!shell) throw appError('system.terminalClosed', 'Terminal đã đóng.');
     const out = (text: string) => this.outputHandlers.forEach((h) => h(id, text));
     for (const ch of data) {
       if (ch === '\r') {

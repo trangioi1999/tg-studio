@@ -54,12 +54,12 @@ pub async fn latest_version() -> Result<LatestVersion, AppError> {
         .kill_on_drop(true)
         .output();
     let out = tokio::time::timeout(Duration::from_secs(15), run).await
-        .map_err(|_| "Không kết nối được GitHub để kiểm tra bản mới.".to_string())?
-        .map_err(|e| format!("Không chạy được Git: {e}"))?;
+        .map_err(|_| app_err!("system.versionOffline", "Không kết nối được GitHub để kiểm tra bản mới."))?
+        .map_err(|e| app_err!("system.versionGitFailed", "Không chạy được Git: {detail}", detail = e))?;
     if !out.status.success() {
-        return Err(format!("Không đọc được danh sách phiên bản: {}", String::from_utf8_lossy(&out.stderr).trim()).into());
+        return Err(app_err!("system.versionListFailed", "Không đọc được danh sách phiên bản: {detail}", detail = String::from_utf8_lossy(&out.stderr).trim().to_string()));
     }
-    let latest = newest(&String::from_utf8_lossy(&out.stdout)).ok_or("Chưa có phiên bản nào được phát hành.")?;
+    let latest = newest(&String::from_utf8_lossy(&out.stdout)).ok_or_else(|| app_err!("system.versionNone", "Chưa có phiên bản nào được phát hành."))?;
     Ok(compare(env!("CARGO_PKG_VERSION"), latest))
 }
 

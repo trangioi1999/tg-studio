@@ -34,6 +34,14 @@ describe('errorText', () => {
     expect(errorText({ message: 'y' })).toBe('y');
   });
 
+  it('adds the adapter log (and the claude.exe hint) after the translated text', () => {
+    setLang('en');
+    const e = appError('agents.probeTimeout', 'Claude không trả lời kịp.\n\nLog của adapter:\nboom', { agent: 'Claude', log: 'boom' });
+    expect(errorText(e)).toBe('Claude did not answer in time.\n\nAdapter log:\nboom');
+    expect(errorText({ ...e, params: { ...e.params, hint: 'claudeExe' } })).toContain('cannot find claude.exe');
+    expect(errorText(appError('agents.probeTimeout', 'x', { agent: 'Claude' }))).toBe('Claude did not answer in time.');
+  });
+
   it('never shows [object Object]', () => {
     for (const e of [{}, { code: 1 }, null, undefined, 3]) expect(errorText(e)).not.toContain('[object Object]');
   });

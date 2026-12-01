@@ -260,7 +260,7 @@ impl ClientHandler for Silent {
 pub async fn agent_options(agent: AgentKind, cwd: Option<String>) -> Result<AgentOptions, AppError> {
     probe_session(agent, cwd, Arc::new(Silent), |client, _| async move {
         parse(&client.config_options())
-    }).await.map_err(AppError::from)
+    }).await
 }
 
 struct CommandsHandler(std::sync::Mutex<Option<tokio::sync::oneshot::Sender<Value>>>);
@@ -282,7 +282,7 @@ pub async fn agent_commands(agent: AgentKind, cwd: Option<String>) -> Result<Vec
     let handler = Arc::new(CommandsHandler(std::sync::Mutex::new(Some(sender))));
     probe_session(agent, cwd, handler, move |_, dir| async move {
         wait_commands(agent, &dir, receiver).await
-    }).await.map_err(AppError::from)
+    }).await
 }
 
 async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::oneshot::Receiver<Value>) -> Vec<AgentCommand> {
@@ -294,16 +294,16 @@ async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::ones
 }
 
 /// Both probes share setup and cleanup, including failures; neither sends a prompt.
-async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, handler: Arc<dyn ClientHandler>, read: F) -> Result<T, String>
+async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, handler: Arc<dyn ClientHandler>, read: F) -> Result<T, AppError>
 where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output = T> {
-    let (program, args) = agent.acp_command(env::which).ok_or_else(|| format!("Không tìm thấy adapter cho {}.", agent.display_name()))?;
+    let (program, args) = agent.acp_command(env::which).ok_or_else(|| app_err!("agents.adapterMissing", "Không tìm thấy adapter cho {agent}.", agent = agent.display_name()))?;
     let dir = cwd.map(std::path::PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
     let mut process = env::command(&program);
     process.args(&args).current_dir(&dir).env("PATH", env::login_path())
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     env::isolate(&mut process);
     env::adapter_env(&mut process);
-    let mut child = process.spawn().map_err(|e| format!("Không chạy được {}: {e}", program.display()))?;
+    let mut child = process.spawn().map_err(|e| app_err!("agents.adapterSpawnFailed", "Không chạy được {program}: {detail}", program = program.display(), detail = e))?;
     let pid = child.id();
     // "Internal error" alone says nothing; the adapter's own log says why. Keep its tail.
     let stderr = child.stderr.take().expect("piped stderr");
@@ -323,12 +323,13 @@ where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output
     let timeout = setup_timeout(&program);
     let client = Arc::new(AcpClient::start_with_timeout(child.stdout.take().expect("piped stdout"), child.stdin.take().expect("piped stdin"), handler, timeout));
     let probe = async {
-        client.initialize().await?;
-        client.new_session(&dir, serde_json::json!([])).await?;
-        Ok::<_, String>(())
+        let failed = |e: String| app_err!("agents.probeFailed", "{detail}", detail = e);
+        client.initialize().await.map_err(failed)?;
+        client.new_session(&dir, serde_json::json!([])).await.map_err(failed)?;
+        Ok::<_, AppError>(())
     };
     let result = tokio::time::timeout(timeout + Duration::from_secs(5), probe).await
-        .unwrap_or_else(|_| Err(format!("{} không trả lời kịp.", agent.display_name())));
+        .unwrap_or_else(|_| Err(app_err!("agents.probeTimeout", "{agent} không trả lời kịp.", agent = agent.display_name())));
     let result = match result {
         Ok(()) => Ok(read(client.clone(), dir).await),
         Err(error) => Err(error),
@@ -339,7 +340,20 @@ where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output
     let _ = child.wait().await;
     collector.abort();
     let tail: Vec<String> = log.lock().unwrap().iter().cloned().collect();
-    result.map_err(|e| with_log(e, &tail))
+    result.map_err(|e| with_adapter_log(e, &tail))
+}
+
+/// `with_log` for the message; the UI gets the lines as `params.log` (and `params.hint`) and
+/// adds them after the translated text (`errorText`).
+fn with_adapter_log(mut error: AppError, tail: &[String]) -> AppError {
+    let lines: Vec<&str> = tail.iter().map(|l| l.trim()).filter(|l| !l.is_empty()).collect();
+    if lines.is_empty() { return error; }
+    if lines.iter().any(|l| l.contains("Claude native binary not found")) {
+        error.params.insert("hint".into(), "claudeExe".into());
+    }
+    error.params.insert("log".into(), lines.join("\n").into());
+    error.message = with_log(error.message, tail);
+    error
 }
 
 const STDERR_TAIL: usize = 12;
@@ -544,6 +558,17 @@ mod tests {
         assert_eq!(with_log("Lỗi".into(), &["  ".into(), "spawn claude ENOENT".into()]), "Lỗi\n\nLog của adapter:\nspawn claude ENOENT");
         let missing = with_log("Lỗi".into(), &["claude auth status failed: Claude native binary not found for win32-x64.".into()]);
         assert!(missing.contains("không tìm thấy claude.exe"), "{missing}");
+    }
+
+    #[test]
+    fn probe_errors_keep_their_code_and_hand_the_log_to_the_ui() {
+        let error = app_err!("agents.probeTimeout", "{agent} không trả lời kịp.", agent = "Claude");
+        assert_eq!(with_adapter_log(error.clone(), &[]), error);
+        let logged = with_adapter_log(error, &["  ".into(), "Claude native binary not found".into()]);
+        assert_eq!(logged.code, "agents.probeTimeout");
+        assert_eq!(logged.params["log"], "Claude native binary not found");
+        assert_eq!(logged.params["hint"], "claudeExe");
+        assert!(logged.message.starts_with("Claude không trả lời kịp.\n\nAdapter Claude"), "{}", logged.message);
     }
 
     #[test]

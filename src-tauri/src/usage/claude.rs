@@ -64,24 +64,24 @@ pub fn parse_usage_output(json: &str, now: DateTime<Local>) -> Option<Vec<LimitW
     parse_usage_text(value.get("result")?.as_str()?, now)
 }
 
-fn saved_limits(store: &Store) -> Result<Option<AccountLimits>, String> {
+fn saved_limits(store: &Store) -> Result<Option<AccountLimits>, AppError> {
     store.all_limits()
         .map(|limits| limits.into_iter().find(|limits| limits.agent == AgentKind::Claude))
-        .map_err(|e| format!("Không đọc được hạn mức Claude đã lưu: {e}"))
+        .map_err(|e| app_err!("usage.limitsUnreadable", "Không đọc được hạn mức {agent} đã lưu: {detail}", agent = "Claude", detail = e))
 }
 
 #[tauri::command]
 pub async fn refresh_claude_limits(store: State<'_, Store>) -> Result<Option<AccountLimits>, AppError> {
     let mut last = LAST_REFRESH.lock().await;
     if last.is_some_and(|at| at.elapsed() < Duration::from_secs(60)) {
-        return saved_limits(&store).map_err(AppError::from);
+        return saved_limits(&store);
     }
     let Some(claude) = env::which("claude") else { return Ok(None); };
     // Never the home folder: Claude looks around its working folder at startup, and macOS
     // then asks for Desktop, Documents, Downloads, Photos… on behalf of TG Studio. The
     // limits belong to the account, so an empty folder of our own is enough.
     let dir = std::env::temp_dir().join("tg-studio-usage");
-    std::fs::create_dir_all(&dir).map_err(|e| format!("Không tạo được thư mục tạm {}: {e}", dir.display()))?;
+    std::fs::create_dir_all(&dir).map_err(|e| app_err!("usage.tempDirFailed", "Không tạo được thư mục tạm {path}: {detail}", path = dir.display(), detail = e))?;
     let mut command = env::command(claude);
     // Not saved as a session: this runs every few minutes and would fill `claude --resume`.
     command.args(["-p", "/usage", "--output-format", "json", "--no-session-persistence"])
@@ -91,18 +91,18 @@ pub async fn refresh_claude_limits(store: State<'_, Store>) -> Result<Option<Acc
         .kill_on_drop(true);
     *last = Some(Instant::now());
     let output = tokio::time::timeout(Duration::from_secs(30), command.output()).await
-        .map_err(|_| "Đọc hạn mức Claude quá 30 giây; đã dừng tiến trình.".to_string())?
-        .map_err(|e| format!("Không chạy được lệnh đọc hạn mức Claude: {e}"))?;
+        .map_err(|_| app_err!("usage.claudeTimeout", "Đọc hạn mức Claude quá 30 giây; đã dừng tiến trình."))?
+        .map_err(|e| app_err!("usage.limitsCommandFailed", "Không chạy được lệnh đọc hạn mức {agent}: {detail}", agent = "Claude", detail = e))?;
     if !output.status.success() { return Ok(None); }
     let now = Local::now();
     let Some(windows) = parse_usage_output(&String::from_utf8_lossy(&output.stdout), now) else {
         return Ok(None);
     };
     let now_ms = u64::try_from(now.timestamp_millis())
-        .map_err(|_| "Đồng hồ hệ thống không hợp lệ.".to_string())?;
+        .map_err(|_| app_err!("usage.badClock", "Đồng hồ hệ thống không hợp lệ."))?;
     store.set_limits(AgentKind::Claude, &windows, now_ms)
-        .map_err(|e| format!("Không lưu được hạn mức Claude: {e}"))?;
-    saved_limits(&store).map_err(AppError::from)
+        .map_err(|e| app_err!("usage.limitsNotSaved", "Không lưu được hạn mức {agent}: {detail}", agent = "Claude", detail = e))?;
+    saved_limits(&store)
 }
 
 #[cfg(test)]
