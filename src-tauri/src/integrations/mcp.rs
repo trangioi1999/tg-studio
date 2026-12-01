@@ -160,7 +160,7 @@ mod tests {
         assert!(validate(&McpServer { command: None, ..stdio("x", vec![]) }, &[]).is_err());
         assert!(validate(&McpServer { url: Some("ftp://x".into()), ..http("y") }, &[]).is_err());
         assert!(validate(&McpServer { transport: "sse".into(), ..http("y") }, &[]).is_err());
-        assert!(validate(&McpServer { id: "other".into(), ..stdio("docs", vec![]) }, &[stdio("docs", vec![])]).unwrap_err().contains("Đã có"));
+        assert!(validate(&McpServer { id: "other".into(), ..stdio("docs", vec![]) }, &[stdio("docs", vec![])]).unwrap_err().code == "integrations.mcpDuplicate");
         assert!(validate(&McpServer { env: vec![NameValue { name: "A=B".into(), value: "".into() }], ..stdio("z", vec![]) }, &[]).is_err());
     }
 

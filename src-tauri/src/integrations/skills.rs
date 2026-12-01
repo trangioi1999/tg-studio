@@ -39,17 +39,17 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 /// `description:` from the YAML front matter; SKILL.md needs `name` and `description`.
-pub fn front_matter(content: &str) -> Result<(String, String), String> {
-    let body = content.strip_prefix("---\n").or_else(|| content.strip_prefix("---\r\n")).ok_or("SKILL.md phải bắt đầu bằng front matter (---).")?;
-    let end = body.find("\n---").ok_or("Thiếu dòng --- đóng front matter.")?;
+pub fn front_matter(content: &str) -> Result<(String, String), AppError> {
+    let body = content.strip_prefix("---\n").or_else(|| content.strip_prefix("---\r\n")).ok_or_else(|| app_err!("integrations.skillNoFrontMatter", "SKILL.md phải bắt đầu bằng front matter (---)."))?;
+    let end = body.find("\n---").ok_or_else(|| app_err!("integrations.skillFrontMatterOpen", "Thiếu dòng --- đóng front matter."))?;
     let field = |key: &str| body[..end].lines().find_map(|l| l.strip_prefix(&format!("{key}:")).map(|v| v.trim().trim_matches('"').to_string())).filter(|v| !v.is_empty());
-    let name = field("name").ok_or("Front matter thiếu name.")?;
-    let description = field("description").ok_or("Front matter thiếu description.")?;
+    let name = field("name").ok_or_else(|| app_err!("integrations.skillNoName", "Front matter thiếu name."))?;
+    let description = field("description").ok_or_else(|| app_err!("integrations.skillNoDescription", "Front matter thiếu description."))?;
     Ok((name, description))
 }
 
-fn library(app: &AppHandle) -> Result<PathBuf, String> {
-    Ok(app.path().app_data_dir().map_err(|e| e.to_string())?.join("skills"))
+fn library(app: &AppHandle) -> Result<PathBuf, AppError> {
+    Ok(app.path().app_data_dir().map_err(|e| app_err!("integrations.skillLibraryMissing", "Không tìm thấy thư mục dữ liệu của app: {detail}", detail = e))?.join("skills"))
 }
 
 pub fn list_in(dir: &Path) -> Vec<Skill> {
@@ -62,12 +62,12 @@ pub fn list_in(dir: &Path) -> Vec<Skill> {
     out
 }
 
-pub fn save_in(dir: &Path, content: &str) -> Result<Skill, String> {
+pub fn save_in(dir: &Path, content: &str) -> Result<Skill, AppError> {
     let (name, description) = front_matter(content)?;
-    if !valid_name(&name) { return Err("name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.".into()); }
+    if !valid_name(&name) { return Err(app_err!("integrations.skillBadName", "name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.")); }
     let folder = dir.join(&name);
-    fs::create_dir_all(&folder).map_err(|e| format!("Không tạo được thư mục skill: {e}"))?;
-    fs::write(folder.join("SKILL.md"), content).map_err(|e| format!("Không lưu được skill: {e}"))?;
+    fs::create_dir_all(&folder).map_err(|e| app_err!("integrations.skillFolderFailed", "Không tạo được thư mục skill: {detail}", detail = e))?;
+    fs::write(folder.join("SKILL.md"), content).map_err(|e| app_err!("integrations.skillSaveFailed", "Không lưu được skill: {detail}", detail = e))?;
     Ok(Skill { name, description, content: content.to_string() })
 }
 
@@ -82,26 +82,26 @@ fn state(target: &Path, content: &str) -> &'static str {
 }
 
 /// Writes `content` to `<root>/<name>/SKILL.md`, backing up a different existing file.
-pub fn install_into(root: &Path, name: &str, content: &str, stamp: u64) -> Result<Installed, String> {
+pub fn install_into(root: &Path, name: &str, content: &str, stamp: u64) -> Result<Installed, AppError> {
     let target = root.join(name).join("SKILL.md");
     let mut backup = None;
     if state(&target, content) == "different" {
         let copy = target.with_file_name(format!("SKILL.md.bak-{stamp}"));
-        fs::copy(&target, &copy).map_err(|e| format!("Không sao lưu được bản cũ: {e}"))?;
+        fs::copy(&target, &copy).map_err(|e| app_err!("integrations.skillBackupFailed", "Không sao lưu được bản cũ: {detail}", detail = e))?;
         backup = Some(copy.to_string_lossy().into_owned());
     }
-    fs::create_dir_all(target.parent().unwrap()).map_err(|e| format!("Không tạo được thư mục: {e}"))?;
-    fs::write(&target, content).map_err(|e| format!("Không ghi được {}: {e}", target.display()))?;
+    fs::create_dir_all(target.parent().unwrap()).map_err(|e| app_err!("integrations.skillTargetFolderFailed", "Không tạo được thư mục: {detail}", detail = e))?;
+    fs::write(&target, content).map_err(|e| app_err!("integrations.skillWriteFailed", "Không ghi được {path}: {detail}", path = target.display(), detail = e))?;
     Ok(Installed { path: target.to_string_lossy().into_owned(), backup })
 }
 
-fn roots(app: &AppHandle, repo: Option<&str>) -> Result<Vec<(String, PathBuf)>, String> {
+fn roots(app: &AppHandle, repo: Option<&str>) -> Result<Vec<(String, PathBuf)>, AppError> {
     let mut roots = Vec::new();
     if let Some(repo) = repo.filter(|r| !r.trim().is_empty()) {
         let info = crate::workspace::worktree::info(Path::new(repo))?;
         roots.push(("project".to_string(), PathBuf::from(info.root).join(".claude/skills")));
     }
-    roots.push(("user".to_string(), app.path().home_dir().map_err(|e| e.to_string())?.join(".claude/skills")));
+    roots.push(("user".to_string(), app.path().home_dir().map_err(|e| app_err!("integrations.skillHomeMissing", "Không tìm thấy thư mục nhà: {detail}", detail = e))?.join(".claude/skills")));
     Ok(roots)
 }
 
@@ -112,18 +112,18 @@ pub fn list_skills(app: AppHandle) -> Result<Vec<Skill>, AppError> {
 
 #[tauri::command(async)]
 pub fn save_skill(app: AppHandle, content: String) -> Result<Skill, AppError> {
-    save_in(&library(&app)?, &content).map_err(AppError::from)
+    save_in(&library(&app)?, &content)
 }
 
 #[tauri::command(async)]
 pub fn delete_skill(app: AppHandle, name: String) -> Result<(), AppError> {
-    if !valid_name(&name) { return Err("Tên skill không hợp lệ.".into()); }
-    fs::remove_dir_all(library(&app)?.join(name)).map_err(|e| format!("Không xóa được skill: {e}")).map_err(AppError::from)
+    if !valid_name(&name) { return Err(app_err!("integrations.skillInvalidName", "Tên skill không hợp lệ.")); }
+    fs::remove_dir_all(library(&app)?.join(name)).map_err(|e| app_err!("integrations.skillDeleteFailed", "Không xóa được skill: {detail}", detail = e))
 }
 
 #[tauri::command(async)]
 pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Result<Vec<SkillTarget>, AppError> {
-    let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or("Không có skill này trong thư viện.")?;
+    let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or_else(|| app_err!("integrations.skillNotInLibrary", "Không có skill này trong thư viện."))?;
     Ok(roots(&app, repo.as_deref())?.into_iter().map(|(scope, root)| {
         let path = root.join(&name).join("SKILL.md");
         SkillTarget { state: state(&path, &skill.content).into(), path: path.to_string_lossy().into_owned(), scope }
@@ -132,9 +132,9 @@ pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Resu
 
 #[tauri::command(async)]
 pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<String>) -> Result<Installed, AppError> {
-    let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or("Không có skill này trong thư viện.")?;
-    let (_, root) = roots(&app, repo.as_deref())?.into_iter().find(|(s, _)| *s == scope).ok_or("Chọn một repo Git để cài ở mức project.")?;
-    install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms()).map_err(AppError::from)
+    let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or_else(|| app_err!("integrations.skillNotInLibrary", "Không có skill này trong thư viện."))?;
+    let (_, root) = roots(&app, repo.as_deref())?.into_iter().find(|(s, _)| *s == scope).ok_or_else(|| app_err!("integrations.skillNeedsRepo", "Chọn một repo Git để cài ở mức project."))?;
+    install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms())
 }
 
 #[cfg(test)]
@@ -159,7 +159,7 @@ mod tests {
     fn front_matter_and_names() {
         assert_eq!(front_matter(SKILL).unwrap(), ("review-checklist".into(), "Checklist khi review".into()));
         assert!(front_matter("# no front matter").is_err());
-        assert!(front_matter("---\nname: x\n---\n").unwrap_err().contains("description"));
+        assert!(front_matter("---\nname: x\n---\n").unwrap_err().code == "integrations.skillNoDescription");
         assert!(valid_name("a-b-1") && !valid_name("A") && !valid_name("../x") && !valid_name("-x") && !valid_name(""));
     }
 

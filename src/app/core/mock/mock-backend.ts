@@ -720,10 +720,10 @@ export class MockBackend extends AgentBackend {
   /** Same rules as mcp.rs `validate`. */
   async saveMcpServer(server: McpServer): Promise<McpServer> {
     const s = { ...server, id: server.id || crypto.randomUUID() };
-    if (!/^[A-Za-z0-9_-]+$/.test(s.name)) throw appError('unknown', 'Tên server chỉ gồm chữ, số, - và _.');
-    if (this.mcp.some((o) => o.id !== s.id && o.name === s.name)) throw appError('unknown', `Đã có server tên ${s.name}.`);
-    if (s.transport === 'stdio' && !s.command?.trim()) throw appError('unknown', 'Server stdio cần lệnh chạy.');
-    if (s.transport === 'http' && !/^https?:\/\//.test(s.url ?? '')) throw appError('unknown', 'Server http cần URL bắt đầu bằng http:// hoặc https://.');
+    if (!/^[A-Za-z0-9_-]+$/.test(s.name)) throw appError('integrations.mcpBadName', 'Tên server chỉ gồm chữ, số, - và _.');
+    if (this.mcp.some((o) => o.id !== s.id && o.name === s.name)) throw appError('integrations.mcpDuplicate', `Đã có server tên ${s.name}.`, { name: s.name });
+    if (s.transport === 'stdio' && !s.command?.trim()) throw appError('integrations.mcpStdioCommand', 'Server stdio cần lệnh chạy.');
+    if (s.transport === 'http' && !/^https?:\/\//.test(s.url ?? '')) throw appError('integrations.mcpHttpUrl', 'Server http cần URL bắt đầu bằng http:// hoặc https://.');
     this.mcp = this.mcp.some((o) => o.id === s.id) ? this.mcp.map((o) => (o.id === s.id ? s : o)) : [...this.mcp, s];
     return { ...s };
   }
@@ -738,7 +738,7 @@ export class MockBackend extends AgentBackend {
 
   async saveSkill(content: string): Promise<Skill> {
     const skill = parseSkill(content);
-    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(skill.name)) throw appError('unknown', 'name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.');
+    if (!/^[a-z0-9]+(-[a-z0-9]+)*$/.test(skill.name)) throw appError('integrations.skillBadName', 'name chỉ gồm chữ thường, số và -, tối đa 64 ký tự.');
     this.skills.set(skill.name, content);
     return skill;
   }
@@ -749,7 +749,7 @@ export class MockBackend extends AgentBackend {
 
   async skillTargets(name: string, repo: string | null): Promise<SkillTarget[]> {
     const content = this.skills.get(name);
-    if (content === undefined) throw appError('unknown', 'Không có skill này trong thư viện.');
+    if (content === undefined) throw appError('integrations.skillNotInLibrary', 'Không có skill này trong thư viện.');
     const where = (scope: 'project' | 'user') => (scope === 'project' ? `${repo}/.claude/skills/${name}/SKILL.md` : `~/.claude/skills/${name}/SKILL.md`);
     return (repo ? (['project', 'user'] as const) : (['user'] as const)).map((scope) => {
       const existing = this.installed.get(where(scope));
@@ -759,7 +759,7 @@ export class MockBackend extends AgentBackend {
 
   async installSkill(name: string, scope: 'project' | 'user', repo: string | null): Promise<SkillInstalled> {
     const target = (await this.skillTargets(name, repo)).find((t) => t.scope === scope);
-    if (!target) throw appError('unknown', 'Chọn một repo Git để cài ở mức project.');
+    if (!target) throw appError('integrations.skillNeedsRepo', 'Chọn một repo Git để cài ở mức project.');
     this.installed.set(target.path, this.skills.get(name)!);
     return { path: target.path, backup: target.state === 'different' ? `${target.path}.bak-${Date.now()}` : null };
   }
