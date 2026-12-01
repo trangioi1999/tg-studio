@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [0.8.0] - 2026-12-01
+
 ### Thêm
 - Song ngữ: toàn bộ giao diện có Tiếng Việt và English, chọn ở **Cài đặt → Chung** (hoặc Theo hệ thống). Đổi là có hiệu lực ngay, kể cả cuộc trò chuyện đang chạy; số và ngày theo ngôn ngữ đã chọn (`1.234,5` / `1,234.5`). Lỗi từ lõi và ghi chú của app trong log cũng đổi theo. Chữ gửi cho agent (tóm tắt, kế hoạch "Làm luôn", mô tả tool tg-bridge) vẫn là tiếng Việt.
 - Theme Kiln (tối) và Bisque (sáng) ở **Cài đặt → Giao diện**, editor và terminal đổi theo.
