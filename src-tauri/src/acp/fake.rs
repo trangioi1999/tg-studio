@@ -60,6 +60,12 @@ pub fn spawn_with_config(config: Value, steps: Vec<Step>) -> (Reader, Writer, Lo
     spawn_with(1, json!({}), asking(), config, steps)
 }
 
+/// An agent that reports ACP `models` (as Kiro does) instead of `configOptions`;
+/// `session/set_model` answers with an empty result.
+pub fn spawn_with_models(models: Value, steps: Vec<Step>) -> (Reader, Writer, Log) {
+    spawn_with(1, json!({}), asking(), json!({ "models": models }), steps)
+}
+
 /// An agent with these `agentCapabilities` (for example `promptCapabilities`).
 pub fn spawn_with_capabilities(capabilities: Value, steps: Vec<Step>) -> (Reader, Writer, Log) {
     spawn_with(1, capabilities, asking(), Value::Null, steps)
@@ -102,8 +108,14 @@ fn spawn_with(version: u64, capabilities: Value, modes: Value, mut config: Value
                     send(&mut agent_writer, json!({ "jsonrpc": "2.0", "id": id, "result": result })).await;
                 }
                 Some("session/new") => {
-                    let result = json!({ "sessionId": SESSION_ID, "modes": modes, "configOptions": config });
+                    let result = match config.get("models") {
+                        Some(models) => json!({ "sessionId": SESSION_ID, "modes": modes, "models": models }),
+                        None => json!({ "sessionId": SESSION_ID, "modes": modes, "configOptions": config }),
+                    };
                     send(&mut agent_writer, json!({ "jsonrpc": "2.0", "id": id, "result": result })).await;
+                }
+                Some("session/set_model") => {
+                    send(&mut agent_writer, json!({ "jsonrpc": "2.0", "id": id, "result": {} })).await;
                 }
                 Some("session/set_config_option") => {
                     let (key, value) = (message["params"]["configId"].clone(), message["params"]["value"].clone());

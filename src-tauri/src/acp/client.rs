@@ -45,6 +45,26 @@ pub struct AcpClient {
     handler: Arc<dyn ClientHandler>,
 }
 
+/// The session settings of a `session/new` or `session/load` answer. Agents that only
+/// report ACP's `models` (Kiro: `availableModels`, `currentModelId`, changed with
+/// `session/set_model`) get a `model` select built from them, marked `_source: "models"`.
+fn session_config(result: &Value) -> Value {
+    let config = &result["configOptions"];
+    if config.as_array().is_some_and(|all| !all.is_empty()) { return config.clone(); }
+    let options: Vec<Value> = result["models"]["availableModels"].as_array().into_iter().flatten().filter_map(|m| {
+        let value = m["modelId"].as_str()?;
+        Some(json!({ "value": value, "name": m["name"].as_str().unwrap_or(value), "description": m["description"] }))
+    }).collect();
+    if options.is_empty() { return config.clone(); }
+    let current = result["models"]["currentModelId"].as_str().map(|c| json!(c)).unwrap_or_else(|| options[0]["value"].clone());
+    json!([{ "id": "model", "name": "Model", "category": "model", "type": "select", "currentValue": current, "options": options, "_source": "models" }])
+}
+
+/// Whether this setting came from `models` and so changes with `session/set_model`.
+fn from_models(config: &Value, config_id: &str) -> bool {
+    config.as_array().is_some_and(|all| all.iter().any(|o| o["id"] == config_id && o["_source"] == "models"))
+}
+
 impl AcpClient {
     pub fn close(&self) { self.transport.close(); }
 
@@ -153,7 +173,7 @@ impl AcpClient {
             .as_str()
             .map(str::to_string)
             .ok_or_else(|| "Agent không trả về sessionId.".to_string())?;
-        *self.config.lock().unwrap() = result["configOptions"].clone();
+        *self.config.lock().unwrap() = session_config(&result);
         self.require_approvals(&id, &result["modes"]).await?;
         Ok(id)
     }
@@ -168,7 +188,7 @@ impl AcpClient {
             )
             .await
             .map_err(|e| format!("Không nối lại được phiên: {e}"))?;
-        *self.config.lock().unwrap() = result["configOptions"].clone();
+        *self.config.lock().unwrap() = session_config(&result);
         self.require_approvals(session_id, &result["modes"]).await
     }
 
@@ -178,6 +198,16 @@ impl AcpClient {
     /// Changes one session setting; the agent answers with every option, since one
     /// change (the model) can change the others (its effort levels).
     pub async fn set_config_option(&self, session_id: &str, config_id: &str, value: &str) -> Result<(), String> {
+        if from_models(&self.config.lock().unwrap(), config_id) {
+            self.transport
+                .request("session/set_model", json!({ "sessionId": session_id, "modelId": value }), Some(self.setup_timeout))
+                .await
+                .map_err(|e| format!("Agent không đổi được {config_id}: {e}"))?;
+            if let Some(all) = self.config.lock().unwrap().as_array_mut() {
+                for option in all.iter_mut().filter(|o| o["id"] == config_id) { option["currentValue"] = json!(value); }
+            }
+            return Ok(());
+        }
         let result = self
             .transport
             .request("session/set_config_option", json!({ "sessionId": session_id, "configId": config_id, "value": value }), Some(self.setup_timeout))

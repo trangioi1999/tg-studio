@@ -19,12 +19,12 @@ const server: McpServer = {
   url: null,
   agents: ['claude'],
 };
-const command = (name: string): AgentCommand => ({
+const command = (name: string, source: AgentCommand['source'] = 'user', plugin: string | null = null): AgentCommand => ({
   name,
   description: 'Mô tả từ agent',
   kind: 'skill',
-  source: 'user',
-  plugin: null,
+  source,
+  plugin,
   hint: null,
   insert: name + ' ',
 });
@@ -38,7 +38,11 @@ async function setup() {
       .mockResolvedValue([{ name: 'review', description: 'Mô tả thư viện', content: 'skill' }]),
     skillTargets: vi
       .fn()
-      .mockResolvedValue([{ scope: 'user', path: '/skills/review', state: 'same' }]),
+      .mockImplementation(async (_name: string, _repo: string | null, agent: AgentId) => [
+        { scope: 'user', path: `/${agent}/skills/review`, state: agent === 'kiro' ? 'missing' : 'same' },
+      ]),
+    installSkill: vi.fn().mockResolvedValue({ path: '/kiro/skills/review/SKILL.md', backup: null }),
+    importSkill: vi.fn().mockResolvedValue({ name: 'extra', description: 'x', content: 'x' }),
     saveMcpServer: vi.fn().mockImplementation(async (s: McpServer) => s),
     deleteMcpServer: vi.fn().mockResolvedValue(undefined),
   };
@@ -55,12 +59,17 @@ async function setup() {
           agents: signal([
             { id: 'claude', path: '/claude' },
             { id: 'codex', path: '/codex' },
+            { id: 'gemini', path: '/gemini' },
+            { id: 'kiro', path: '/kiro' },
           ]),
           commandsFor: (a: AgentId) =>
             a === 'claude'
-              ? [command('review'), command('extra')]
-              : [command('$review'), command('$extra')],
+              ? [command('review'), command('extra'), command('superpowers:plans', 'plugin', 'superpowers')]
+              : a === 'codex'
+                ? [command('$review'), command('$extra')]
+                : [command('extra', 'project')],
           loadCommands: vi.fn().mockResolvedValue(undefined),
+          invalidateCommands: vi.fn(),
         },
       },
     ],
@@ -83,18 +92,45 @@ async function setup() {
 }
 
 describe('Integrations', () => {
-  it('merges skills by bare name across agents and filters agent-only rows', async () => {
-    const { fixture, root, click } = await setup();
+  it('shows one tab per agent with skills grouped by where they come from', async () => {
+    const { fixture, root } = await setup();
     root.querySelector<HTMLButtonElement>('#conn-skills-tab')!.click();
     fixture.detectChanges();
-    const rows = root.querySelectorAll('.conn-skill-row:not(.conn-skill-head)');
-    expect(rows.length).toBe(2);
-    expect(rows[0].textContent).toContain('Mô tả thư viện');
-    expect(rows[0].querySelectorAll('.tag.ok').length).toBe(3);
-    expect(rows[1].textContent).toContain('Mô tả từ agent');
-    click('Chỉ agent thấy');
-    expect(root.querySelectorAll('.conn-skill-row:not(.conn-skill-head)').length).toBe(1);
-    expect(root.querySelector('.conn-seen-only')?.textContent).toContain('extra');
+    const tabs = [...root.querySelectorAll('.sk-tab')].map((b) => b.textContent!.replace(/\s+/g, ' ').trim());
+    // Gemini has no skill folder, so no tab.
+    expect(tabs).toEqual(['Claude Code 3', 'Codex 2', 'Kiro CLI 1', 'Thư viện của bạn 1']);
+    const groups = [...root.querySelectorAll('.sk-group')];
+    expect(groups.map((g) => g.querySelector('.sk-gh b')!.textContent)).toEqual(['Của bạn', 'Từ plugin']);
+    const rows = groups[0].querySelectorAll('.sk-row');
+    expect(rows[0].textContent).toContain('review');
+    expect(rows[0].querySelector('.tag.ok')?.textContent).toContain('từ thư viện');
+    expect(rows[1].textContent).toContain('Đưa vào thư viện');
+    // The plugin name is the group's, not repeated on the row.
+    expect(groups[1].querySelector('.sk-gh .mono')?.textContent).toBe('superpowers');
+    expect(groups[1].querySelector('strong')?.textContent).toBe('plans');
+  });
+
+  it('offers library skills Kiro lacks and installs them into its folders', async () => {
+    const { backend, fixture, root, click } = await setup();
+    root.querySelector<HTMLButtonElement>('#conn-skills-tab')!.click();
+    fixture.detectChanges();
+    click('Kiro CLI 1');
+    const groups = [...root.querySelectorAll('.sk-group')];
+    expect(groups.map((g) => g.querySelector('.sk-gh b')!.textContent)).toEqual([
+      'Trong dự án',
+      'Có trong thư viện, Kiro CLI chưa có',
+    ]);
+    expect(groups[0].querySelector('.sk-gh .mono')?.textContent).toBe('.kiro/skills');
+    click('Cài cho tôi', groups[1] as HTMLElement);
+    await fixture.whenStable();
+    expect(backend.installSkill).toHaveBeenCalledWith('review', 'user', null, 'kiro');
+    await vi.waitFor(() => {
+      fixture.detectChanges();
+      expect(root.querySelector<HTMLButtonElement>('.sk-row .btn')?.disabled).toBe(false);
+    });
+    click('Đưa vào thư viện');
+    await fixture.whenStable();
+    expect(backend.importSkill).toHaveBeenCalledWith('kiro', 'extra', 'project', null);
   });
 
   it('switches its labels to English at once', async () => {

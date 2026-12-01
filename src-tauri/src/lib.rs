@@ -109,6 +109,7 @@ pub fn run() {
             integrations::skills::delete_skill,
             integrations::skills::skill_targets,
             integrations::skills::install_skill,
+            integrations::skills::import_skill,
             workspace::project::open_project,
             workspace::project::list_project_files,
             workspace::project::read_project_file,

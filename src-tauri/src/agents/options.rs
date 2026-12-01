@@ -612,13 +612,41 @@ mod tests {
         assert_eq!(log.lock().unwrap().iter().filter(|m| m["method"] == "session/set_config_option").count(), 2);
     }
 
+    #[tokio::test]
+    async fn models_of_a_kiro_like_agent_become_the_model_select_and_change_with_set_model() {
+        let models = json!({ "currentModelId": "auto", "availableModels": [
+            { "modelId": "auto", "name": "Auto", "description": "Kiro chọn" },
+            { "modelId": "claude-sonnet-4.5", "name": "Claude Sonnet 4.5" },
+        ] });
+        let (reader, writer, log) = fake::spawn_with_models(models, vec![]);
+        let client = AcpClient::start(reader, writer, Arc::new(Quiet));
+        client.initialize().await.unwrap();
+        let id = client.new_session(std::path::Path::new("/tmp"), json!([])).await.unwrap();
+        let model = parse(&client.config_options()).model.expect("model select from `models`");
+        assert_eq!(model.current, "auto");
+        assert_eq!(model.options.iter().map(|o| o.value.as_str()).collect::<Vec<_>>(), ["auto", "claude-sonnet-4.5"]);
+        assert_eq!(model.options[0].description.as_deref(), Some("Kiro chọn"));
+        let notes = apply(&client, &id, &SessionPrefs { model: Some("claude-sonnet-4.5".into()), effort: None }).await;
+        assert!(notes.is_empty(), "{notes:?}");
+        let sent: Vec<Value> = log.lock().unwrap().iter().filter(|m| m["method"] == "session/set_model").cloned().collect();
+        assert_eq!(sent.len(), 1);
+        assert_eq!(sent[0]["params"], json!({ "sessionId": id, "modelId": "claude-sonnet-4.5" }));
+        assert!(!log.lock().unwrap().iter().any(|m| m["method"] == "session/set_config_option"));
+        assert_eq!(parse(&client.config_options()).model.unwrap().current, "claude-sonnet-4.5");
+    }
+
     /// Reads what the real Claude adapter offers, without prompting (no tokens):
-    /// `TG_LIVE_ACP=1 cargo test live_claude_config_options -- --ignored --nocapture`.
+    /// `TG_LIVE_ACP=1 cargo test live_claude_config_options -- --ignored --nocapture`
+    /// (`TG_LIVE_AGENT=codex` or `kiro` for those agents).
     #[tokio::test(flavor = "multi_thread")]
     #[ignore]
     async fn live_claude_config_options() {
         if std::env::var("TG_LIVE_ACP").is_err() { return; }
-        let agent = if std::env::var("TG_LIVE_AGENT").as_deref() == Ok("codex") { AgentKind::Codex } else { AgentKind::Claude };
+        let agent = match std::env::var("TG_LIVE_AGENT").as_deref() {
+            Ok("codex") => AgentKind::Codex,
+            Ok("kiro") => AgentKind::Kiro,
+            _ => AgentKind::Claude,
+        };
         let options = agent_options(agent, None).await.unwrap();
         eprintln!("{}", serde_json::to_string_pretty(&options).unwrap());
         assert!(options.model.is_some_and(|m| m.options.len() > 1), "phải có danh sách model");

@@ -1,11 +1,39 @@
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
-import { AgentId, McpServer, NameValue, Skill, SkillTarget } from '../../core/protocol';
+import { AgentCommand, AgentId, McpServer, NameValue, Skill, SkillTarget } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { AgentsService } from '../../services/agents/agents.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { errorText } from '../../shared/utils/errors';
 import { t } from '../../i18n/translate';
+
+/** Agents whose skills the app lists and installs, and the folders each reads. */
+export const SKILL_DIRS: Partial<Record<AgentId, { project: string; user: string | null }>> = {
+  claude: { project: '.claude/skills', user: '~/.claude/skills' },
+  codex: { project: '.agents/skills', user: null },
+  kiro: { project: '.kiro/skills', user: '~/.kiro/skills' },
+};
+
+/** A skill an agent reports, placed in the group of where it comes from. */
+export interface SkillRow {
+  key: string;
+  name: string;
+  description: string;
+  library: Skill | null;
+  /** The library copy's install state in this row's folder. */
+  target: SkillTarget | null;
+  scope: 'project' | 'user' | null;
+}
+
+export interface SkillGroup {
+  id: string;
+  title: string;
+  path: string | null;
+  rows: SkillRow[];
+}
+
+/** A skill name without the marker the agent calls it with (`/`, Codex `$`). */
+export const skillKey = (name: string) => name.trim().replace(/^[/$]/, '');
 
 const EMPTY: McpServer = {
   id: '',
@@ -27,14 +55,9 @@ export class IntegrationsState {
   readonly meta = AGENT_META;
   readonly agents = AGENT_IDS;
   readonly tab = signal<'mcp' | 'skills'>('mcp');
-  readonly skillFilter = signal<'all' | 'library' | 'seen'>('all');
   readonly confirming = signal<string | null>(null);
-  readonly skillAgents: AgentId[] = ['claude', 'codex'];
-  readonly filters = [
-    { id: 'all', label: 'connections.filterAll' },
-    { id: 'library', label: 'connections.filterLibrary' },
-    { id: 'seen', label: 'connections.filterSeen' },
-  ] as const;
+  /** The Skill tab's sub-tab: an agent, or the library. `null` until the user picks one. */
+  readonly skillTab = signal<AgentId | 'library' | null>(null);
   readonly presets = [
     { id: 'github', label: 'GitHub', key: null },
     { id: 'filesystem', label: 'Filesystem', key: null },
@@ -62,7 +85,8 @@ export class IntegrationsState {
   readonly servers = signal<McpServer[]>([]);
   readonly draft = signal<McpServer | null>(null);
   readonly skills = signal<Skill[]>([]);
-  readonly targets = signal<Record<string, SkillTarget[]>>({});
+  /** Install state of each library skill, per agent then per skill name. */
+  readonly targets = signal<Partial<Record<AgentId, Record<string, SkillTarget[]>>>>({});
   readonly skillDraft = signal<string | null>(null);
   readonly busy = signal(false);
   readonly bridgeOn = signal(true);
@@ -73,60 +97,123 @@ export class IntegrationsState {
   readonly folderName = computed(
     () => this.workspace.folder()?.split(/[\\/]/).filter(Boolean).pop() ?? null,
   );
-  /** Agents with a session that reports skills: Claude and Codex, when installed. */
-  private readonly seenAgents = computed(() =>
+  /** Installed agents that have skill folders: one sub-tab each. */
+  readonly skillAgents = computed(() =>
     this.installed
       .agents()
-      .filter((a) => a.path && (a.id === 'claude' || a.id === 'codex'))
+      .filter((a) => a.path && SKILL_DIRS[a.id])
       .map((a) => a.id),
   );
-  readonly seen = computed(() =>
-    this.seenAgents().map((agent) => {
-      const list = this.installed.commandsFor(agent, this.workspace.folder());
-      const skills = Array.isArray(list) ? list.filter((c) => c.kind === 'skill') : [];
-      return { agent, list, skills };
-    }),
-  );
+  readonly activeSkillTab = computed<AgentId | 'library'>(() => {
+    const picked = this.skillTab();
+    const agents = this.skillAgents();
+    if (picked === 'library') return 'library';
+    if (picked && agents.includes(picked)) return picked;
+    return agents[0] ?? 'library';
+  });
   private readonly loadSeen = effect(() => {
     const folder = this.workspace.folder();
-    const agents = this.seenAgents();
+    const agents = this.skillAgents();
     untracked(() => agents.forEach((a) => void this.installed.loadCommands(a, folder)));
   });
 
-  readonly skillRows = computed(() => {
-    const rows = new Map<
-      string,
-      { name: string; description: string; library: Skill | null; visible: AgentId[] }
-    >();
-    const key = (name: string) => name.trim().replace(/^[/$]/, '');
-    for (const skill of this.skills())
-      rows.set(key(skill.name), {
-        name: skill.name,
-        description: skill.description,
-        library: skill,
-        visible: [],
-      });
-    for (const seen of this.seen())
-      for (const command of seen.skills) {
-        const name = key(command.name);
-        const row = rows.get(name) ?? {
-          name,
-          description: command.description,
-          library: null,
-          visible: [],
-        };
-        if (!row.visible.includes(seen.agent)) row.visible.push(seen.agent);
-        rows.set(name, row);
-      }
-    return [...rows.values()].filter(
-      (row) =>
-        this.skillFilter() === 'all' ||
-        (this.skillFilter() === 'library' ? !!row.library : !row.library),
-    );
+  /** Install state follows the library, the agents and the open repo. */
+  private readonly loadTargets = effect(() => {
+    const skills = this.skills();
+    const agents = this.skillAgents();
+    const repo = this.repo();
+    untracked(() => void this.fetchTargets(skills, agents, repo));
   });
 
+  private targetsSeq = 0;
+  private async fetchTargets(skills: Skill[], agents: AgentId[], repo: string | null): Promise<void> {
+    const seq = ++this.targetsSeq;
+    const perAgent = await Promise.all(
+      agents.map(async (agent) => {
+        const entries = await Promise.all(
+          skills.map(
+            async (k) =>
+              [k.name, await this.backend.skillTargets(k.name, repo, agent).catch(() => [])] as const,
+          ),
+        );
+        return [agent, Object.fromEntries(entries)] as const;
+      }),
+    );
+    // An older read finishing late must not replace a newer one.
+    if (seq === this.targetsSeq) this.targets.set(Object.fromEntries(perAgent));
+  }
+
+  /** The skills an agent reports in a session; `loading` while it is asked. */
+  seenBy(agent: AgentId): AgentCommand[] | 'loading' {
+    const list = this.installed.commandsFor(agent, this.workspace.folder());
+    if (list === 'loading') return 'loading';
+    return (list ?? []).filter((c) => c.kind === 'skill');
+  }
+
+  seenCount(agent: AgentId): number {
+    const list = this.seenBy(agent);
+    return list === 'loading' ? 0 : list.length;
+  }
+
   loading(agent: AgentId): boolean {
-    return this.seen().some((row) => row.agent === agent && row.list === 'loading');
+    return this.seenBy(agent) === 'loading';
+  }
+
+  /** The active agent's skills, grouped: project, user, each plugin, then the rest. */
+  readonly skillGroups = computed<SkillGroup[]>(() => {
+    const agent = this.activeSkillTab();
+    if (agent === 'library') return [];
+    const seen = this.seenBy(agent);
+    if (seen === 'loading') return [];
+    const library = new Map(this.skills().map((k) => [k.name, k]));
+    const targets = this.targets()[agent] ?? {};
+    const dirs = SKILL_DIRS[agent];
+    const groups = new Map<string, SkillGroup>();
+    const group = (id: string, title: string, path: string | null) =>
+      groups.get(id) ?? groups.set(id, { id, title, path, rows: [] }).get(id)!;
+    for (const command of seen) {
+      const key = skillKey(command.name);
+      const source = command.source;
+      const scope = source === 'project' || source === 'user' ? source : null;
+      const g =
+        source === 'project'
+          ? group('project', t('connections.groupProject'), dirs?.project ?? null)
+          : source === 'user'
+            ? group('user', t('connections.groupUser'), dirs?.user ?? null)
+            : source === 'plugin'
+              ? group('plugin:' + (command.plugin ?? ''), t('connections.groupPlugin'), command.plugin)
+              : group('other', t('connections.groupOther'), null);
+      const prefix = command.plugin ? command.plugin + ':' : '';
+      const k = library.get(key) ?? null;
+      g.rows.push({
+        key,
+        name: prefix && key.startsWith(prefix) ? key.slice(prefix.length) : key,
+        description: command.description,
+        library: k,
+        target: (k && scope && targets[key]?.find((x) => x.scope === scope)) || null,
+        scope,
+      });
+    }
+    const order = (id: string) => (id === 'project' ? 0 : id === 'user' ? 1 : id === 'other' ? 3 : 2);
+    return [...groups.values()].sort((a, b) => order(a.id) - order(b.id));
+  });
+
+  /** Library skills the active agent does not report, with where they can be installed. */
+  readonly notListed = computed(() => {
+    const agent = this.activeSkillTab();
+    if (agent === 'library') return [];
+    const seen = this.seenBy(agent);
+    const keys = new Set(seen === 'loading' ? [] : seen.map((c) => skillKey(c.name)));
+    const targets = this.targets()[agent] ?? {};
+    return this.skills()
+      .filter((k) => !keys.has(k.name))
+      .map((skill) => ({ skill, targets: targets[skill.name] ?? [] }));
+  });
+
+  /** Agents that have this library skill installed as it is in the library. */
+  installedIn(name: string): AgentId[] {
+    const all = this.targets();
+    return this.skillAgents().filter((a) => all[a]?.[name]?.some((x) => x.state === 'same'));
   }
 
   preset(kind: string): void {
@@ -213,7 +300,7 @@ export class IntegrationsState {
 
   rescan(): void {
     const folder = this.workspace.folder();
-    for (const a of this.seenAgents()) {
+    for (const a of this.skillAgents()) {
       this.installed.invalidateCommands(a, folder);
       void this.installed.loadCommands(a, folder);
     }
@@ -296,14 +383,26 @@ export class IntegrationsState {
     await this.guard(() => this.backend.deleteSkill(k.name));
   }
 
-  async install(k: Skill, target: SkillTarget): Promise<void> {
+  async install(k: Skill, target: SkillTarget, agent: AgentId): Promise<void> {
     await this.guard(async () => {
-      const done = await this.backend.installSkill(k.name, target.scope, this.repo());
+      const done = await this.backend.installSkill(k.name, target.scope, this.repo(), agent);
+      this.installed.invalidateCommands(agent, this.workspace.folder());
+      void this.installed.loadCommands(agent, this.workspace.folder());
       this.info.set(
         done.backup
           ? t('connections.installedBackup', { name: k.name, path: done.path, backup: done.backup })
           : t('connections.installed', { name: k.name, path: done.path }),
       );
+    });
+  }
+
+  /** Copies a skill the agent already has into the library. */
+  async importSkill(agent: AgentId, row: SkillRow): Promise<void> {
+    if (!row.scope) return;
+    const scope = row.scope;
+    await this.guard(async () => {
+      const skill = await this.backend.importSkill(agent, row.key, scope, this.repo());
+      this.info.set(t('connections.imported', { name: skill.name }));
     });
   }
 
@@ -326,13 +425,6 @@ export class IntegrationsState {
     this.servers.set(await this.backend.listMcpServers());
     const skills = await this.backend.listSkills();
     this.skills.set(skills);
-    const entries = await Promise.all(
-      skills.map(
-        async (k) =>
-          [k.name, await this.backend.skillTargets(k.name, this.repo()).catch(() => [])] as const,
-      ),
-    );
-    this.targets.set(Object.fromEntries(entries));
   }
 
   private async guard(work: () => Promise<void>): Promise<void> {

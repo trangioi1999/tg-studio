@@ -4,6 +4,10 @@
 
 ## [Chưa phát hành]
 
+### Thêm
+- Kiro CLI có ô chọn model trong khung chat như Claude và Codex (danh sách lấy từ kiro-cli khi mở phiên).
+- Màn Skill (**Cài đặt → Kết nối → Skill**) tách theo agent: mỗi agent một tab (Claude Code, Codex, Kiro CLI) và tab Thư viện của bạn. Skill chia nhóm theo nơi agent đọc (trong dự án, của bạn, từ plugin); cài skill trong thư viện cho Kiro (`.kiro/skills`) và Codex (`.agents/skills`), hoặc đưa skill agent đang có vào thư viện.
+
 ## [0.8.0] - 2026-12-01
 
 ### Thêm

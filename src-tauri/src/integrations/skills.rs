@@ -1,5 +1,6 @@
-//! Skills library (SKILL.md) kept in the app's data folder, installable into Claude Code
-//! per project (`<repo>/.claude/skills`) or per user (`~/.claude/skills`). An existing,
+//! Skills library (SKILL.md) kept in the app's data folder, installable per agent into the
+//! folders it reads (`skill_dirs`): Claude `.claude/skills` (repo and home), Kiro
+//! `.kiro/skills` (repo and home), Codex `.agents/skills` (repo only). An existing,
 //! different file is backed up before it is replaced.
 
 use std::{fs, path::{Path, PathBuf}};
@@ -95,14 +96,44 @@ pub fn install_into(root: &Path, name: &str, content: &str, stamp: u64) -> Resul
     Ok(Installed { path: target.to_string_lossy().into_owned(), backup })
 }
 
-fn roots(app: &AppHandle, repo: Option<&str>) -> Result<Vec<(String, PathBuf)>, AppError> {
-    let mut roots = Vec::new();
-    if let Some(repo) = repo.filter(|r| !r.trim().is_empty()) {
-        let info = crate::workspace::worktree::info(Path::new(repo))?;
-        roots.push(("project".to_string(), PathBuf::from(info.root).join(".claude/skills")));
+/// Where an agent reads skills, relative to the repo and to home. `None`: no checked place.
+fn skill_dirs(agent: &str) -> Result<(&'static str, Option<&'static str>), AppError> {
+    match agent {
+        "claude" => Ok((".claude/skills", Some(".claude/skills"))),
+        "kiro" => Ok((".kiro/skills", Some(".kiro/skills"))),
+        "codex" => Ok((".agents/skills", None)),
+        _ => Err(app_err!("integrations.skillAgentUnsupported", "Chưa hỗ trợ cài skill cho {agent}.", agent = agent)),
     }
-    roots.push(("user".to_string(), app.path().home_dir().map_err(|e| app_err!("integrations.skillHomeMissing", "Không tìm thấy thư mục nhà: {detail}", detail = e))?.join(".claude/skills")));
+}
+
+/// The install locations of `agent`: the repo's (when one is open) then the user's.
+pub fn roots_in(home: &Path, repo_root: Option<&Path>, agent: &str) -> Result<Vec<(String, PathBuf)>, AppError> {
+    let (project, user) = skill_dirs(agent)?;
+    let mut roots = Vec::new();
+    if let Some(root) = repo_root { roots.push(("project".to_string(), root.join(project))); }
+    if let Some(user) = user { roots.push(("user".to_string(), home.join(user))); }
     Ok(roots)
+}
+
+fn roots(app: &AppHandle, repo: Option<&str>, agent: &str) -> Result<Vec<(String, PathBuf)>, AppError> {
+    let repo_root = match repo.filter(|r| !r.trim().is_empty()) {
+        Some(repo) => Some(PathBuf::from(crate::workspace::worktree::info(Path::new(repo))?.root)),
+        None => None,
+    };
+    let home = app.path().home_dir().map_err(|e| app_err!("integrations.skillHomeMissing", "Không tìm thấy thư mục nhà: {detail}", detail = e))?;
+    roots_in(&home, repo_root.as_deref(), agent)
+}
+
+/// Copies `<root>/<name>/SKILL.md` of an agent into the library; never replaces a library skill.
+pub fn import_from(root: &Path, name: &str, library: &Path) -> Result<Skill, AppError> {
+    if !valid_name(name) { return Err(app_err!("integrations.skillInvalidName", "Tên skill không hợp lệ.")); }
+    let path = root.join(name).join("SKILL.md");
+    let content = fs::read_to_string(&path).map_err(|e| app_err!("integrations.skillReadFailed", "Không đọc được {path}: {detail}", path = path.display(), detail = e))?;
+    let (named, _) = front_matter(&content)?;
+    if list_in(library).iter().any(|s| s.name == named) {
+        return Err(app_err!("integrations.skillInLibrary", "Thư viện đã có skill {name}.", name = named));
+    }
+    save_in(library, &content)
 }
 
 #[tauri::command(async)]
@@ -122,19 +153,26 @@ pub fn delete_skill(app: AppHandle, name: String) -> Result<(), AppError> {
 }
 
 #[tauri::command(async)]
-pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>) -> Result<Vec<SkillTarget>, AppError> {
+pub fn skill_targets(app: AppHandle, name: String, repo: Option<String>, agent: Option<String>) -> Result<Vec<SkillTarget>, AppError> {
     let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or_else(|| app_err!("integrations.skillNotInLibrary", "Không có skill này trong thư viện."))?;
-    Ok(roots(&app, repo.as_deref())?.into_iter().map(|(scope, root)| {
+    Ok(roots(&app, repo.as_deref(), agent.as_deref().unwrap_or("claude"))?.into_iter().map(|(scope, root)| {
         let path = root.join(&name).join("SKILL.md");
         SkillTarget { state: state(&path, &skill.content).into(), path: path.to_string_lossy().into_owned(), scope }
     }).collect())
 }
 
 #[tauri::command(async)]
-pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<String>) -> Result<Installed, AppError> {
+pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<String>, agent: Option<String>) -> Result<Installed, AppError> {
     let skill = list_in(&library(&app)?).into_iter().find(|s| s.name == name).ok_or_else(|| app_err!("integrations.skillNotInLibrary", "Không có skill này trong thư viện."))?;
-    let (_, root) = roots(&app, repo.as_deref())?.into_iter().find(|(s, _)| *s == scope).ok_or_else(|| app_err!("integrations.skillNeedsRepo", "Chọn một repo Git để cài ở mức project."))?;
+    let (_, root) = roots(&app, repo.as_deref(), agent.as_deref().unwrap_or("claude"))?.into_iter().find(|(s, _)| *s == scope).ok_or_else(|| app_err!("integrations.skillNeedsRepo", "Chọn một repo Git để cài ở mức project."))?;
     install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms())
+}
+
+/// Puts a skill an agent already has (in the repo's or the user's folder) into the library.
+#[tauri::command(async)]
+pub fn import_skill(app: AppHandle, agent: String, name: String, scope: String, repo: Option<String>) -> Result<Skill, AppError> {
+    let (_, root) = roots(&app, repo.as_deref(), &agent)?.into_iter().find(|(s, _)| *s == scope).ok_or_else(|| app_err!("integrations.skillNeedsRepo", "Chọn một repo Git để cài ở mức project."))?;
+    import_from(&root, &name, &library(&app)?)
 }
 
 #[cfg(test)]
@@ -161,6 +199,31 @@ mod tests {
         assert!(front_matter("# no front matter").is_err());
         assert!(front_matter("---\nname: x\n---\n").unwrap_err().code == "integrations.skillNoDescription");
         assert!(valid_name("a-b-1") && !valid_name("A") && !valid_name("../x") && !valid_name("-x") && !valid_name(""));
+    }
+
+    #[test]
+    fn each_agent_has_its_own_folders() {
+        let (home, repo) = (Path::new("/h"), Path::new("/r"));
+        let at = |agent| roots_in(home, Some(repo), agent).unwrap().into_iter().map(|(s, p)| format!("{s}:{}", p.display())).collect::<Vec<_>>();
+        assert_eq!(at("claude"), ["project:/r/.claude/skills", "user:/h/.claude/skills"]);
+        assert_eq!(at("kiro"), ["project:/r/.kiro/skills", "user:/h/.kiro/skills"]);
+        assert_eq!(at("codex"), ["project:/r/.agents/skills"]);
+        assert_eq!(roots_in(home, None, "kiro").unwrap().len(), 1);
+        assert_eq!(roots_in(home, None, "gemini").unwrap_err().code, "integrations.skillAgentUnsupported");
+    }
+
+    #[test]
+    fn import_copies_an_agent_skill_into_the_library_once() {
+        let dir = std::env::temp_dir().join(format!("tg-skills-{}", uuid::Uuid::new_v4()));
+        let (lib, root) = (dir.join("lib"), dir.join("repo/.kiro/skills"));
+        fs::create_dir_all(root.join("review-checklist")).unwrap();
+        fs::write(root.join("review-checklist/SKILL.md"), SKILL).unwrap();
+        let skill = import_from(&root, "review-checklist", &lib).unwrap();
+        assert_eq!(list_in(&lib), vec![skill]);
+        assert_eq!(import_from(&root, "review-checklist", &lib).unwrap_err().code, "integrations.skillInLibrary");
+        assert_eq!(import_from(&root, "../x", &lib).unwrap_err().code, "integrations.skillInvalidName");
+        assert_eq!(import_from(&root, "missing", &lib).unwrap_err().code, "integrations.skillReadFailed");
+        fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]

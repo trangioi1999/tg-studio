@@ -32,6 +32,31 @@ interface MockTask {
 }
 
 /** Each agent gets a slightly different result, so the compare view has something to compare. */
+/** The skills and commands each mock agent reports. */
+function mockCommands(agent: AgentId): AgentCommand[] {
+  const c = (name: string, description: string, kind: AgentCommand['kind'], source: AgentCommand['source'], insert: string, plugin: string | null = null, hint: string | null = null): AgentCommand =>
+    ({ name, description, kind, source, plugin, hint, insert });
+  if (agent === 'codex') return [
+    c('$review-checklist', 'Danh sách kiểm tra khi review của dự án', 'skill', 'project', '$review-checklist '),
+    c('$documents:documents', 'Tạo và sửa tài liệu .docx', 'skill', 'plugin', '$documents:documents ', 'documents'),
+    c('plan', 'Turn plan mode on.', 'command', null, '/plan '),
+    c('review', 'Review uncommitted changes, or review with custom instructions.', 'command', null, '/review '),
+  ];
+  if (agent === 'kiro') return [
+    c('kiro-spec', 'Viết requirements.md, design.md, tasks.md', 'skill', 'project', '/kiro-spec '),
+    c('release-notes', 'Viết ghi chú phát hành theo mẫu của dự án', 'skill', 'project', '/release-notes '),
+    c('context', 'Manage context files', 'command', null, '/context '),
+  ];
+  return [
+    c('release-notes', 'Viết ghi chú phát hành theo mẫu của dự án', 'skill', 'project', '/release-notes '),
+    c('formflow-init', 'FormFlow Angular Project Scaffold', 'skill', 'user', '/formflow-init '),
+    c('superpowers:brainstorming', 'You MUST use this before any creative work', 'skill', 'plugin', '/superpowers:brainstorming ', 'superpowers'),
+    c('superpowers:writing-plans', 'Use when you have a spec or requirements for a multi-step task', 'skill', 'plugin', '/superpowers:writing-plans ', 'superpowers'),
+    c('compact', 'Free up context by summarizing the conversation so far', 'command', null, '/compact ', null, '<optional custom summarization instructions>'),
+    c('model', 'Set the AI model for Claude Code', 'command', null, '/model ', null, '<model>'),
+  ];
+}
+
 export class MockBackend extends AgentBackend {
   readonly mode = 'mock' as const;
   private runs = new Map<string, MockRun>();
@@ -96,22 +121,7 @@ export class MockBackend extends AgentBackend {
 
   async agentCommands(agent: AgentId): Promise<AgentCommand[]> {
     await new Promise((r) => setTimeout(r, 300));
-    const c = (name: string, description: string, kind: AgentCommand['kind'], source: AgentCommand['source'], insert: string, plugin: string | null = null, hint: string | null = null): AgentCommand =>
-      ({ name, description, kind, source, plugin, hint, insert });
-    if (agent === 'codex') return [
-      c('$review-checklist', 'Danh sách kiểm tra khi review của dự án', 'skill', 'project', '$review-checklist '),
-      c('$documents:documents', 'Tạo và sửa tài liệu .docx', 'skill', 'plugin', '$documents:documents ', 'documents'),
-      c('plan', 'Turn plan mode on.', 'command', null, '/plan '),
-      c('review', 'Review uncommitted changes, or review with custom instructions.', 'command', null, '/review '),
-    ];
-    return [
-      c('release-notes', 'Viết ghi chú phát hành theo mẫu của dự án', 'skill', 'project', '/release-notes '),
-      c('formflow-init', 'FormFlow Angular Project Scaffold', 'skill', 'user', '/formflow-init '),
-      c('superpowers:brainstorming', 'You MUST use this before any creative work', 'skill', 'plugin', '/superpowers:brainstorming ', 'superpowers'),
-      c('superpowers:writing-plans', 'Use when you have a spec or requirements for a multi-step task', 'skill', 'plugin', '/superpowers:writing-plans ', 'superpowers'),
-      c('compact', 'Free up context by summarizing the conversation so far', 'command', null, '/compact ', null, '<optional custom summarization instructions>'),
-      c('model', 'Set the AI model for Claude Code', 'command', null, '/model ', null, '<model>'),
-    ];
+    return mockCommands(agent);
   }
 
   async agentOptions(agent: AgentId): Promise<AgentOptions> {
@@ -132,6 +142,14 @@ export class MockBackend extends AgentBackend {
         { value: 'gpt-5', name: 'gpt-5', description: 'Đa năng' },
       ] },
       effort,
+    };
+    if (agent === 'kiro') return {
+      model: { id: 'model', current: 'auto', options: [
+        { value: 'auto', name: 'Auto', description: 'Kiro tự chọn model' },
+        { value: 'claude-sonnet-4.5', name: 'Claude Sonnet 4.5', description: null },
+        { value: 'claude-haiku-4.5', name: 'Claude Haiku 4.5', description: null },
+      ] },
+      effort: null,
     };
     return { model: null, effort: null };
   }
@@ -747,18 +765,27 @@ export class MockBackend extends AgentBackend {
     this.skills.delete(name);
   }
 
-  async skillTargets(name: string, repo: string | null): Promise<SkillTarget[]> {
+  async skillTargets(name: string, repo: string | null, agent: AgentId): Promise<SkillTarget[]> {
     const content = this.skills.get(name);
     if (content === undefined) throw appError('integrations.skillNotInLibrary', 'Không có skill này trong thư viện.');
-    const where = (scope: 'project' | 'user') => (scope === 'project' ? `${repo}/.claude/skills/${name}/SKILL.md` : `~/.claude/skills/${name}/SKILL.md`);
-    return (repo ? (['project', 'user'] as const) : (['user'] as const)).map((scope) => {
+    const dir = { claude: '.claude/skills', codex: '.agents/skills', kiro: '.kiro/skills' }[agent as string];
+    if (!dir) throw appError('integrations.skillAgentUnsupported', `Chưa hỗ trợ cài skill cho ${agent}.`, { agent });
+    const where = (scope: 'project' | 'user') => (scope === 'project' ? `${repo}/${dir}/${name}/SKILL.md` : `~/${dir}/${name}/SKILL.md`);
+    const scopes = [...(repo ? (['project'] as const) : []), ...(agent === 'codex' ? [] : (['user'] as const))];
+    return scopes.map((scope) => {
       const existing = this.installed.get(where(scope));
       return { scope, path: where(scope), state: existing === undefined ? 'missing' : existing === content ? 'same' : 'different' };
     });
   }
 
-  async installSkill(name: string, scope: 'project' | 'user', repo: string | null): Promise<SkillInstalled> {
-    const target = (await this.skillTargets(name, repo)).find((t) => t.scope === scope);
+  async importSkill(agent: AgentId, name: string, _scope: 'project' | 'user', _repo: string | null): Promise<Skill> {
+    if (this.skills.has(name)) throw appError('integrations.skillInLibrary', `Thư viện đã có skill ${name}.`, { name });
+    const description = mockCommands(agent).find((c) => c.name.replace(/^[/$]/, '') === name)?.description ?? name;
+    return this.saveSkill(`---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`);
+  }
+
+  async installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled> {
+    const target = (await this.skillTargets(name, repo, agent)).find((t) => t.scope === scope);
     if (!target) throw appError('integrations.skillNeedsRepo', 'Chọn một repo Git để cài ở mức project.');
     this.installed.set(target.path, this.skills.get(name)!);
     return { path: target.path, backup: target.state === 'different' ? `${target.path}.bak-${Date.now()}` : null };

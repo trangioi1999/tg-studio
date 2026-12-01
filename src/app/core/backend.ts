@@ -122,9 +122,11 @@ export abstract class AgentBackend {
   /** Saves a SKILL.md (front matter needs name + description); returns it parsed. */
   abstract saveSkill(content: string): Promise<Skill>;
   abstract deleteSkill(name: string): Promise<void>;
-  /** Install status per location; `repo` adds the project location. */
-  abstract skillTargets(name: string, repo: string | null): Promise<SkillTarget[]>;
-  abstract installSkill(name: string, scope: 'project' | 'user', repo: string | null): Promise<SkillInstalled>;
+  /** Install status per location of `agent`'s skill folders; `repo` adds the project location. */
+  abstract skillTargets(name: string, repo: string | null, agent: AgentId): Promise<SkillTarget[]>;
+  abstract installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled>;
+  /** Copies a skill `agent` already has in its project or user folder into the library. */
+  abstract importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null): Promise<Skill>;
   abstract onEvent(handler: (event: AgentEvent) => void): Promise<Unlisten>;
   /** Where the run's agent works: its draft, or the project folder with the subfolder. */
   abstract runDir(runId: string): Promise<string>;
@@ -340,11 +342,14 @@ export class TauriBackend extends AgentBackend {
   deleteSkill(name: string) {
     return invoke<void>('delete_skill', { name });
   }
-  skillTargets(name: string, repo: string | null) {
-    return invoke<SkillTarget[]>('skill_targets', { name, repo });
+  skillTargets(name: string, repo: string | null, agent: AgentId) {
+    return invoke<SkillTarget[]>('skill_targets', { name, repo, agent });
   }
-  installSkill(name: string, scope: 'project' | 'user', repo: string | null) {
-    return invoke<SkillInstalled>('install_skill', { name, scope, repo });
+  installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId) {
+    return invoke<SkillInstalled>('install_skill', { name, scope, repo, agent });
+  }
+  importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null) {
+    return invoke<Skill>('import_skill', { agent, name, scope, repo });
   }
   runDir(runId: string) {
     return invoke<string>('run_dir', { runId });
