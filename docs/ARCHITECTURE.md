@@ -65,6 +65,21 @@ Nguồn số liệu từng agent:
 | Gemini CLI | `{"type":"result", "stats":{"models":{…:{"tokens":{…}}}}}` |
 | Kiro CLI | chưa có — giai đoạn 1/3 |
 
+## Lỗi của lõi (`AppError`)
+
+Mọi lệnh Tauri trả `Result<T, AppError>` (`src-tauri/src/error.rs`, khớp `AppError` trong `src/app/core/protocol.ts`):
+
+```ts
+{ code: 'workspace.pathMissing', params: { path: '/x' }, message: 'Đường dẫn không tồn tại: /x' }
+```
+
+- `code`: `<module>.<tên>` theo thư mục Rust (`workspace`, `task`, `system`, `store`, `agents`, `usage`, `integrations`, `acp`); `unknown` cho lỗi chưa gắn mã (`From<String>`).
+- `message`: câu tiếng Việt cho log, `eprintln!`, gói Chẩn đoán và CLI.
+- Tạo bằng `app_err!("mã", "câu {x}", x = …)`: tham số vừa điền vào câu vừa vào `params` (chuỗi).
+- UI: `errorText(e)` tra `err.<code>` trong từ điển (`src/app/i18n/*/errors-*.ts`), không có thì hiện `message`; `errorCode(e)` để so. `npm run check:i18n` bắt mã thiếu khoá và khoá thừa.
+- Không dùng cho lỗi trả về agent: `bridge::call_tool` và `ToolEnv` vẫn `Result<_, String>`.
+- Ghi chú lõi tự viết lên run (`TaskSession::note`, `tasks::note_event`): event `stderr` với `line` tiếng Việt (lưu SQLite như log gốc) và, nếu có mã, `data: { code, params }` để UI dịch.
+
 ## Thêm một agent mới
 
 1. Thêm biến thể vào `AgentKind` (`agents/adapters.rs`): tên, binary, tham số headless.

@@ -3,6 +3,7 @@ use std::{collections::{HashMap, VecDeque}, path::Path, sync::{Arc, Mutex}};
 use std::sync::atomic::{AtomicBool,AtomicU64,Ordering};
 use serde_json::{json, Value};
 use tokio::sync::oneshot;
+use crate::AppError;
 use crate::{acp::{client::{ClientHandler, HandlerFuture, method_not_found}, handlers::{Sandbox, Terminals}}, agents::adapters::AgentKind, integrations::policy::{self, Verdict}, tasks::headless::AgentEvent};
 
 pub trait EventSink: Send + Sync + 'static {
@@ -23,6 +24,13 @@ struct Pending { reply: oneshot::Sender<Value>, tool: Value, options: Vec<Value>
 struct Permissions { closed: bool, pending: HashMap<String, Pending> }
 #[derive(Default)]
 struct EventQueue { emitting: bool, queued: VecDeque<AgentEvent> }
+fn ask_refused(what: &str) -> AppError {
+    app_err!("task.noteAskRefused", "Chỉ hỏi: đã từ chối {what}", what = what)
+}
+fn forbidden_refused(command: &str) -> AppError {
+    app_err!("task.noteForbiddenRefused", "Đã tự động từ chối lệnh bị cấm: {command}", command = command)
+}
+
 pub struct TaskSession {
     run_id: String,
     agent: AgentKind,
@@ -88,7 +96,7 @@ impl TaskSession {
     pub fn set_approval(&self, approval:Approval) {
         *self.approval.lock().unwrap() = approval;
         let hook = self.mode_hook.lock().unwrap().clone();
-        if let Some(Err(e)) = hook.map(|hook| hook(approval)) { self.note(format!("Không đổi được chế độ của {}: {e}", self.agent.display_name())); }
+        if let Some(Err(e)) = hook.map(|hook| hook(approval)) { self.note(crate::tasks::mode_failed(self.agent, e)); }
     }
     /// The session is a question in a throwaway draft, deleted when it ends.
     pub fn set_throwaway(&self) { self.throwaway.store(true, Ordering::SeqCst); }
@@ -121,9 +129,9 @@ impl TaskSession {
         }));
         Box::pin(async move { matches!(card.await, Ok(v) if v["outcome"]["optionId"] == "allow") })
     }
-    /// A line from TG Studio itself in the run's log (shown like stderr).
-    pub fn note(&self, text:String) {
-        let mut event=AgentEvent::new(&self.run_id,self.agent,"stderr"); event.line=Some(text); self.queue(event); self.flush_events();
+    /// A line from TG Studio itself in the run's log (shown like stderr); see `note_event`.
+    pub fn note(&self, note: impl Into<AppError>) {
+        self.queue(crate::tasks::note_event(&self.run_id, self.agent, note.into())); self.flush_events();
     }
     fn queue_data(&self, kind:&'static str, data:Value) {
         let mut event=AgentEvent::new(&self.run_id,self.agent,kind);event.data=Some(data);self.queue(event);
@@ -374,14 +382,13 @@ impl TaskSession {
         };
         let automatic = match verdict { Verdict::Allow => Some("allow_once"), Verdict::Deny => Some("reject_once"), Verdict::Ask => None };
         if verdict == Verdict::Deny {
-            let mut note = AgentEvent::new(&self.run_id,self.agent,"stderr");
             let what = policy::tool_info(&tool);
-            note.line = Some(if self.approval() == Approval::Deny {
-                format!("Chỉ hỏi: đã từ chối {}", what.command.unwrap_or_else(|| tool["title"].as_str().unwrap_or("thao tác").to_string()))
+            let note = if self.approval() == Approval::Deny {
+                ask_refused(&what.command.unwrap_or_else(|| tool["title"].as_str().unwrap_or("thao tác").to_string()))
             } else {
-                format!("Đã tự động từ chối lệnh bị cấm: {}", what.command.unwrap_or_default())
-            });
-            self.queue(note);
+                forbidden_refused(&what.command.unwrap_or_default())
+            };
+            self.queue(crate::tasks::note_event(&self.run_id, self.agent, note));
         }
         if let Some(kind) = automatic {
             if let Some(id) = options.iter().find(|o|o["kind"] == kind).and_then(|o|o["optionId"].as_str()) {
@@ -455,7 +462,7 @@ impl ClientHandler for TaskSession {
             return;
         }
         if method == crate::acp::client::NO_ASKING_MODE {
-            self.note(format!("{} không có chế độ xin duyệt: nếu thiết lập riêng của CLI đang tự duyệt, agent có thể chạy công cụ của nó mà không hiện thẻ duyệt. TG Studio vẫn chặn lệnh bị cấm và chế độ Chỉ hỏi ở terminal và tệp do app cấp.", self.agent.display_name()));
+            self.note(app_err!("task.noteNoAskMode", "{agent} không có chế độ xin duyệt: nếu thiết lập riêng của CLI đang tự duyệt, agent có thể chạy công cụ của nó mà không hiện thẻ duyệt. TG Studio vẫn chặn lệnh bị cấm và chế độ Chỉ hỏi ở terminal và tệp do app cấp.", agent = self.agent.display_name()));
             return;
         }
         if self.muted.load(Ordering::SeqCst) { return; }
@@ -536,9 +543,9 @@ impl ClientHandler for TaskSession {
         if method == "terminal/create" {
             let command = policy::terminal_command(&params);
             let refusal = if self.approval() == Approval::Deny {
-                Some((format!("Chỉ hỏi: đã từ chối {command}"), "Chế độ Chỉ hỏi: không được chạy lệnh."))
+                Some((ask_refused(&command), "Chế độ Chỉ hỏi: không được chạy lệnh."))
             } else if policy::is_forbidden(&command) {
-                Some((format!("Đã tự động từ chối lệnh bị cấm: {command}"), "Lệnh này bị TG Studio cấm."))
+                Some((forbidden_refused(&command), "Lệnh này bị TG Studio cấm."))
             } else { None };
             if let Some((line, message)) = refusal {
                 self.note(line);
@@ -964,6 +971,20 @@ mod tests {
         assert_eq!(events.len(), 1);
         assert_eq!(events[0].kind, "stderr");
         assert!(events[0].line.as_deref().unwrap().contains("duyệt"));
+    }
+
+    #[test]
+    fn a_coded_note_carries_its_code_and_a_plain_one_does_not() {
+        let sink = Arc::new(Recorder::default());
+        let session = TaskSession::new("r", AgentKind::Kiro, &std::env::temp_dir(), sink.clone(), Arc::new(Memory::default())).unwrap();
+        session.note(crate::tasks::mode_failed(AgentKind::Kiro, "x"));
+        session.note("Dòng của CLI".to_string());
+        let events = sink.0.lock().unwrap();
+        assert_eq!(events[0].kind, "stderr");
+        assert_eq!(events[0].line.as_deref(), Some("Không đổi được chế độ của Kiro CLI: x"));
+        assert_eq!(events[0].data, Some(json!({ "code": "task.noteModeFailed", "params": { "agent": "Kiro CLI", "detail": "x" } })));
+        assert_eq!(events[1].line.as_deref(), Some("Dòng của CLI"));
+        assert_eq!(events[1].data, None);
     }
 
     #[tokio::test]

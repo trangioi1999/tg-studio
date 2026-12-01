@@ -68,7 +68,7 @@ pub struct Claimed {
     /// Reserved tg-bridge token, bound to the run's tools on claim.
     pub token: Option<String>,
     /// Said to the user once the run exists (for example skipped MCP servers).
-    pub notes: Vec<String>,
+    pub notes: Vec<crate::AppError>,
     relay: Arc<Mutex<Relay>>,
     pub stderr_task: JoinHandle<()>,
     hub: Arc<BridgeHub>,
@@ -198,14 +198,14 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
                 servers.push(crate::tasks::bridge_env::bridge_server(key.agent, exe, addr, t.clone(), false));
                 token = Some(t);
             }
-            (Err(e), _) => notes.push(format!("tg-bridge không bật được: {e}")),
-            (_, None) => notes.push("tg-bridge không bật được: không xác định được đường dẫn của app.".into()),
+            (Err(e), _) => notes.push(crate::tasks::bridge_failed(e)),
+            (_, None) => notes.push(crate::tasks::bridge_no_exe()),
         }
     }
     let opened = async {
         let init = client.initialize().await?;
         let (mcp, skipped) = mcp::for_acp(&servers, key.agent, &init);
-        if !skipped.is_empty() { notes.push(format!("Bỏ qua MCP server {} vì agent không báo hỗ trợ kết nối http.", skipped.join(", "))); }
+        if !skipped.is_empty() { notes.push(crate::tasks::mcp_skipped(&skipped)); }
         client.new_session(&key.cwd, mcp).await
     };
     let result = tokio::time::timeout(timeout + Duration::from_secs(5), opened).await.unwrap_or_else(|_| Err("Adapter không trả lời kịp.".into()));

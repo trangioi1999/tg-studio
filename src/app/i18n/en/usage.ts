@@ -67,7 +67,6 @@ export const usage: Record<keyof typeof vi, string> = {
   'usage.clickRow': 'Click a row to open its conversation',
   'usage.limits': 'Plan limits',
   'usage.reading': 'Reading…',
-  'usage.refresh': 'Refresh',
   'usage.limitHit': 'Limit reached · ',
   'usage.resets': 'Resets {when}',
   'usage.readingLower': 'reading…',

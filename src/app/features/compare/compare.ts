@@ -77,7 +77,7 @@ interface Summary {
                 @if (s.files.length > 8) { <li class="dim">{{ t('code.cmp.moreFiles', { n: s.files.length - 8 }) }}</li> }
               </ul>
             } @else {
-              <p class="dim">{{ t('code.chg.loading') }}</p>
+              <p class="dim">{{ t('common.loading') }}</p>
             }
             @if (r.lastMessage) { <p class="compare-msg">{{ excerpt(r.lastMessage) }}</p> }
             <footer class="compare-actions">

@@ -161,7 +161,7 @@ impl Drop for NativeLaunch {
 /// The user's MCP servers and tg-bridge (reserved, `child`: without the tools to delegate),
 /// written to a private config file for `claude --mcp-config`. Problems that only cost
 /// tg-bridge come back as notes.
-pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServer>, bridge_on: bool, child: bool, dir: &Path, notes: &mut Vec<String>) -> Result<NativeLaunch, AppError> {
+pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServer>, bridge_on: bool, child: bool, dir: &Path, notes: &mut Vec<AppError>) -> Result<NativeLaunch, AppError> {
     let mut launch = NativeLaunch { file: None, token: None, hub: hub.clone() };
     if bridge_on {
         match (hub.address().await, bridge::executable()) {
@@ -170,8 +170,8 @@ pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServe
                 servers.push(bridge_server(AgentKind::Claude, exe, addr, t.clone(), child));
                 launch.token = Some(t);
             }
-            (Err(e), _) => notes.push(format!("tg-bridge không bật được: {e}")),
-            (_, None) => notes.push("tg-bridge không bật được: không xác định được đường dẫn của app.".into()),
+            (Err(e), _) => notes.push(bridge_failed(e)),
+            (_, None) => notes.push(bridge_no_exe()),
         }
     }
     launch.file = mcp::ConfigFile::write(&servers, dir)?;
@@ -206,6 +206,32 @@ async fn refused_resume(conn: &ClaudeConn) -> Option<String> {
 }
 
 /// An agent's stderr lines as the run's `stderr` events.
+/// A line TG Studio writes in a run's log (shown like stderr). `line` is the Vietnamese sentence,
+/// saved like the CLI's log; a coded note also carries `data: { code, params }` so the UI can
+/// draw it in its language (`err.<code>`). Plain text (code `unknown`) has no `data`.
+pub(crate) fn note_event(run_id: &str, agent: AgentKind, note: AppError) -> AgentEvent {
+    let mut event = AgentEvent::new(run_id, agent, "stderr");
+    if note.code != AppError::UNKNOWN { event.data = Some(json!({ "code": note.code, "params": note.params })); }
+    event.line = Some(note.message);
+    event
+}
+
+pub(crate) fn bridge_failed(e: impl std::fmt::Display) -> AppError {
+    app_err!("task.noteBridgeFailed", "tg-bridge không bật được: {detail}", detail = e)
+}
+pub(crate) fn bridge_no_exe() -> AppError {
+    app_err!("task.noteBridgeNoExe", "tg-bridge không bật được: không xác định được đường dẫn của app.")
+}
+pub(crate) fn mcp_skipped(names: &[String]) -> AppError {
+    app_err!("task.noteMcpSkipped", "Bỏ qua MCP server {names} vì agent không báo hỗ trợ kết nối http.", names = names.join(", "))
+}
+pub(crate) fn mode_failed(agent: AgentKind, e: impl std::fmt::Display) -> AppError {
+    app_err!("task.noteModeFailed", "Không đổi được chế độ của {agent}: {detail}", agent = agent.display_name(), detail = e)
+}
+fn resume_refused(why: impl std::fmt::Display) -> AppError {
+    app_err!("task.noteResumeRefused", "{detail} Mở phiên mới và gửi kèm tóm tắt.", detail = why)
+}
+
 fn relay_stderr(stderr: tokio::process::ChildStderr, sink: Arc<AppSink>, run_id: String, agent: AgentKind) -> tokio::task::JoinHandle<()> {
     tokio::spawn(async move {
         let mut lines = BufReader::new(stderr).lines();
@@ -272,12 +298,8 @@ fn output_tail(output: &str) -> String {
 /// Runs the setup script of a draft whose run is already saved. Err: the run has ended
 /// (failed or stopped) and its exit event is sent.
 async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt: &Worktree, setup: Setup<'_>) -> Result<(), AppError> {
-    let note = |text: String| {
-        let mut event = AgentEvent::new(id, agent, "stderr");
-        event.line = Some(text);
-        setup.sink.emit(event);
-    };
-    note(format!("Đang chuẩn bị bản nháp: {}", setup.command.trim()));
+    let note = |text: AppError| setup.sink.emit(note_event(id, agent, text));
+    note(app_err!("task.noteSetupRunning", "Đang chuẩn bị bản nháp: {command}", command = setup.command.trim()));
     let (tx, rx) = oneshot::channel();
     setup.stops.0.lock().unwrap_or_else(|e| e.into_inner()).insert(id.to_owned(), tx);
     let result = tokio::select! {
@@ -286,7 +308,7 @@ async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt:
     };
     setup.stops.0.lock().unwrap_or_else(|e| e.into_inner()).remove(id);
     let end = |status: &str, error: AppError| {
-        note(error.message.clone());
+        note(error.clone());
         if let Err(e) = store.finish_run(id, status, None, crate::system::clock::now_ms()) { eprintln!("Không lưu được trạng thái lượt chạy: {e}"); }
         let mut event = AgentEvent::new(id, agent, "exit");
         event.data = Some(json!({ "status": status }));
@@ -296,11 +318,11 @@ async fn setup_draft(store: &Store, id: &str, agent: AgentKind, repo: &Path, wt:
     match result {
         None => end("stopped", app_err!("task.setupStopped", "Đã dừng khi đang chuẩn bị bản nháp.")),
         Some(Ok(r)) if r.code == Some(0) => {
-            note(format!("Đã chuẩn bị bản nháp ({} s).", r.duration_ms / 1000));
+            note(app_err!("task.noteSetupDone", "Đã chuẩn bị bản nháp ({seconds} s).", seconds = r.duration_ms / 1000));
             Ok(())
         }
         Some(Ok(r)) => {
-            if !r.output.trim().is_empty() { note(output_tail(&r.output)); }
+            if !r.output.trim().is_empty() { note(output_tail(&r.output).into()); }
             end("failed", match r.code {
                 Some(code) => app_err!("task.setupFailed", "Script chuẩn bị hỏng (mã {code}). Sửa script ở Thiết lập dự án rồi gửi lại.", code = code),
                 None => app_err!("task.setupKilled", "Script chuẩn bị hỏng (bị dừng). Sửa script ở Thiết lập dự án rồi gửi lại."),
@@ -480,7 +502,7 @@ async fn drive_session(client: &dyn AgentConn, session: &TaskSession, mut plan: 
         let init = client.initialize().await?;
         let (mcp, skipped) = mcp::for_acp(plan.servers, session.agent(), &init);
         if !skipped.is_empty() {
-            session.note(format!("Bỏ qua MCP server {} vì agent không báo hỗ trợ kết nối http.", skipped.join(", ")));
+            session.note(mcp_skipped(&skipped));
         }
         if let Some(previous) = plan.resume.as_deref().filter(|_| init["agentCapabilities"]["loadSession"] == true) {
             session.set_muted(true);
@@ -488,7 +510,7 @@ async fn drive_session(client: &dyn AgentConn, session: &TaskSession, mut plan: 
             session.set_muted(false);
             match loaded {
                 Ok(()) => return Ok::<_, String>((previous.to_string(), true)),
-                Err(e) => session.note(format!("{e} Mở phiên mới và gửi kèm tóm tắt.")),
+                Err(e) => session.note(resume_refused(e)),
             }
         }
         client.new_session(plan.cwd, mcp).await.map(|id| (id, false))
@@ -507,7 +529,7 @@ async fn drive_session(client: &dyn AgentConn, session: &TaskSession, mut plan: 
         for note in options::apply(client, &session_id, &plan.prefs).await { session.note(note); }
     }
     if plan.compact && loaded {
-        session.note("Đang thu gọn phiên cũ trước khi gửi tin của bạn…".into());
+        session.note(app_err!("task.noteCompacting", "Đang thu gọn phiên cũ trước khi gửi tin của bạn…"));
         let end = run_turn(client, session, &session_id, "/compact", &mut stop, &mut dead).await;
         if end.status == "stopped" || !end.alive {
             session.set_busy(false);
@@ -515,7 +537,7 @@ async fn drive_session(client: &dyn AgentConn, session: &TaskSession, mut plan: 
             return (end.status, end.error);
         }
         if end.status == "failed" {
-            session.note(format!("Không thu gọn được phiên cũ, gửi tiếp trên phiên đó. {}", end.error.unwrap_or_default()));
+            session.note(app_err!("task.noteCompactFailed", "Không thu gọn được phiên cũ, gửi tiếp trên phiên đó. {detail}", detail = end.error.unwrap_or_default()));
         }
     }
     let mut prompt = match plan.recap.take().filter(|_| !loaded) {
@@ -650,7 +672,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     // session told the recap is what the user gets anyway (as when `session/load` fails).
     let resumed = match resumed {
         Some((session, _)) if native && !crate::acp::claude_conn::session_saved(&session) => {
-            notes.push("Không tìm thấy phiên Claude cũ trên máy này. Mở phiên mới và gửi kèm tóm tắt.".to_string());
+            notes.push(app_err!("task.noteClaudeSessionGone", "Không tìm thấy phiên Claude cũ trên máy này. Mở phiên mới và gửi kèm tóm tắt."));
             None
         }
         other => other,
@@ -746,10 +768,10 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     for note in notes { session.note(note); }
     // A warm `claude -p` was opened asking (Hỏi trước); this run may want another mode.
     if opened.is_some() && approval != Approval::Ask {
-        if let Err(e) = client.set_mode(approval) { session.note(format!("Không đổi được chế độ của {}: {e}", agent.display_name())); }
+        if let Err(e) = client.set_mode(approval) { session.note(mode_failed(agent, e)); }
     }
     if opened.is_none() && timeout == Duration::from_secs(300) {
-        session.note("Đang chuẩn bị adapter. Lần đầu có thể mất vài phút để tải.".into());
+        session.note(app_err!("task.notePreparingAdapter", "Đang chuẩn bị adapter. Lần đầu có thể mất vài phút để tải."));
     }
     let stderr_task = match stderr {
         Err(relay) => relay,
@@ -778,7 +800,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
             opened_id = Some(session_id);
         }
         if let Some(t) = reserved {
-            if let Err(e) = hub.bind(&t, Arc::new(env)) { session.note(format!("tg-bridge không bật được: {e}")); }
+            if let Err(e) = hub.bind(&t, Arc::new(env)) { session.note(bridge_failed(e)); }
             token = Some(t);
         } else if opened_id.is_none() && !native && bridge_enabled(&app.state::<Store>()) {
             match (hub.address().await, bridge::executable()) {
@@ -787,15 +809,15 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
                     servers.push(bridge_server(agent, exe, addr, t.clone(), is_child));
                     token = Some(t);
                 }
-                (Err(e), _) => session.note(format!("tg-bridge không bật được: {e}")),
-                (_, None) => session.note("tg-bridge không bật được: không xác định được đường dẫn của app.".into()),
+                (Err(e), _) => session.note(bridge_failed(e)),
+                (_, None) => session.note(bridge_no_exe()),
             }
         }
         let (mut resume, mut base) = resumed.map_or((None, 0.0), |(s, c)| (Some(s), c));
         let (mut client, mut child, mut pid, mut stderr_task) = (client, child, pid, stderr_task);
         if let Some(why) = match &resumed_conn { Some(conn) => refused_resume(conn).await, None => None } {
             // As when the file is missing: a new launch without `--resume`, told the recap.
-            session.note(format!("{why} Mở phiên mới và gửi kèm tóm tắt."));
+            session.note(resume_refused(why));
             terminate_adapter(&mut child, pid).await;
             stderr_task.abort();
             let fresh = native_command(approval, None, _config_file.as_ref().map(|f| f.path()), &launch_prefs)
@@ -812,7 +834,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
                     (resume, base) = (None, 0.0);
                 }
                 // `drive_session` then fails on the dead launch and ends the run as usual.
-                Err(e) => session.note(e.message),
+                Err(e) => session.note(e),
             }
         }
         session.set_cost_base(base);

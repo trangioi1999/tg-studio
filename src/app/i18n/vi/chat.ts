@@ -182,7 +182,6 @@ export const chat = {
   'chat.proposal.title': '{agent} đã lên kế hoạch sửa code',
   'chat.proposal.readOnly': '· Chỉ hỏi nên chưa sửa gì',
   'chat.proposal.show': 'Xem kế hoạch',
-  'chat.proposal.no': 'Không',
   'chat.proposal.goTip': 'Chuyển sang Hỏi trước và làm theo kế hoạch',
   'chat.proposal.go': 'Làm luôn',
 

@@ -65,7 +65,6 @@ export const usage = {
   'usage.clickRow': 'Bấm một dòng để mở cuộc trò chuyện',
   'usage.limits': 'Hạn mức gói',
   'usage.reading': 'Đang đọc…',
-  'usage.refresh': 'Cập nhật',
   'usage.limitHit': 'Đã chạm giới hạn · ',
   'usage.resets': 'Đặt lại {when}',
   'usage.readingLower': 'đang đọc…',

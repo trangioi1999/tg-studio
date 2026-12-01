@@ -1,4 +1,5 @@
-import { addLine, describeLine, ConsoleLine } from './describe-line';
+import { addLine, coreNoteMsg, describeLine, ConsoleLine, lineText } from './describe-line';
+import { setLang } from '../../../i18n/translate';
 import { AgentId } from '../../../core/protocol';
 
 // Verbatim copies of the versioned JSONL fixtures. Keep all lines in order.
@@ -214,5 +215,26 @@ describe('tg-bridge lines', () => {
     expect(describeLine('claude', '◆ tg-bridge · giao cho Codex: Viết trang')).toEqual({ text: '◆ tg-bridge · giao cho Codex: Viết trang', tone: 'delegate' });
     expect(describeLine('claude', '◆ tg-bridge · Claude Code done: Viết trang')!.tone).toBe('muted');
     expect(describeLine('claude', '◆ tg-bridge · Sửa tiêu đề (60%)')!.tone).toBe('tool');
+  });
+});
+
+describe('core notes', () => {
+  afterEach(() => setLang('vi'));
+
+  it('draws a coded note in the current language, keeping the saved text', () => {
+    const line: ConsoleLine = { text: 'Không đổi được chế độ của Kiro CLI: x', tone: 'error',
+      msg: coreNoteMsg({ code: 'task.noteModeFailed', params: { agent: 'Kiro CLI', detail: 'x' } }) };
+    expect(lineText(line)).toBe('Không đổi được chế độ của Kiro CLI: x');
+    setLang('en');
+    expect(lineText(line)).toBe('Could not change the mode of Kiro CLI: x');
+    expect(line.text).toBe('Không đổi được chế độ của Kiro CLI: x');
+  });
+
+  it('leaves notes without data, without a key or with code unknown as they came', () => {
+    expect(coreNoteMsg(null)).toBeUndefined();
+    expect(coreNoteMsg({ code: 'unknown', params: {} })).toBeUndefined();
+    expect(coreNoteMsg({ code: 'task.noSuchNote', params: {} })).toBeUndefined();
+    setLang('en');
+    expect(lineText({ text: 'Dòng của CLI', msg: coreNoteMsg(undefined) })).toBe('Dòng của CLI');
   });
 });

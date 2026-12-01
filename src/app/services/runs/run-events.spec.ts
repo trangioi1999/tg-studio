@@ -1,6 +1,8 @@
 import { AgentEvent } from '../../core/protocol';
 import { Run } from './run';
 import { applyEvent } from './run-events';
+import { lineText } from '../../features/chat/conversation/describe-line';
+import { setLang } from '../../i18n/translate';
 
 const run = (over: Partial<Run> = {}): Run => ({
   id: 'r', agent: 'claude', prompt: 'p', cwd: '/a', startedAt: 1, endedAt: null, status: 'running', lines: [], usage: null, exitCode: null, restored: false,
@@ -101,5 +103,23 @@ describe('applyEvent', () => {
     expect(at({ source: 'acp', used: null, size: null, percent: Number.NaN }).context?.percent).toBeNull();
     // Without a source the event is ignored and the old reading stays.
     expect(at({ used: 1, size: 2, percent: 50 }, run({ context: good.context })).context).toBe(good.context);
+  });
+});
+
+describe('core notes on stderr', () => {
+  afterEach(() => setLang('vi'));
+
+  it('follows the language when the core sends a code, and keeps the Vietnamese text', () => {
+    const { run: next } = applyEvent(run(), ev({ kind: 'stderr', line: 'Đang chuẩn bị bản nháp: npm ci', data: { code: 'task.noteSetupRunning', params: { command: 'npm ci' } } }), { stopping: false });
+    const line = next.lines.at(-1)!;
+    expect(line.text).toBe('Đang chuẩn bị bản nháp: npm ci');
+    setLang('en');
+    expect(lineText(line)).toBe('Preparing the draft: npm ci');
+  });
+
+  it('shows a plain stderr line as it came', () => {
+    const { run: next } = applyEvent(run(), ev({ kind: 'stderr', line: 'boom' }), { stopping: false });
+    setLang('en');
+    expect(lineText(next.lines.at(-1)!)).toBe('boom');
   });
 });

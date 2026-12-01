@@ -39,8 +39,6 @@ export const connections = {
   'connections.serverFor': '{server} cho {agent}',
   'connections.deleteName': 'Xoá {name}',
   'connections.deleteServerQ': 'Xoá server này?',
-  'connections.cancel': 'Huỷ',
-  'connections.delete': 'Xoá',
   'connections.editMcp': 'Sửa MCP server',
   'connections.addMcp': 'Thêm MCP server',
   'connections.closeDrawer': 'Đóng ngăn kéo',

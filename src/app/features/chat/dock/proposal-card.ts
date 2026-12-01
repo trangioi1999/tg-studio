@@ -20,7 +20,7 @@ import { t } from '../../../i18n/translate';
       </div>
       <details><summary>{{ t('chat.proposal.show') }}</summary><tg-markdown class="proposal-plan" [text]="r.proposal" /></details>
       <div class="permission-actions">
-        <button class="btn ghost sm" (click)="chat.runs.dismissProposal(r.id)">{{ t('chat.proposal.no') }}</button>
+        <button class="btn ghost sm" (click)="chat.runs.dismissProposal(r.id)">{{ t('common.no') }}</button>
         <button class="btn primary sm" [disabled]="chat.sending() || !!chat.blockedForEdit()" [title]="chat.blockedForEdit() ?? t('chat.proposal.goTip')" (click)="chat.actOnProposal(r)">{{ t('chat.proposal.go') }}</button>
       </div>
     </section>

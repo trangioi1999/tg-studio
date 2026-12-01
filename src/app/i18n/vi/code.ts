@@ -40,11 +40,9 @@ export const code = {
   'code.chg.statusM': 'Đã sửa',
   'code.chg.statusA': 'Tệp mới',
   'code.chg.statusD': 'Đã xóa',
-  'code.chg.loading': 'Đang tải…',
   'code.chg.noneYet': 'Agent đang làm, chưa sửa tệp nào.',
   'code.chg.noneLeft': 'Agent không còn thay đổi nào chưa commit.',
   'code.chg.summary': '{n} tệp · +{added} −{removed}',
-  'code.cancel': 'Huỷ',
 
   // Compare
   'code.cmp.together': '{n} agent cùng làm: “{prompt}”',
@@ -80,7 +78,6 @@ export const code = {
   'code.mix.title': 'Ghép thủ công',
   'code.mix.hint': 'Lấy từng thay đổi từ các bản khác nhau, kiểm tra rồi mới áp',
   'code.mix.collapse': 'Thu gọn',
-  'code.mix.open': 'Mở',
   'code.mix.view': 'Xem',
   'code.mix.empty': 'Chưa có thay đổi nào để ghép.',
   'code.mix.result': 'Bản ghép',
@@ -104,7 +101,6 @@ export const code = {
   'code.ed.unsavedTitle': 'Chưa lưu',
   'code.ed.unsaved': 'chưa lưu',
   'code.ed.revert': 'Hoàn tác',
-  'code.ed.save': 'Lưu',
   'code.ed.readOnlyRunning': 'Chỉ đọc khi agent chạy',
   'code.ed.editingFile': 'đang sửa tệp này',
   'code.ed.viewingFile': 'đang xem tệp này',
@@ -117,7 +113,6 @@ export const code = {
   'code.ed.wrap': 'Xuống dòng',
   'code.ed.plainText': 'Văn bản',
   'code.ed.copyPathTitle': 'Chép đường dẫn tương đối',
-  'code.ed.copied': 'Đã chép',
   'code.ed.copyPath': 'Chép đường dẫn',
   'code.ed.readOnlySource': 'Chỉ đọc · giao cho agent để sửa',
 
@@ -188,7 +183,6 @@ export const code = {
   'code.log.all': 'Tất cả',
   'code.log.errorsOnly': 'Chỉ lỗi',
   'code.log.search': 'Tìm trong log',
-  'code.log.copied': 'Đã chép',
   'code.log.copyTitle': 'Chép log đang hiện (theo bộ lọc)',
   'code.log.copy': 'Chép log đang hiện',
   'code.log.files': '{n} tệp',

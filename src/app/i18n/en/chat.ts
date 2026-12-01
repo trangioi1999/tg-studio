@@ -183,7 +183,6 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.proposal.title': '{agent} has planned code changes',
   'chat.proposal.readOnly': '· Ask only, so nothing has changed',
   'chat.proposal.show': 'Show the plan',
-  'chat.proposal.no': 'No',
   'chat.proposal.goTip': 'Switch to Ask first and carry out the plan',
   'chat.proposal.go': 'Do it',
 

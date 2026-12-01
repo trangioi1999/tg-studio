@@ -41,7 +41,7 @@ import { t } from '../../../i18n/translate';
       </label>
       <div class="sheet-foot">
         <span class="spacer"></span
-        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('connections.cancel') }}</button
+        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('common.cancel') }}</button
         ><button class="btn primary" type="submit" [disabled]="conn.busy()">{{ t('connections.saveSkill') }}</button>
       </div>
     </form>

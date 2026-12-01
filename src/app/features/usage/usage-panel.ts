@@ -17,7 +17,7 @@ const LIMIT_SOURCES: AgentId[] = ['claude', 'codex', 'kiro'];
   imports: [AgentAvatar],
   template: `
     <div class="pg-card-head"><h2>{{ t('usage.limits') }}</h2>
-      <button class="btn ghost sm" [disabled]="runs.refreshingLimits()" (click)="runs.refreshLimits(true)">{{ runs.refreshingLimits() ? t('usage.reading') : t('usage.refresh') }}</button>
+      <button class="btn ghost sm" [disabled]="runs.refreshingLimits()" (click)="runs.refreshLimits(true)">{{ runs.refreshingLimits() ? t('usage.reading') : t('common.refresh') }}</button>
     </div>
     <div class="limits">
       @for (l of limits(); track l.agent) {

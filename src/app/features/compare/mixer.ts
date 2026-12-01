@@ -28,7 +28,7 @@ interface Entry {
         <span class="label">{{ t('code.mix.title') }}</span>
         <span class="dim ellipsis">{{ t('code.mix.hint') }}</span>
         <span class="spacer"></span>
-        <button class="btn ghost sm" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ open() ? t('code.mix.collapse') : t('code.mix.open') }}</button>
+        <button class="btn ghost sm" [attr.aria-expanded]="open()" (click)="open.set(!open())">{{ open() ? t('code.mix.collapse') : t('common.open') }}</button>
       </div>
       @if (open()) {
         <div class="mix-body">

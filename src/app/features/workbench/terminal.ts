@@ -94,7 +94,7 @@ function readTab(): BottomTab {
           <button class="lg-chip" [class.active]="errorsOnly()" [attr.aria-pressed]="errorsOnly()" (click)="errorsOnly.set(!errorsOnly())">{{ t('code.log.errorsOnly') }}</button>
           <input class="lg-search" type="search" [placeholder]="t('code.log.search')" [attr.aria-label]="t('code.log.search')" [value]="logQuery()" (input)="logQuery.set($any($event.target).value)" />
           @if (sections().length) {
-            <button class="lg-copy" [class.done]="copied()" (click)="copyLog()" [title]="copied() ? t('code.log.copied') : t('code.log.copyTitle')" [attr.aria-label]="copied() ? t('code.log.copied') : t('code.log.copy')">
+            <button class="lg-copy" [class.done]="copied()" (click)="copyLog()" [title]="copied() ? t('common.copied') : t('code.log.copyTitle')" [attr.aria-label]="copied() ? t('common.copied') : t('code.log.copy')">
               @if (copied()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> }
               @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V6a2 2 0 0 1 2-2h9"/></svg> }
             </button>

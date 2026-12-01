@@ -44,7 +44,7 @@ const REMOVED = '#f29b8b';
           <span class="live-dot" aria-hidden="true"></span><span class="dim">{{ meta[agent()].name }} {{ hereLabel() }}</span>
         }
         @if (dirty()) { <button class="btn ghost sm" [disabled]="busy()" (click)="revert()">{{ t('code.ed.revert') }}</button> }
-        <button class="btn primary sm" [disabled]="busy() || running() || !dirty()" (click)="save()">{{ t('code.ed.save') }}<span class="kbd">{{ keys.save }}</span></button>
+        <button class="btn primary sm" [disabled]="busy() || running() || !dirty()" (click)="save()">{{ t('common.save') }}<span class="kbd">{{ keys.save }}</span></button>
       </div>
       @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
       <div #host class="editor-host"></div>

@@ -132,7 +132,7 @@ import { t } from '../../../i18n/translate';
       <p class="dim">{{ t('connections.localNote') }}</p>
       <div class="sheet-foot">
         <span class="spacer"></span
-        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('connections.cancel') }}</button
+        ><button class="btn" type="button" (click)="conn.closeDrawer()">{{ t('common.cancel') }}</button
         ><button class="btn primary" type="submit" [disabled]="conn.busy()">{{ t('connections.saveServer') }}</button>
       </div>
     </form>

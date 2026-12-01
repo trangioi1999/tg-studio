@@ -21,7 +21,7 @@ import { t } from '../../i18n/translate';
           }
         </nav>
         <span class="spacer"></span>
-        <button class="btn ghost sm" [title]="t('code.ed.copyPathTitle')" (click)="copyPath()">{{ copied() ? t('code.ed.copied') : t('code.ed.copyPath') }}</button>
+        <button class="btn ghost sm" [title]="t('code.ed.copyPathTitle')" (click)="copyPath()">{{ copied() ? t('common.copied') : t('code.ed.copyPath') }}</button>
       </div>
       @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
       <div #host class="editor-host" [class.hidden]="error()"></div>

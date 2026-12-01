@@ -88,7 +88,7 @@ import { t } from '../../i18n/translate';
             <label class="field"><span>{{ t('code.chg.prBody') }}</span><textarea rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)"></textarea></label>
             <div class="chg-commit-row">
               <span class="dim">{{ t('code.chg.prPushFirst') }}</span>
-              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('code.cancel') }}</button>
+              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('common.cancel') }}</button>
               <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">{{ t('code.chg.createPr') }}</button>
             </div>
           </section>
@@ -198,7 +198,7 @@ export class DiffViewer {
     return [...this.files().map((f) => f.path), ...this.own().map((f) => f.path)].filter((p) => picked.has(p));
   });
   protected readonly summary = computed(() => {
-    if (!this.loaded()) return t('code.chg.loading');
+    if (!this.loaded()) return t('common.loading');
     const files = this.files();
     if (!files.length) return this.running() ? t('code.chg.noneYet') : t('code.chg.noneLeft');
     const added = files.reduce((n, f) => n + this.count(f, '+'), 0);

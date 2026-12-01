@@ -1,5 +1,5 @@
 import { toolHead, miniDiff, resultLine } from '../../features/chat/conversation/tool-step';
-import { addLine, ConsoleLine, describeLine, MESSAGE_KEY, PROGRESS_KEY } from '../../features/chat/conversation/describe-line';
+import { addLine, ConsoleLine, coreNoteMsg, describeLine, MESSAGE_KEY, PROGRESS_KEY } from '../../features/chat/conversation/describe-line';
 import { planProposal, toolProposal } from '../../features/chat/dock/proposal';
 import { AgentCommand, AgentEvent, AgentId, ContextUsage, Delegation, PermissionRequest, PlanEntry, RunStatus, StoredRun, Usage } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
@@ -73,7 +73,9 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
         run = { ...run, parent: parentId, task: !sub, thread: parent?.thread ?? run.thread, project: parent?.project ?? run.project, scope: parent?.scope ?? run.scope,
           perm: parent?.perm, place: sub ? parent?.place : 'draft', prompt: run.prompt || (typeof title === 'string' ? title : '') };
       }
-      const line = toConsoleLine(run.agent, e.kind, e.line);
+      const raw = toConsoleLine(run.agent, e.kind, e.line);
+      const msg = raw && e.kind === 'stderr' ? coreNoteMsg(e.data) : undefined;
+      const line = raw && msg ? { ...raw, msg } : raw;
       const proposal = e.kind === 'log' && run.perm === 'read' ? planProposal(run.agent, e.line) : null;
       const next = proposal ? { ...run, proposal } : run;
       return line ? { ...next, lines: addLine(run.lines, line).slice(-MAX_LINES) } : next;

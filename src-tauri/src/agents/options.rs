@@ -203,21 +203,25 @@ pub fn parse(config: &Value) -> AgentOptions {
 
 /// Applies the picks to an open session. The model goes first because it decides which
 /// effort levels exist. Returns notes for the user about picks the agent does not offer.
-pub async fn apply(client: &dyn AgentConn, session_id: &str, prefs: &SessionPrefs) -> Vec<String> {
+pub async fn apply(client: &dyn AgentConn, session_id: &str, prefs: &SessionPrefs) -> Vec<AppError> {
     let mut notes = Vec::new();
     for (wanted, kind) in [(&prefs.model, "model"), (&prefs.effort, "effort")] {
         let Some(wanted) = wanted else { continue };
         let options = parse(&client.config_options());
         let Some(select) = (if kind == "model" { options.model } else { options.effort }) else {
-            notes.push(format!("Agent này không cho chọn {}, dùng mặc định.", if kind == "model" { "model" } else { "mức suy nghĩ" }));
+            notes.push(if kind == "model" {
+                app_err!("task.noteNoModelChoice", "Agent này không cho chọn model, dùng mặc định.")
+            } else {
+                app_err!("task.noteNoEffortChoice", "Agent này không cho chọn mức suy nghĩ, dùng mặc định.")
+            });
             continue;
         };
         if select.current == *wanted { continue; }
         if !select.options.iter().any(|o| o.value == *wanted) {
-            notes.push(format!("Không có lựa chọn “{wanted}”, dùng “{}”.", select.current));
+            notes.push(app_err!("task.noteChoiceMissing", "Không có lựa chọn “{wanted}”, dùng “{current}”.", wanted = wanted, current = &select.current));
             continue;
         }
-        if let Err(e) = client.set_config_option(session_id, &select.id, wanted).await { notes.push(e); }
+        if let Err(e) = client.set_config_option(session_id, &select.id, wanted).await { notes.push(e.into()); }
     }
     notes
 }
@@ -603,6 +607,8 @@ mod tests {
         // Unknown value: nothing sent, a note instead. Same value: nothing sent.
         let notes = apply(&client, &id, &SessionPrefs { model: Some("gpt-9".into()), effort: Some("high".into()) }).await;
         assert_eq!(notes.len(), 1, "{notes:?}");
+        assert_eq!(notes[0].code, "task.noteChoiceMissing");
+        assert_eq!(notes[0].message, "Không có lựa chọn “gpt-9”, dùng “opus”.");
         assert_eq!(log.lock().unwrap().iter().filter(|m| m["method"] == "session/set_config_option").count(), 2);
     }
 

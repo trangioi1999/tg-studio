@@ -94,19 +94,19 @@ import { t } from '../../../i18n/translate';
                 [attr.aria-label]="t('connections.deleteSkillName', { name: k.name })"
               >
                 <span>{{ t('connections.deleteSkillQ') }}</span
-                ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('connections.cancel') }}</button
+                ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('common.cancel') }}</button
                 ><button
                   class="btn sm conn-danger"
                   [disabled]="conn.busy()"
                   (click)="conn.removeSkill(k)"
                 >
-                  {{ t('connections.delete') }}
+                  {{ t('common.delete') }}
                 </button>
               </div>
             } @else {
               <button class="btn sm" (click)="conn.editSkill(k.content)">{{ t('connections.edit') }}</button
               ><button class="btn sm" (click)="conn.confirming.set('skill:' + k.name)">
-                {{ t('connections.delete') }}
+                {{ t('common.delete') }}
               </button>
             }
           }

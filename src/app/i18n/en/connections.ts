@@ -41,8 +41,6 @@ export const connections: Record<keyof typeof vi, string> = {
   'connections.serverFor': '{server} for {agent}',
   'connections.deleteName': 'Delete {name}',
   'connections.deleteServerQ': 'Delete this server?',
-  'connections.cancel': 'Cancel',
-  'connections.delete': 'Delete',
   'connections.editMcp': 'Edit MCP server',
   'connections.addMcp': 'Add MCP server',
   'connections.closeDrawer': 'Close panel',

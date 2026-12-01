@@ -100,14 +100,14 @@ import { t } from '../../../i18n/translate';
         @if (conn.confirming() === 'server:' + s.id) {
           <div class="conn-confirm" role="group" [attr.aria-label]="t('connections.deleteName', { name: s.name })">
             <span>{{ t('connections.deleteServerQ') }}</span
-            ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('connections.cancel') }}</button
+            ><button class="btn sm" (click)="conn.confirming.set(null)">{{ t('common.cancel') }}</button
             ><button class="btn sm conn-danger" [disabled]="conn.busy()" (click)="conn.remove(s)">
-              {{ t('connections.delete') }}
+              {{ t('common.delete') }}
             </button>
           </div>
         } @else {
           <button class="btn sm conn-delete" (click)="conn.confirming.set('server:' + s.id)">
-            {{ t('connections.delete') }}
+            {{ t('common.delete') }}
           </button>
         }
       </article>

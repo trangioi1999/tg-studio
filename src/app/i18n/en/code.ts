@@ -41,11 +41,9 @@ export const code: Record<keyof typeof vi, string> = {
   'code.chg.statusM': 'Modified',
   'code.chg.statusA': 'New file',
   'code.chg.statusD': 'Deleted',
-  'code.chg.loading': 'Loading…',
   'code.chg.noneYet': 'The agent is working and hasn’t changed any file yet.',
   'code.chg.noneLeft': 'The agent has no uncommitted changes left.',
   'code.chg.summary': '{n, plural, one {# file} other {# files}} · +{added} −{removed}',
-  'code.cancel': 'Cancel',
 
   // Compare
   'code.cmp.together': '{n} agents on: “{prompt}”',
@@ -81,7 +79,6 @@ export const code: Record<keyof typeof vi, string> = {
   'code.mix.title': 'Manual mix',
   'code.mix.hint': 'Pick changes from different versions, check them, then apply',
   'code.mix.collapse': 'Collapse',
-  'code.mix.open': 'Open',
   'code.mix.view': 'View',
   'code.mix.empty': 'No changes to mix yet.',
   'code.mix.result': 'Mix',
@@ -105,7 +102,6 @@ export const code: Record<keyof typeof vi, string> = {
   'code.ed.unsavedTitle': 'Not saved',
   'code.ed.unsaved': 'unsaved',
   'code.ed.revert': 'Revert',
-  'code.ed.save': 'Save',
   'code.ed.readOnlyRunning': 'Read-only while the agent runs',
   'code.ed.editingFile': 'is editing this file',
   'code.ed.viewingFile': 'is viewing this file',
@@ -118,7 +114,6 @@ export const code: Record<keyof typeof vi, string> = {
   'code.ed.wrap': 'Wrap',
   'code.ed.plainText': 'Plain text',
   'code.ed.copyPathTitle': 'Copy relative path',
-  'code.ed.copied': 'Copied',
   'code.ed.copyPath': 'Copy path',
   'code.ed.readOnlySource': 'Read-only · ask an agent to edit',
 
@@ -189,7 +184,6 @@ export const code: Record<keyof typeof vi, string> = {
   'code.log.all': 'All',
   'code.log.errorsOnly': 'Errors only',
   'code.log.search': 'Search the log',
-  'code.log.copied': 'Copied',
   'code.log.copyTitle': 'Copy the shown log (filters applied)',
   'code.log.copy': 'Copy the shown log',
   'code.log.files': '{n, plural, one {# file} other {# files}}',

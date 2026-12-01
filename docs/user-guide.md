@@ -18,6 +18,8 @@ TG Studio điều phối các agent lập trình (Claude Code, Codex, Gemini CLI
 
 Màn chào mừng có nút **Mở thư mục dự án…** và, ngay dưới, các agent app tìm thấy trên máy (chưa cài thì có nút chép lệnh cài). Chọn thư mục xong là vào thẳng ô chat. Agent nào cần đăng nhập thì chạy lệnh đăng nhập của CLI đó trong terminal (ví dụ `claude`); lệnh có ở **Cài đặt → Agent**.
 
+**Ngôn ngữ:** **Cài đặt → Chung** có Tiếng Việt, English hoặc Theo hệ thống. Đổi là có hiệu lực ngay, kể cả cuộc trò chuyện đang chạy; không cần mở lại app. Tin nhắn của agent và chữ app gửi cho agent không đổi theo lựa chọn này.
+
 ## 3. Màn chính
 
 | Vùng | Nội dung |

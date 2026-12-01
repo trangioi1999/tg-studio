@@ -1,6 +1,6 @@
 import { MiniDiff, ToolHead } from './tool-step';
 import { AgentId } from '../../../core/protocol';
-import { I18nKey, I18nParams, t } from '../../../i18n/translate';
+import { I18nKey, I18nParams, t, tryT } from '../../../i18n/translate';
 import { vi } from '../../../i18n/vi';
 
 /** `delegate` marks where a run handed work to another agent (`label`: the delegation id, live only). */
@@ -30,6 +30,23 @@ export interface LineMsg { key: I18nKey; params?: I18nParams }
 export function msgLine(msg: LineMsg): { text: string; msg: LineMsg } {
   const params = msg.params ?? {};
   return { text: vi[msg.key].replace(/\{(\w+)\}/g, (all, name: string) => (name in params ? String(params[name]) : all)), msg };
+}
+
+/**
+ * A note the core wrote itself (event `stderr` with `data: { code, params }`, Rust `note_event`):
+ * drawn through `err.<code>` when the dictionary has it. Saved lines have no `data`, so history
+ * shows the Vietnamese sentence as before.
+ */
+export function coreNoteMsg(data: unknown): LineMsg | undefined {
+  if (!data || typeof data !== 'object' || Array.isArray(data)) return undefined;
+  const { code, params } = data as { code?: unknown; params?: unknown };
+  if (typeof code !== 'string' || code === 'unknown') return undefined;
+  const values: I18nParams = {};
+  if (params && typeof params === 'object' && !Array.isArray(params)) {
+    for (const [name, value] of Object.entries(params)) if (typeof value === 'string' || typeof value === 'number') values[name] = value;
+  }
+  const key = `err.${code}`;
+  return tryT(key, values) === null ? undefined : { key: key as I18nKey, params: values };
 }
 
 /** What a line shows: its message in the current language, or the text as it came. */
