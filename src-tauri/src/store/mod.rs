@@ -127,12 +127,12 @@ pub async fn account_limits(store: State<'_, Store>) -> std::result::Result<Vec<
     if let Some((windows, at)) = found {
         if let Err(e) = store.set_limits(AgentKind::Codex, &windows, at) { eprintln!("Không lưu được hạn mức Codex: {e}"); }
     }
-    store.all_limits().map_err(|e| e.to_string()).map_err(AppError::from)
+    store.all_limits().map_err(|e| app_err!("store.limitsUnreadable", "Không đọc được hạn mức: {detail}", detail = e))
 }
 
 #[tauri::command]
 pub async fn list_runs(store: State<'_, Store>) -> std::result::Result<Vec<StoredRun>, AppError> {
-    store.list_runs(RESTORED_RUNS).map_err(|e| e.to_string()).map_err(AppError::from)
+    store.list_runs(RESTORED_RUNS).map_err(|e| app_err!("store.runsUnreadable", "Không đọc được lịch sử: {detail}", detail = e))
 }
 
 /// Folds a run's usage events like the UI does: cumulative replaces, a turn adds.

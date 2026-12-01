@@ -237,7 +237,7 @@ enum Adapter { Spawn((PathBuf, Vec<String>)), Warm(Box<crate::tasks::warm::Warm>
 
 /// Only eligible direct runs can claim a session opened in their working directory.
 async fn select_adapter(store: &Store, pool: &warm::WarmPool, agent: AgentKind, place: &Place,
-    cwd: Result<PathBuf, String>, eligible: bool, child: bool, command: (PathBuf, Vec<String>)) -> Adapter {
+    cwd: Result<PathBuf, AppError>, eligible: bool, child: bool, command: (PathBuf, Vec<String>)) -> Adapter {
     if let (Place::Direct, true, Ok(cwd)) = (place, eligible, cwd) {
         let key = warm::key_for(store, agent, &cwd);
         // tools/list is fixed at agent start: a warm bridge advertises parent-only tools.

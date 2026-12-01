@@ -22,7 +22,7 @@ static DIR: OnceLock<PathBuf> = OnceLock::new();
 /// Where attachments live (`<app data>/attachments`). Set once at startup.
 pub fn init(dir: PathBuf) { let _ = DIR.set(dir); }
 
-fn dir() -> Result<&'static PathBuf, String> { DIR.get().ok_or_else(|| "Chưa có thư mục lưu tệp đính kèm.".to_string()) }
+fn dir() -> Result<&'static PathBuf, AppError> { DIR.get().ok_or_else(|| app_err!("system.attachmentsNoDir", "Chưa có thư mục lưu tệp đính kèm.")) }
 
 /// The message without its attachment lines, and the files those lines name.
 pub fn split(text: &str) -> (String, Vec<PathBuf>) {
@@ -118,32 +118,33 @@ fn safe_name(name: &str) -> String {
     if clean.is_empty() { "tep".into() } else { clean.chars().take(120).collect() }
 }
 
-fn save_in(root: &Path, name: &str, data: &str) -> Result<PathBuf, String> {
-    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|_| "Tệp đính kèm hỏng.".to_string())?;
-    if bytes.len() > MAX_SAVE { return Err(format!("Tệp {name} quá lớn (tối đa 25 MB).")); }
+fn save_in(root: &Path, name: &str, data: &str) -> Result<PathBuf, AppError> {
+    let bytes = base64::engine::general_purpose::STANDARD.decode(data.trim()).map_err(|_| app_err!("system.attachmentCorrupt", "Tệp đính kèm hỏng."))?;
+    if bytes.len() > MAX_SAVE { return Err(app_err!("system.attachmentTooLarge", "Tệp {name} quá lớn (tối đa 25 MB).", name = name)); }
+    let not_saved = |e: std::io::Error| app_err!("system.attachmentNotSaved", "Không lưu được tệp đính kèm: {detail}", detail = e);
     let folder = root.join(uuid::Uuid::new_v4().simple().to_string());
-    std::fs::create_dir_all(&folder).map_err(|e| format!("Không lưu được tệp đính kèm: {e}"))?;
+    std::fs::create_dir_all(&folder).map_err(not_saved)?;
     let path = folder.join(safe_name(name));
-    std::fs::write(&path, bytes).map_err(|e| format!("Không lưu được tệp đính kèm: {e}"))?;
+    std::fs::write(&path, bytes).map_err(not_saved)?;
     Ok(path)
 }
 
-fn read_in(root: &Path, path: &str) -> Result<String, String> {
-    let path = saved(Path::new(path), root).ok_or("Không tìm thấy tệp đính kèm.")?;
-    let mime = image_type(&path).ok_or("Tệp đính kèm không phải ảnh.")?;
-    let bytes = std::fs::read(&path).map_err(|e| format!("Không đọc được tệp đính kèm: {e}"))?;
+fn read_in(root: &Path, path: &str) -> Result<String, AppError> {
+    let path = saved(Path::new(path), root).ok_or_else(|| app_err!("system.attachmentMissing", "Không tìm thấy tệp đính kèm."))?;
+    let mime = image_type(&path).ok_or_else(|| app_err!("system.attachmentNotImage", "Tệp đính kèm không phải ảnh."))?;
+    let bytes = std::fs::read(&path).map_err(|e| app_err!("system.attachmentUnreadable", "Không đọc được tệp đính kèm: {detail}", detail = e))?;
     Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
 }
 
 /// Saves one attached file (base64) and returns its full path for the message.
 #[tauri::command]
 pub fn save_attachment(name: String, data: String) -> Result<String, AppError> {
-    save_in(dir()?, &name, &data).map(|p| p.to_string_lossy().into_owned()).map_err(AppError::from)
+    save_in(dir()?, &name, &data).map(|p| p.to_string_lossy().into_owned())
 }
 
 /// An attached image as a data URL, for its preview in the conversation.
 #[tauri::command]
-pub fn read_attachment(path: String) -> Result<String, AppError> { read_in(dir()?, &path).map_err(AppError::from) }
+pub fn read_attachment(path: String) -> Result<String, AppError> { read_in(dir()?, &path) }
 
 #[cfg(test)]
 mod tests {
@@ -192,7 +193,8 @@ mod tests {
         assert_eq!(claude_content_in("chỉ chữ", Some(&root)), json!("chỉ chữ"));
 
         assert!(read_in(&root, &png.to_string_lossy()).unwrap().starts_with("data:image/png;base64,"));
-        assert!(read_in(&root, &log.to_string_lossy()).is_err());
+        assert_eq!(read_in(&root, &log.to_string_lossy()).unwrap_err().code, "system.attachmentNotImage");
+        assert_eq!(save_in(&root, "x.png", "%%%").unwrap_err().code, "system.attachmentCorrupt");
         std::fs::remove_dir_all(root).unwrap();
     }
 
@@ -204,7 +206,7 @@ mod tests {
         let text = format!("xem\n{MARK}{}", outside.display());
         assert_eq!(acp_prompt_in(&text, &json!({ "image": true }), Some(&root)).len(), 1);
         assert_eq!(claude_content_in(&text, Some(&root)), json!(text));
-        assert!(read_in(&root, &outside.to_string_lossy()).is_err());
+        assert_eq!(read_in(&root, &outside.to_string_lossy()).unwrap_err().code, "system.attachmentMissing");
         std::fs::remove_file(outside).unwrap();
         std::fs::remove_dir_all(root).unwrap();
     }
