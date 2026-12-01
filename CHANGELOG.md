@@ -4,6 +4,20 @@
 
 ## [Chưa phát hành]
 
+### Thêm
+- Song ngữ: toàn bộ giao diện có Tiếng Việt và English, chọn ở **Cài đặt → Chung** (hoặc Theo hệ thống). Đổi là có hiệu lực ngay, kể cả cuộc trò chuyện đang chạy; số và ngày theo ngôn ngữ đã chọn (`1.234,5` / `1,234.5`). Lỗi từ lõi và ghi chú của app trong log cũng đổi theo. Chữ gửi cho agent (tóm tắt, kế hoạch "Làm luôn", mô tả tool tg-bridge) vẫn là tiếng Việt.
+- Theme Kiln (tối) và Bisque (sáng) ở **Cài đặt → Giao diện**, editor và terminal đổi theo.
+- Linh vật mèo đổi tư thế theo trạng thái agent (đang làm, chờ duyệt, xong, lỗi…), logo mới là mặt mèo TG.
+- Agent con chạy ngay trong tin nhắn như một terminal nhỏ; subagent có sẵn của Claude hiện giống agent con; cửa sổ lớn để xem từng agent của cuộc trò chuyện.
+- **Bảng agent** thay màn Giám sát: mọi agent theo trạng thái, duyệt ngay trên thẻ.
+- Bảng context của phiên: token thật của Claude, ước lượng cho agent khác, hạn mức 5 giờ và 1 tuần, nhắc thu gọn khi gần đầy.
+- Đổi chế độ (Chỉ hỏi / Hỏi trước / Tự làm) giữa phiên; Chỉ hỏi của Claude dùng cùng phiên với Sửa code.
+
+### Thay đổi
+- Bố cục mới: thanh trái có Tìm kiếm (⌘K), Bảng agent, Cài đặt; panel phải ba tab Agent | Thay đổi | Tệp, ngăn dưới Terminal | Log. Bỏ thanh trạng thái: chi phí, phiên bản, tài nguyên và thiết lập dự án nằm trong Cài đặt.
+- Claude chạy qua `claude -p` cho mọi chế độ (không cần adapter ACP), thao tác của agent hiện kiểu Claude CLI.
+- Ô chat chỉ còn icon có tooltip; tin bay lên khi gửi, chữ trả lời hiện theo cụm từ.
+
 ## [0.7.0] - 2026-11-25
 
 ## [0.6.9] - 2026-11-13
