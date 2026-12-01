@@ -26,7 +26,7 @@ pub fn commit_accepted(store: State<'_, Store>, tasks: State<'_, TaskRuns>, run_
     let (repo, wt) = stored_worktree(&store, &run_id)?;
     // The commit takes what is in the repo now: not while an agent writes there. The draft's
     // own agent may go on working in its draft.
-    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(BUSY_REPO))], || diff::commit_coded(&repo, &message))
+    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(BUSY_REPO))], || diff::commit(&repo, &message))
 }
 /// Whether the run works in the user's folder, and the uncommitted files there it did not change.
 #[tauri::command(async)]

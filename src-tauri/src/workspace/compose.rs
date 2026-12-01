@@ -108,7 +108,7 @@ pub fn apply_composite(state: State<'_, Composites>, tasks: State<'_, crate::tas
 #[tauri::command(async)]
 pub fn commit_composite(state: State<'_, Composites>, tasks: State<'_, crate::tasks::TaskRuns>, id: String, message: String) -> Result<String, AppError> {
     let (repo, wt) = get(&state, &id)?;
-    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::commit_coded(&repo, &message))
+    tasks.quiet_in(None, &[(&wt.path, None), (&repo, Some(crate::tasks::changes::BUSY_REPO))], || diff::commit(&repo, &message))
 }
 
 #[tauri::command(async)]

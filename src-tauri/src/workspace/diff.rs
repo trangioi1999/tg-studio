@@ -238,12 +238,7 @@ pub fn staged(repo: &Path) -> Result<Vec<String>, AppError> {
     Ok(files)
 }
 
-/// Text error like `accept_all`.
-pub fn commit(repo: &Path, message: &str) -> Result<String, String> {
-    commit_coded(repo, message).map_err(String::from)
-}
-
-pub fn commit_coded(repo: &Path, message: &str) -> Result<String, AppError> {
+pub fn commit(repo: &Path, message: &str) -> Result<String, AppError> {
     git(repo, &["commit", "-m", message], None)?;
     Ok(git(repo, &["rev-parse", "HEAD"], None)?.trim().into())
 }
