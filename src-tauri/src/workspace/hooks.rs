@@ -24,8 +24,8 @@ impl Default for ProjectSettings {
     }
 }
 
-fn settings_key(root: &Path) -> Result<String, String> {
-    let root = dunce::canonicalize(root).map_err(|e| format!("Không mở được thư mục dự án: {e}"))?;
+fn settings_key(root: &Path) -> Result<String, AppError> {
+    let root = dunce::canonicalize(root).map_err(|e| app_err!("workspace.projectDirFailed", "Không mở được thư mục dự án: {detail}", detail = e))?;
     Ok(format!("project:{}", root.display()))
 }
 
@@ -38,12 +38,12 @@ pub fn load(store: &Store, root: &Path) -> ProjectSettings {
     settings
 }
 
-pub fn save(store: &Store, root: &Path, settings: &ProjectSettings) -> Result<(), String> {
+pub fn save(store: &Store, root: &Path, settings: &ProjectSettings) -> Result<(), AppError> {
     let key = settings_key(root)?;
     let mut settings = settings.clone();
     settings.max_fix_rounds = settings.max_fix_rounds.clamp(1, 5);
-    let json = serde_json::to_string(&settings).map_err(|e| format!("Không mã hóa được thiết lập dự án: {e}"))?;
-    store.set_setting(&key, &json).map_err(|e| format!("Không lưu được thiết lập dự án: {e}"))
+    let json = serde_json::to_string(&settings).map_err(|e| app_err!("workspace.settingsEncodeFailed", "Không mã hóa được thiết lập dự án: {detail}", detail = e))?;
+    store.set_setting(&key, &json).map_err(|e| app_err!("workspace.settingsSaveFailed", "Không lưu được thiết lập dự án: {detail}", detail = e))
 }
 
 /// kill_on_drop stops the shell; this guard also stops its descendants and pipe readers.
@@ -76,12 +76,12 @@ impl Drop for ScriptCleanup {
     }
 }
 
-pub async fn run_script(cwd: &Path, command: &str, extra_env: &[(&str, &Path)], timeout: Duration) -> Result<CheckResult, String> {
-    if command.trim().is_empty() { return Err("Hãy nhập lệnh kiểm tra, ví dụ npm test.".into()); }
+pub async fn run_script(cwd: &Path, command: &str, extra_env: &[(&str, &Path)], timeout: Duration) -> Result<CheckResult, AppError> {
+    if command.trim().is_empty() { return Err(app_err!("workspace.emptyCommand", "Hãy nhập lệnh kiểm tra, ví dụ npm test.")); }
     #[cfg(windows)]
     let mut cmd = {
         let shell = env::which("pwsh").or_else(|| env::which("powershell"))
-            .ok_or("Không tìm thấy PowerShell để chạy lệnh.")?;
+            .ok_or_else(|| app_err!("workspace.noPowerShell", "Không tìm thấy PowerShell để chạy lệnh."))?;
         let mut c = env::command(shell);
         c.args(["-NoProfile", "-Command", command]);
         c
@@ -93,7 +93,7 @@ pub async fn run_script(cwd: &Path, command: &str, extra_env: &[(&str, &Path)], 
     for (key, value) in extra_env { cmd.env(key, value); }
     env::isolate(&mut cmd);
     let started = Instant::now();
-    let mut child = cmd.spawn().map_err(|e| format!("Không chạy được lệnh: {e}"))?;
+    let mut child = cmd.spawn().map_err(|e| app_err!("workspace.commandSpawnFailed", "Không chạy được lệnh: {detail}", detail = e))?;
     let pid = child.id();
     let mut cleanup = ScriptCleanup { pid, readers: Vec::new() };
     let tail = Arc::new(Mutex::new(Tail::default()));
@@ -104,7 +104,7 @@ pub async fn run_script(cwd: &Path, command: &str, extra_env: &[(&str, &Path)], 
     cleanup.readers = readers.iter().map(|reader| reader.abort_handle()).collect();
     let code = match tokio::time::timeout(timeout, child.wait()).await {
         Ok(Ok(status)) => status.code(),
-        Ok(Err(e)) => return Err(format!("Lệnh lỗi khi chạy: {e}")),
+        Ok(Err(e)) => return Err(app_err!("workspace.commandFailed", "Lệnh lỗi khi chạy: {detail}", detail = e)),
         Err(_) => {
             if let Some(pid) = pid { env::kill_tree(pid).await; }
             cleanup.pid = None;
@@ -118,7 +118,7 @@ pub async fn run_script(cwd: &Path, command: &str, extra_env: &[(&str, &Path)], 
         if tokio::time::timeout(Duration::from_secs(2), reader).await.is_err() { abort.abort(); }
     }
     let (bytes, truncated) = {
-        let tail = tail.lock().map_err(|_| "Không đọc được kết quả lệnh.")?;
+        let tail = tail.lock().map_err(|_| app_err!("workspace.commandOutputLost", "Không đọc được kết quả lệnh."))?;
         (tail.bytes.clone(), tail.dropped)
     };
     let mut text = String::from_utf8_lossy(&bytes).into_owned();
@@ -149,7 +149,7 @@ async fn read_tail(mut pipe: impl tokio::io::AsyncRead + Unpin, tail: Arc<Mutex<
     }
 }
 
-pub async fn run_setup(root: &Path, worktree: &Path, command: &str) -> Result<CheckResult, String> {
+pub async fn run_setup(root: &Path, worktree: &Path, command: &str) -> Result<CheckResult, AppError> {
     run_script(worktree, command, &[("TG_ROOT_PATH", root), ("TG_WORKTREE_PATH", worktree)], HOOK_TIMEOUT).await
 }
 
@@ -162,16 +162,16 @@ pub fn project_settings(projects: State<'_, OpenedProjects>, store: State<'_, St
 #[tauri::command(async)]
 pub fn set_project_settings(projects: State<'_, OpenedProjects>, store: State<'_, Store>, root: String, settings: ProjectSettings) -> Result<(), AppError> {
     let root = projects.root(&root)?;
-    save(&store, &root, &settings).map_err(AppError::from)
+    save(&store, &root, &settings)
 }
 
-async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, String> {
+async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, AppError> {
     let (root, wt) = store.run_worktree(run_id)
-        .map_err(|e| format!("Không tìm thấy bản nháp của lượt chạy: {e}"))?;
+        .map_err(|e| app_err!("workspace.runDraftMissing", "Không tìm thấy bản nháp của lượt chạy: {detail}", detail = e))?;
     // The stored worktree is unscoped. Use the run's scope, as start_task does.
     let scope = store.live_run_scope(run_id)
-        .map_err(|e| format!("Không đọc được lượt chạy: {e}"))?
-        .ok_or("Lượt chạy không còn hoặc đã bị xóa.")?;
+        .map_err(|e| app_err!("workspace.runReadFailed", "Không đọc được lượt chạy: {detail}", detail = e))?
+        .ok_or_else(|| app_err!("workspace.runGone", "Lượt chạy không còn hoặc đã bị xóa."))?;
     let settings = load(store, &root);
     if settings.check.trim().is_empty() { return Ok(None); }
     let cwd = env::scoped_dir(&wt.path, scope.as_deref())?;
@@ -181,7 +181,7 @@ async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, S
 
 #[tauri::command(async)]
 pub async fn run_project_check(store: State<'_, Store>, run_id: String) -> Result<Option<CheckResult>, AppError> {
-    check_run(&store, &run_id).await.map_err(AppError::from)
+    check_run(&store, &run_id).await
 }
 
 #[cfg(test)]
@@ -321,9 +321,9 @@ mod tests {
         assert_eq!(result.code, Some(3));
         assert!(result.output.contains(root.0.to_str().unwrap()));
         assert!(result.output.contains(wt.0.join("sub").to_str().unwrap()));
-        assert!(check_run(&store, "missing").await.is_err());
+        assert_eq!(check_run(&store, "missing").await.unwrap_err().code, "workspace.runDraftMissing");
         store.delete_runs(&["run".into()], 1).unwrap();
-        assert!(check_run(&store, "run").await.is_err());
+        assert_eq!(check_run(&store, "run").await.unwrap_err().code, "workspace.runDraftMissing");
     }
 
 }

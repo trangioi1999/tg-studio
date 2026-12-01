@@ -1,3 +1,4 @@
+use crate::AppError;
 use serde::Serialize;
 use std::{
     fs,
@@ -27,19 +28,19 @@ impl Worktree {
 /// from the app are the user's own; the agent's file tools cannot reach `.git/`.
 pub const SAFE_GIT: [&str; 4] = ["-c", "core.fsmonitor=false", "-c", "core.quotepath=false"];
 
-pub fn git(cwd: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
+pub fn git(cwd: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<String, AppError> {
     git_env(cwd, args, stdin, None)
 }
 
 /// `git` with its own index file, so a direct run never touches the user's index.
-pub fn git_index(cwd: &Path, index: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<String, String> {
+pub fn git_index(cwd: &Path, index: &Path, args: &[&str], stdin: Option<&[u8]>) -> Result<String, AppError> {
     git_env(cwd, args, stdin, Some(index))
 }
 
 /// Stages the whole folder except the app's own `.tg/` (`flags`: e.g. `-A`, or `-N
 /// --ignore-removal`). Not with `:(exclude).tg`: git refuses any pathspec that names an
 /// ignored path, and `.tg/` is ignored as soon as a draft exists. Add everything, then drop it.
-pub fn add_all_but_tg(run: impl Fn(&[&str]) -> Result<String, String>, flags: &[&str]) -> Result<(), String> {
+pub fn add_all_but_tg(run: impl Fn(&[&str]) -> Result<String, AppError>, flags: &[&str]) -> Result<(), AppError> {
     let mut add = vec!["add"];
     add.extend_from_slice(flags);
     add.extend_from_slice(&["--", "."]);
@@ -48,17 +49,17 @@ pub fn add_all_but_tg(run: impl Fn(&[&str]) -> Result<String, String>, flags: &[
     Ok(())
 }
 
-fn git_env(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>) -> Result<String, String> {
+fn git_env(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>) -> Result<String, AppError> {
     let output = git_output(cwd, args, stdin, index)?;
     if !output.status.success() {
-        return Err(format!("Lệnh Git thất bại: {}", String::from_utf8_lossy(&output.stderr).trim()));
+        return Err(app_err!("workspace.gitFailed", "Lệnh Git thất bại: {detail}", detail = String::from_utf8_lossy(&output.stderr).trim().to_owned()));
     }
-    String::from_utf8(output.stdout).map_err(|e| format!("Kết quả Git không phải UTF-8: {e}"))
+    String::from_utf8(output.stdout).map_err(|e| app_err!("workspace.gitNotUtf8", "Kết quả Git không phải UTF-8: {detail}", detail = e))
 }
 
 /// Runs git and returns its raw output whatever the exit code: for bytes that are not text
 /// (a blob) or an exit code that is not an error (`merge-file` counts conflicts).
-pub fn git_output(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>) -> Result<std::process::Output, String> {
+pub fn git_output(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>) -> Result<std::process::Output, AppError> {
     let mut command = crate::system::env::std_command("git");
     if let Some(index) = index { command.env("GIT_INDEX_FILE", index); }
     let mut child = command
@@ -70,18 +71,18 @@ pub fn git_output(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()
-        .map_err(|e| format!("Không chạy được Git: {e}"))?;
+        .map_err(|e| app_err!("workspace.gitSpawnFailed", "Không chạy được Git: {detail}", detail = e))?;
     // Drain output concurrently with writing large patches, avoiding full-pipe deadlocks.
     std::thread::scope(|scope| {
         let writer = stdin.map(|data| {
             let mut pipe = child.stdin.take().expect("piped stdin");
             scope.spawn(move || pipe.write_all(data))
         });
-        let output = child.wait_with_output().map_err(|e| format!("Không đọc được kết quả Git: {e}"))?;
+        let output = child.wait_with_output().map_err(|e| app_err!("workspace.gitReadFailed", "Không đọc được kết quả Git: {detail}", detail = e))?;
         let written = writer.map(|w| w.join().expect("stdin writer panicked"));
         // A failed command's own message says more than the broken pipe it caused.
         if let (true, Some(Err(e))) = (output.status.success(), written) {
-            return Err(format!("Không gửi được dữ liệu cho Git: {e}"));
+            return Err(app_err!("workspace.gitStdinFailed", "Không gửi được dữ liệu cho Git: {detail}", detail = e));
         }
         Ok(output)
     })
@@ -101,14 +102,18 @@ pub fn slugify(title: &str) -> String {
     if out.is_empty() { "task".into() } else { out.into() }
 }
 
-fn io_error(e: std::io::Error) -> String { format!("Không truy cập được dữ liệu worktree: {e}") }
+fn io_error(e: std::io::Error) -> AppError { app_err!("workspace.worktreeIo", "Không truy cập được dữ liệu worktree: {detail}", detail = e) }
 
-fn root(repo: &Path) -> Result<PathBuf, String> {
+fn root(repo: &Path) -> Result<PathBuf, AppError> {
     let path = git(repo, &["rev-parse", "--show-toplevel"], None)
-        .map_err(|e| format!("Thư mục không phải kho Git có working tree. {e}"))?;
+        .map_err(|e| app_err!("workspace.notGitRepo", "Thư mục không phải kho Git có working tree. {detail}", detail = e))?;
     // Not fs::canonicalize: git rejects the \\?\ paths it returns on Windows.
     dunce::canonicalize(path.trim()).map_err(io_error)
 }
+
+fn not_utf8() -> AppError { app_err!("workspace.pathNotUtf8", "Đường dẫn không phải UTF-8.") }
+
+fn invalid_run_id() -> AppError { app_err!("workspace.invalidRunId", "Mã lượt chạy không hợp lệ.") }
 
 fn valid_segment(value: &str) -> bool {
     !value.is_empty() && value != "." && value != ".."
@@ -116,18 +121,23 @@ fn valid_segment(value: &str) -> bool {
 }
 
 #[cfg(test)]
-pub fn create(repo: &Path, agent: &str, title: &str, run_id: &str) -> Result<Worktree, String> {
-    create_at(repo, agent, title, run_id, None)
+pub fn create(repo: &Path, agent: &str, title: &str, run_id: &str) -> Result<Worktree, AppError> {
+    create_at_coded(repo, agent, title, run_id, None)
 }
 
 /// Like `create`, from a given commit instead of HEAD (a composite starts from its runs' base).
+/// Text error: `tasks/` still collects it as `String`; `create_at_coded` keeps the code.
 pub fn create_at(repo: &Path, agent: &str, title: &str, run_id: &str, base: Option<&str>) -> Result<Worktree, String> {
+    create_at_coded(repo, agent, title, run_id, base).map_err(String::from)
+}
+
+pub fn create_at_coded(repo: &Path, agent: &str, title: &str, run_id: &str, base: Option<&str>) -> Result<Worktree, AppError> {
     let repo = root(repo)?;
     let target = format!("{}^{{commit}}", base.unwrap_or("HEAD"));
     let base = git(&repo, &["rev-parse", "--verify", &target], None)
-        .map_err(|e| format!("Kho Git chưa có commit hợp lệ. {e}"))?.trim().to_owned();
+        .map_err(|e| app_err!("workspace.noCommit", "Kho Git chưa có commit hợp lệ. {detail}", detail = e))?.trim().to_owned();
     if !valid_segment(agent) || !valid_segment(run_id) {
-        return Err("Tên agent hoặc mã lượt chạy không hợp lệ.".into());
+        return Err(app_err!("workspace.invalidRunName", "Tên agent hoặc mã lượt chạy không hợp lệ."));
     }
     let branch = format!("tg/{agent}/{}-{}", slugify(title), run_id.chars().take(8).collect::<String>());
     let path = repo.join(".tg/worktrees").join(run_id);
@@ -149,7 +159,7 @@ pub fn create_at(repo: &Path, agent: &str, title: &str, run_id: &str, base: Opti
     }
     let bases = repo.join(".tg/worktree-bases");
     fs::create_dir_all(&bases).map_err(io_error)?;
-    git(&repo, &["worktree", "add", "-b", &branch, path.to_str().ok_or("Đường dẫn không phải UTF-8.")?, &base], None)?;
+    git(&repo, &["worktree", "add", "-b", &branch, path.to_str().ok_or_else(not_utf8)?, &base], None)?;
     if let Err(e) = fs::write(bases.join(run_id), &base) {
         let _ = git(&repo, &["worktree", "remove", "--force", path.to_str().unwrap()], None);
         let _ = git(&repo, &["branch", "-D", &branch], None);
@@ -168,7 +178,7 @@ pub struct RepoInfo {
 }
 
 /// Repository root, folder name and current branch, for the title bar.
-pub fn info(path: &Path) -> Result<RepoInfo, String> {
+pub fn info(path: &Path) -> Result<RepoInfo, AppError> {
     let root = root(path)?;
     let branch = git(&root, &["symbolic-ref", "--quiet", "--short", "HEAD"], None).ok()
         .map(|b| b.trim().to_string()).filter(|b| !b.is_empty());
@@ -176,7 +186,7 @@ pub fn info(path: &Path) -> Result<RepoInfo, String> {
     Ok(RepoInfo { root: root.to_string_lossy().into_owned(), name, branch })
 }
 
-pub fn list(repo: &Path) -> Result<Vec<Worktree>, String> {
+pub fn list(repo: &Path) -> Result<Vec<Worktree>, AppError> {
     let repo = root(repo)?;
     let entries = git(&repo, &["worktree", "list", "--porcelain", "-z"], None)?;
     let mut result = Vec::new();
@@ -185,9 +195,9 @@ pub fn list(repo: &Path) -> Result<Vec<Worktree>, String> {
         let Some(path) = fields.iter().find_map(|s| s.strip_prefix("worktree ")) else { continue };
         let path = PathBuf::from(path);
         if path.parent() != Some(repo.join(".tg/worktrees").as_path()) { continue; }
-        let run_id = path.file_name().and_then(|s| s.to_str()).ok_or("Mã lượt chạy không hợp lệ.")?.to_owned();
+        let run_id = path.file_name().and_then(|s| s.to_str()).ok_or_else(invalid_run_id)?.to_owned();
         let branch = fields.iter().find_map(|s| s.strip_prefix("branch refs/heads/"))
-            .ok_or("Worktree không còn gắn với nhánh.")?.to_string();
+            .ok_or_else(|| app_err!("workspace.worktreeDetached", "Worktree không còn gắn với nhánh."))?.to_string();
         let base = fs::read_to_string(repo.join(".tg/worktree-bases").join(&run_id)).map_err(io_error)?;
         result.push(Worktree { run_id, path, branch, base });
     }
@@ -195,8 +205,8 @@ pub fn list(repo: &Path) -> Result<Vec<Worktree>, String> {
 }
 
 /// Index and accepted-tree files of a direct run, in the repository's git dir.
-pub fn direct_files(wt: &Worktree) -> Result<(PathBuf, PathBuf), String> {
-    if !valid_segment(&wt.run_id) { return Err("Mã lượt chạy không hợp lệ.".into()); }
+pub fn direct_files(wt: &Worktree) -> Result<(PathBuf, PathBuf), AppError> {
+    if !valid_segment(&wt.run_id) { return Err(invalid_run_id()); }
     let dir = git(&wt.path, &["rev-parse", "--git-path", "tg-direct"], None)?;
     let dir = wt.path.join(dir.trim());
     Ok((dir.join(format!("{}.index", wt.run_id)), dir.join(format!("{}.accepted", wt.run_id))))
@@ -205,9 +215,14 @@ pub fn direct_files(wt: &Worktree) -> Result<(PathBuf, PathBuf), String> {
 /// A direct run: snapshot the folder as it is now (tracked, staged and untracked files,
 /// ignoring what `.gitignore` ignores) so the review shows only what the agent changes.
 /// Nothing in the folder or the user's index changes.
+/// Text error like `create_at`; `direct_coded` keeps the code.
 pub fn direct(repo: &Path, run_id: &str) -> Result<Worktree, String> {
+    direct_coded(repo, run_id).map_err(String::from)
+}
+
+pub fn direct_coded(repo: &Path, run_id: &str) -> Result<Worktree, AppError> {
     let repo = root(repo)?;
-    git(&repo, &["rev-parse", "--verify", "HEAD^{commit}"], None).map_err(|e| format!("Kho Git chưa có commit hợp lệ. {e}"))?;
+    git(&repo, &["rev-parse", "--verify", "HEAD^{commit}"], None).map_err(|e| app_err!("workspace.noCommit", "Kho Git chưa có commit hợp lệ. {detail}", detail = e))?;
     let wt = Worktree { run_id: run_id.into(), path: repo.clone(), branch: String::new(), base: String::new() };
     let (index, accepted) = direct_files(&wt)?;
     fs::create_dir_all(index.parent().unwrap()).map_err(io_error)?;
@@ -221,12 +236,17 @@ pub fn direct(repo: &Path, run_id: &str) -> Result<Worktree, String> {
 }
 
 /// Local branches a draft can start from (the app's own `tg/...` branches left out).
-pub fn branches(repo: &Path) -> Result<Vec<String>, String> {
+pub fn branches(repo: &Path) -> Result<Vec<String>, AppError> {
     let out = git(repo, &["for-each-ref", "--format=%(refname:short)", "refs/heads"], None)?;
     Ok(out.lines().map(str::trim).filter(|b| !b.is_empty() && !b.starts_with("tg/")).map(str::to_owned).collect())
 }
 
+/// Text error like `create_at` (`tasks/cleanup.rs` joins them); `remove_coded` keeps the code.
 pub fn remove(repo: &Path, wt: &Worktree, delete_branch: bool) -> Result<(), String> {
+    remove_coded(repo, wt, delete_branch).map_err(String::from)
+}
+
+pub fn remove_coded(repo: &Path, wt: &Worktree, delete_branch: bool) -> Result<(), AppError> {
     if wt.is_direct() {
         // The user's own folder: only the app's bookkeeping files go away, never the folder.
         let (index, accepted) = direct_files(wt)?;
@@ -236,9 +256,9 @@ pub fn remove(repo: &Path, wt: &Worktree, delete_branch: bool) -> Result<(), Str
         return Ok(());
     }
     if !list(repo)?.iter().any(|entry| entry == wt) {
-        return Err("Worktree không thuộc kho Git này hoặc thông tin đã thay đổi.".into());
+        return Err(app_err!("workspace.worktreeMismatch", "Worktree không thuộc kho Git này hoặc thông tin đã thay đổi."));
     }
-    git(repo, &["worktree", "remove", "--force", wt.path.to_str().ok_or("Đường dẫn không phải UTF-8.")?], None)?;
+    git(repo, &["worktree", "remove", "--force", wt.path.to_str().ok_or_else(not_utf8)?], None)?;
     if delete_branch { git(repo, &["branch", "-D", &wt.branch], None)?; }
     fs::remove_file(root(repo)?.join(".tg/worktree-bases").join(&wt.run_id)).map_err(io_error)?;
     Ok(())

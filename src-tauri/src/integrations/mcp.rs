@@ -39,22 +39,22 @@ pub struct McpServer {
     pub agents: Vec<AgentKind>,
 }
 
-pub fn validate(s: &McpServer, others: &[McpServer]) -> Result<(), String> {
+pub fn validate(s: &McpServer, others: &[McpServer]) -> Result<(), AppError> {
     if s.name.is_empty() || !s.name.chars().all(|c| c.is_ascii_alphanumeric() || c == '-' || c == '_') {
-        return Err("Tên server chỉ gồm chữ, số, - và _.".into());
+        return Err(app_err!("integrations.mcpBadName", "Tên server chỉ gồm chữ, số, - và _."));
     }
     if others.iter().any(|o| o.id != s.id && o.name == s.name) {
-        return Err(format!("Đã có server tên {}.", s.name));
+        return Err(app_err!("integrations.mcpDuplicate", "Đã có server tên {name}.", name = &s.name));
     }
     match s.transport.as_str() {
         "stdio" if s.command.as_deref().is_some_and(|c| !c.trim().is_empty()) => {}
-        "stdio" => return Err("Server stdio cần lệnh chạy.".into()),
+        "stdio" => return Err(app_err!("integrations.mcpStdioCommand", "Server stdio cần lệnh chạy.")),
         "http" if s.url.as_deref().is_some_and(|u| u.starts_with("http://") || u.starts_with("https://")) => {}
-        "http" => return Err("Server http cần URL bắt đầu bằng http:// hoặc https://.".into()),
-        _ => return Err("Kiểu kết nối phải là stdio hoặc http.".into()),
+        "http" => return Err(app_err!("integrations.mcpHttpUrl", "Server http cần URL bắt đầu bằng http:// hoặc https://.")),
+        _ => return Err(app_err!("integrations.mcpTransport", "Kiểu kết nối phải là stdio hoặc http.")),
     }
     if s.env.iter().chain(&s.headers).any(|p| p.name.trim().is_empty() || p.name.contains('=')) {
-        return Err("Tên biến môi trường / header không hợp lệ.".into());
+        return Err(app_err!("integrations.mcpBadVarName", "Tên biến môi trường / header không hợp lệ."));
     }
     Ok(())
 }
@@ -95,7 +95,7 @@ pub fn claude_config(servers: &[McpServer]) -> Option<String> {
 /// can read a process's arguments. Keep it alive until the process exits.
 pub struct ConfigFile(std::path::PathBuf);
 impl ConfigFile {
-    pub fn write(servers: &[McpServer], dir: &std::path::Path) -> Result<Option<Self>, String> {
+    pub fn write(servers: &[McpServer], dir: &std::path::Path) -> Result<Option<Self>, AppError> {
         let Some(config) = claude_config(servers) else { return Ok(None) };
         let path = dir.join(format!("tg-mcp-{}.json", uuid::Uuid::new_v4()));
         let mut options = std::fs::OpenOptions::new();
@@ -103,8 +103,9 @@ impl ConfigFile {
         #[cfg(unix)]
         std::os::unix::fs::OpenOptionsExt::mode(&mut options, 0o600);
         let file = Self(path);
-        let mut handle = options.open(&file.0).map_err(|e| format!("Không ghi được cấu hình MCP: {e}"))?;
-        std::io::Write::write_all(&mut handle, config.as_bytes()).map_err(|e| format!("Không ghi được cấu hình MCP: {e}"))?;
+        let failed = |e: std::io::Error| app_err!("integrations.mcpConfigWriteFailed", "Không ghi được cấu hình MCP: {detail}", detail = e);
+        let mut handle = options.open(&file.0).map_err(failed)?;
+        std::io::Write::write_all(&mut handle, config.as_bytes()).map_err(failed)?;
         Ok(Some(file))
     }
     pub fn arg(&self) -> String { self.0.to_string_lossy().into_owned() }
@@ -128,14 +129,14 @@ pub fn save_mcp_server(store: State<'_, Store>, server: McpServer) -> Result<Mcp
     let mut server = server;
     if server.id.trim().is_empty() { server.id = uuid::Uuid::new_v4().to_string(); }
     validate(&server, &load(&store))?;
-    let raw = serde_json::to_string(&server).map_err(|e| e.to_string())?;
-    store.save_mcp_server(&server.id, &raw).map_err(|e| format!("Không lưu được server: {e}"))?;
+    let raw = serde_json::to_string(&server).map_err(|e| app_err!("integrations.mcpEncodeFailed", "Không mã hoá được server: {detail}", detail = e))?;
+    store.save_mcp_server(&server.id, &raw).map_err(|e| app_err!("integrations.mcpSaveFailed", "Không lưu được server: {detail}", detail = e))?;
     Ok(server)
 }
 
 #[tauri::command(async)]
 pub fn delete_mcp_server(store: State<'_, Store>, id: String) -> Result<(), AppError> {
-    store.delete_mcp_server(&id).map_err(|e| format!("Không xóa được server: {e}")).map_err(AppError::from)
+    store.delete_mcp_server(&id).map_err(|e| app_err!("integrations.mcpDeleteFailed", "Không xóa được server: {detail}", detail = e))
 }
 
 #[cfg(test)]
