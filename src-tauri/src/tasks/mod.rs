@@ -129,16 +129,27 @@ fn place_for(agent: AgentKind, approval: Approval, place: Option<&str>, base: Op
     })
 }
 
+/// A program to start for an agent, with the variables of its account and proxy.
+#[derive(Debug, Clone)]
+pub(crate) struct Cmd {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+impl From<(PathBuf, Vec<String>)> for Cmd {
+    fn from((program, args): (PathBuf, Vec<String>)) -> Self { Cmd { program, args, env: vec![] } }
+}
+
 /// The ACP adapter process (or `claude -p`), with piped stdio, started in `dir`.
-pub(crate) fn spawn_adapter(command: &(PathBuf, Vec<String>), dir: &Path) -> Result<Child, AppError> {
-    let mut process = env::command(&command.0);
-    process.args(&command.1).current_dir(dir)
+pub(crate) fn spawn_adapter(command: &Cmd, dir: &Path) -> Result<Child, AppError> {
+    let mut process = env::command(&command.program);
+    process.args(&command.args).envs(command.env.iter().map(|(k, v)| (k, v))).current_dir(dir)
         .env("PATH", env::login_path()).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::piped()).kill_on_drop(true);
     env::isolate(&mut process);
     // `CLAUDE_CODE_EXECUTABLE` is for claude-agent-acp; `claude` itself needs nothing.
-    if !is_claude_cli(&command.0) { env::adapter_env(&mut process); }
-    process.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = command.0.display(), detail = e))
+    if !is_claude_cli(&command.program) { env::adapter_env(&mut process); }
+    process.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = command.program.display(), detail = e))
 }
 
 fn is_claude_cli(program: &Path) -> bool {
@@ -179,14 +190,14 @@ pub(crate) async fn native_launch(hub: Arc<BridgeHub>, mut servers: Vec<McpServe
 }
 
 /// `claude -p` with these settings (`AgentKind::native_args`); effort goes right after `-p`.
-pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_config: Option<&Path>, prefs: &SessionPrefs) -> Result<(PathBuf, Vec<String>), AppError> {
+pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_config: Option<&Path>, prefs: &SessionPrefs, account: &crate::accounts::launch::Launch) -> Result<Cmd, AppError> {
     let program = env::which(AgentKind::Claude.binary()).ok_or_else(|| app_err!("task.claudeMissing", "Không tìm thấy `claude` trong PATH."))?;
-    let mut args = AgentKind::Claude.native_args(approval, resume, mcp_config, prefs.model.as_deref())
+    let mut args = AgentKind::Claude.native_args(approval, resume, mcp_config, prefs.model.as_deref(), account.settings.as_ref().map(|f| f.path()))
         .expect("Claude có lệnh chạy trực tiếp");
     if let Some(effort) = prefs.effort.as_deref().filter(|e| !e.is_empty() && *e != "default") {
         args.splice(1..1, ["--effort".to_string(), effort.to_string()]);
     }
-    Ok((program, args))
+    Ok(Cmd { program, args, env: account.env.clone() })
 }
 
 /// Whether a new task may take a session opened ahead of time. A warm `claude -p` was opened
@@ -259,13 +270,13 @@ pub(crate) fn follow_mode(session: &TaskSession, client: &Arc<dyn AgentConn>) {
 
 /// How a task gets its adapter: start one, or take a session opened ahead of time.
 /// `Warm` keeps the command: an adapter that died while waiting is replaced by a fresh one.
-enum Adapter { Spawn((PathBuf, Vec<String>)), Warm(Box<crate::tasks::warm::Warm>, (PathBuf, Vec<String>)) }
+enum Adapter { Spawn(Cmd), Warm(Box<crate::tasks::warm::Warm>, Cmd) }
 
 /// Only eligible direct runs can claim a session opened in their working directory.
 async fn select_adapter(store: &Store, pool: &warm::WarmPool, agent: AgentKind, place: &Place,
-    cwd: Result<PathBuf, AppError>, eligible: bool, child: bool, command: (PathBuf, Vec<String>)) -> Adapter {
+    cwd: Result<PathBuf, AppError>, eligible: bool, child: bool, command: Cmd, account: &str) -> Adapter {
     if let (Place::Direct, true, Ok(cwd)) = (place, eligible, cwd) {
-        let key = warm::key_for(store, agent, &cwd);
+        let key = warm::key_for(store, agent, &cwd, account);
         // tools/list is fixed at agent start: a warm bridge advertises parent-only tools.
         // Children may reuse a warm session only when its bridge is disabled.
         if child && key.bridge { return Adapter::Spawn(command); }
@@ -610,11 +621,13 @@ pub(crate) struct TaskRequest {
     pub fresh: Option<bool>,
     /// Reopen `reuse`'s session and compact it before the prompt (Claude's `/compact`).
     pub compact: Option<bool>,
+    /// The account to run as (`accounts`); None: the run it continues, else the agent's active one.
+    pub account: Option<String>,
 }
 
 impl TaskRequest {
     pub fn new(agent: AgentKind, prompt: String, repo: String) -> Self {
-        Self { agent, prompt, repo, group: None, reuse: None, single_turn: None, recap: None, thread: None, scope: None, prefs: None, place: None, base: None, approval: None, child: None, fresh: None, compact: None }
+        Self { account: None, agent, prompt, repo, group: None, reuse: None, single_turn: None, recap: None, thread: None, scope: None, prefs: None, place: None, base: None, approval: None, child: None, fresh: None, compact: None }
     }
 }
 
@@ -624,7 +637,7 @@ pub(crate) async fn start_task_with(app: AppHandle, request: TaskRequest) -> Res
 }
 
 async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String, AppError> {
-    let TaskRequest { agent, prompt, repo, group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, child, fresh, compact } = request;
+    let TaskRequest { agent, prompt, repo, group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, child, fresh, compact, account } = request;
     let approval = approval.unwrap_or_default();
     let single_turn = Some(single_turn.unwrap_or(false) || child.is_some());
     let (parent, child_done) = match child {
@@ -668,10 +681,15 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     };
     // Notes for the run's log, once it exists.
     let mut notes = Vec::new();
+    // The account: asked for, else the one of the run this continues (its session lives in
+    // that account's folder), else the agent's active one.
+    let run_account = previous_run.as_deref().and_then(|p| app.state::<Store>().account_of(p).ok().flatten());
+    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref().or(run_account.as_deref()), &private_dir(&app))?;
+    if account.fallback { notes.push(app_err!("accounts.noteFallbackDefault", "Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.")); }
     // `claude --resume` of a conversation that is not on this machine exits at once; a new
     // session told the recap is what the user gets anyway (as when `session/load` fails).
     let resumed = match resumed {
-        Some((session, _)) if native && !crate::acp::claude_conn::session_saved(&session) => {
+        Some((session, _)) if native && !crate::acp::claude_conn::session_saved_for(account.config_dir.as_deref(), &session) => {
             notes.push(app_err!("task.noteClaudeSessionGone", "Không tìm thấy phiên Claude cũ trên máy này. Mở phiên mới và gửi kèm tóm tắt."));
             None
         }
@@ -679,21 +697,21 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     };
     // `claude -p` takes its MCP servers, tg-bridge, session and modes on the command line.
     let (command, mut launch) = match acp_command {
-        Some(command) => (command, None),
+        Some(command) => (Cmd { env: account.env.clone(), ..command.into() }, None),
         None => {
             let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store), bridge_enabled(&store)) };
             let hub = app.state::<Arc<BridgeHub>>().inner().clone();
             let launch = native_launch(hub, servers, bridge_on, parent.is_some(), &private_dir(&app), &mut notes).await?;
-            (native_command(approval, resumed.as_ref().map(|(s, _)| s.as_str()), launch.file.as_ref().map(|f| f.path()), &prefs)?, Some(launch))
+            (native_command(approval, resumed.as_ref().map(|(s, _)| s.as_str()), launch.file.as_ref().map(|f| f.path()), &prefs, &account)?, Some(launch))
         }
     };
-    let timeout = setup_timeout(&command.0);
+    let timeout = setup_timeout(&command.program);
     // Only a throwaway draft goes away with the session; a question in place may become a task.
     let throwaway = approval == Approval::Deny && reuse.is_none() && place != Place::Direct;
     // Direct children share the parent's cwd, but select_adapter excludes warm bridges for them.
     let adapter = select_adapter(&app.state::<Store>(), &app.state::<warm::WarmPool>(), agent,
         &place, env::scoped_dir(&repo, scope.as_deref()),
-        reuse.is_none() && resumed.is_none() && warm_fits(native, approval, &prefs), parent.is_some(), command).await;
+        reuse.is_none() && resumed.is_none() && warm_fits(native, approval, &prefs), parent.is_some(), command, &account.account).await;
     // A new draft of a real task gets the project's setup script; not a question's throwaway draft, not a delegated agent.
     let setup_command = if !throwaway && parent.is_none() { crate::workspace::hooks::load(&app.state::<Store>(), &repo).setup } else { String::new() };
     let setup_sink: Arc<dyn EventSink> = Arc::new(AppSink(app.clone()));
@@ -707,6 +725,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     if let Some((parent, _)) = &parent {
         if let Err(e) = app.state::<Store>().set_run_parent(&id, parent) { eprintln!("Không lưu được run cha: {e}"); }
     }
+    if let Err(e) = app.state::<Store>().set_run_account(&id, &account.account) { eprintln!("Không lưu được tài khoản của run: {e}"); }
     let start_dir = match env::scoped_dir(&wt.path, scope.as_deref()) {
         Ok(dir) => dir,
         Err(e) => {
@@ -734,12 +753,14 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     let sink_dyn: Arc<dyn EventSink> = sink.clone();
     // The concrete `claude -p` connection of a launch with `--resume`, checked before `drive_session`.
     let mut resumed_conn = None;
+    let mut warm_account = None;
     let (client, stderr, opened, config_file): (Arc<dyn AgentConn>, _, _, _) = match warm {
         Some(mut warm) => {
             if let Err(e) = warm.late.attach(session.clone()) { eprintln!("Không gắn được phiên mở sẵn: {e}"); }
             warm.relay_to(sink_dyn.clone(), &id, agent);
             // Its own MCP file and tg-bridge token serve the run; this launch's are not needed.
             launch = None;
+            warm_account = Some(std::mem::take(&mut warm.account));
             let file = warm.mcp_file.take();
             (warm.client, Err(warm.stderr_task), Some((warm.session_id, warm.token, warm.notes)), file)
         }
@@ -788,6 +809,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     tauri::async_runtime::spawn(async move {
         // Alive until the run ends: `claude -p` reads it, and MCP servers it restarts too.
         let _config_file = config_file;
+        let (account, _warm_account) = (account, warm_account);
         // `claude -p` got its servers on the command line; an ACP session gets them in `session/new`.
         let mut servers: Vec<McpServer> = if native { Vec::new() } else { crate::tasks::warm::user_servers(&app.state::<Store>()) };
         let hub = app.state::<Arc<BridgeHub>>().inner().clone();
@@ -820,7 +842,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
             session.note(resume_refused(why));
             terminate_adapter(&mut child, pid).await;
             stderr_task.abort();
-            let fresh = native_command(approval, None, _config_file.as_ref().map(|f| f.path()), &launch_prefs)
+            let fresh = native_command(approval, None, _config_file.as_ref().map(|f| f.path()), &launch_prefs, &account)
                 .and_then(|command| spawn_adapter(&command, &start_dir));
             match fresh {
                 Ok(mut fresh) => {

@@ -83,6 +83,20 @@ impl Store {
         Ok(())
     }
 
+    /// The account a run ran as; `default` is stored as nothing.
+    pub fn set_run_account(&self, run_id: &str, account: &str) -> Result<()> {
+        let account = (account != crate::accounts::DEFAULT).then_some(account);
+        self.connection()?.execute("UPDATE runs SET account_id = ?2 WHERE id = ?1", params![run_id, account])?;
+        Ok(())
+    }
+
+    pub fn account_of(&self, run_id: &str) -> Result<Option<String>> {
+        let conn = self.connection()?;
+        let mut stmt = conn.prepare("SELECT account_id FROM runs WHERE id = ?1")?;
+        let mut rows = stmt.query([run_id])?;
+        Ok(rows.next()?.map(|r| r.get::<_, Option<String>>(0)).transpose()?.flatten())
+    }
+
     pub fn set_acp_session(&self, run_id: &str, session: &str) -> Result<()> {
         self.connection()?.execute("UPDATE runs SET acp_session = ?2 WHERE id = ?1", params![run_id, session])?;
         Ok(())
@@ -114,7 +128,7 @@ impl Store {
         let tx = conn.transaction()?;
         let mut runs = {
             let mut stmt = tx.prepare(
-                "SELECT id, agent, prompt, cwd, started_at, ended_at, status, exit_code, worktree, task_id, thread_id, COALESCE(repo, cwd), scope, parent_run_id
+                "SELECT id, agent, prompt, cwd, started_at, ended_at, status, exit_code, worktree, task_id, thread_id, COALESCE(repo, cwd), scope, parent_run_id, account_id
                  FROM runs WHERE deleted_at IS NULL ORDER BY started_at DESC, id DESC LIMIT ?1",
             )?;
             let rows = stmt.query_map([i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
@@ -124,7 +138,7 @@ impl Store {
                 Ok(StoredRun {
                     id: row.get(0)?, agent, prompt: row.get(2)?, cwd: row.get(3)?,
                     started_at: unsigned(row.get(4)?, 4)?, ended_at: row.get::<_, Option<i64>>(5)?.map(|n| unsigned(n, 5)).transpose()?, status: row.get(6)?,
-                    exit_code: row.get(7)?, usage: None, lines: Vec::new(), worktree: row.get(8)?, group: row.get(9)?, thread: row.get(10)?, project: row.get(11)?, scope: row.get(12)?, parent: row.get(13)?,
+                    exit_code: row.get(7)?, usage: None, lines: Vec::new(), worktree: row.get(8)?, group: row.get(9)?, thread: row.get(10)?, project: row.get(11)?, scope: row.get(12)?, parent: row.get(13)?, account: row.get(14)?,
                 })
             })?;
             rows.collect::<Result<Vec<_>>>()?

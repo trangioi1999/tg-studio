@@ -5,6 +5,7 @@
 //! stay apart and several accounts stay signed in at once. `default` is the agent's own
 //! configuration (`~/.claude`, `~/.codex`) and sets nothing. The list lives in the
 //! `settings` table (key `accounts`) without secret values; those live in the keychain.
+pub mod launch;
 pub mod secrets;
 
 use crate::agents::adapters::AgentKind;

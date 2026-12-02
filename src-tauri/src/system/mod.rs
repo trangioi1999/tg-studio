@@ -7,3 +7,4 @@ pub(crate) mod version;
 pub(crate) mod terminal;
 pub mod attachments;
 pub(crate) mod backgrounds;
+pub(crate) mod proxy;

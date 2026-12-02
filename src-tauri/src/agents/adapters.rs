@@ -64,7 +64,7 @@ impl AgentKind {
     /// come from the user's settings, where approvals may be off. `--permission-prompt-tool
     /// stdio` is what the Agent SDK sends for the same thing; CLI 2.1.332 accepts both.
     /// MCP servers come as a file (`mcp::ConfigFile`), never as JSON. `None`: ACP only.
-    pub fn native_args(self, approval: crate::tasks::session::Approval, resume: Option<&str>, mcp_config: Option<&Path>, model: Option<&str>) -> Option<Vec<String>> {
+    pub fn native_args(self, approval: crate::tasks::session::Approval, resume: Option<&str>, mcp_config: Option<&Path>, model: Option<&str>, settings: Option<&Path>) -> Option<Vec<String>> {
         if self != AgentKind::Claude { return None; }
         let mut args: Vec<String> = [
             "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
@@ -73,6 +73,8 @@ impl AgentKind {
         ].into_iter().map(String::from).collect();
         if let Some(session) = resume { args.extend(["--resume".into(), session.into()]); }
         if let Some(model) = model.filter(|m| !m.is_empty() && *m != "default") { args.extend(["--model".into(), model.into()]); }
+        // An account's settings (`accounts::launch`): they outrank the config folder's own.
+        if let Some(file) = settings { args.extend(["--settings".into(), file.to_string_lossy().into_owned()]); }
         // Last: `--mcp-config` takes several values, so nothing that is not a flag may follow it.
         if let Some(config) = mcp_config { args.extend(["--mcp-config".into(), config.to_string_lossy().into_owned()]); }
         Some(args)
@@ -210,7 +212,7 @@ mod tests {
         let has = |args: &[String], pair: [&str; 2]| args.windows(2).any(|w| w == pair);
         for (approval, mode) in [(Approval::Deny, "plan"), (Approval::Ask, "default"), (Approval::Auto, "acceptEdits")] {
             for resume in [None, Some("s1")] {
-                let args = AgentKind::Claude.native_args(approval, resume, None, None).unwrap();
+                let args = AgentKind::Claude.native_args(approval, resume, None, None, None).unwrap();
                 assert_eq!(args[0], "-p", "{args:?}");
                 for pair in [["--input-format", "stream-json"], ["--output-format", "stream-json"], ["--permission-prompts", "host"], ["--permission-prompt-tool", "stdio"], ["--permission-mode", mode]] {
                     assert!(has(&args, pair), "{approval:?}: thiếu {pair:?} trong {args:?}");
@@ -221,18 +223,30 @@ mod tests {
             }
         }
         let config = Path::new("/tmp/tg-mcp-1.json");
-        let args = AgentKind::Claude.native_args(Approval::Ask, Some("s1"), Some(config), Some("sonnet")).unwrap();
+        let args = AgentKind::Claude.native_args(Approval::Ask, Some("s1"), Some(config), Some("sonnet"), None).unwrap();
         assert!(has(&args, ["--resume", "s1"]) && has(&args, ["--model", "sonnet"]), "{args:?}");
         assert!(has(&args, ["--mcp-config", "/tmp/tg-mcp-1.json"]), "{args:?}");
         // Never MCP JSON (it carries tokens) on the command line, which anyone can read with `ps`.
         assert!(!args.iter().any(|a| a.contains("mcpServers")), "{args:?}");
         // The default model is no flag at all.
         for model in ["default", ""] {
-            assert!(!AgentKind::Claude.native_args(Approval::Ask, None, None, Some(model)).unwrap().iter().any(|a| a == "--model"));
+            assert!(!AgentKind::Claude.native_args(Approval::Ask, None, None, Some(model), None).unwrap().iter().any(|a| a == "--model"));
         }
         for agent in [AgentKind::Codex, AgentKind::Gemini, AgentKind::Kiro] {
-            assert_eq!(agent.native_args(Approval::Ask, None, None, None), None, "{agent:?} chạy qua ACP");
+            assert_eq!(agent.native_args(Approval::Ask, None, None, None, None), None, "{agent:?} chạy qua ACP");
         }
+    }
+
+    /// An account's `--settings` file must come before `--mcp-config`, which takes every
+    /// value after it.
+    #[test]
+    fn native_args_put_settings_before_mcp_config() {
+        use crate::tasks::session::Approval;
+        let args = AgentKind::Claude.native_args(Approval::Ask, None, Some(Path::new("/tmp/m.json")), None, Some(Path::new("/tmp/s.json"))).unwrap();
+        let settings = args.iter().position(|a| a == "--settings").expect("có --settings");
+        assert_eq!(args[settings + 1], "/tmp/s.json");
+        assert!(settings < args.iter().position(|a| a == "--mcp-config").unwrap(), "{args:?}");
+        assert!(!AgentKind::Claude.native_args(Approval::Ask, None, None, None, None).unwrap().iter().any(|a| a == "--settings"));
     }
 
     #[test]

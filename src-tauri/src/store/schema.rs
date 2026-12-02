@@ -30,7 +30,7 @@ impl Store {
                 CREATE INDEX usage_events_run_id_at ON usage_events(run_id, at, id);
                 PRAGMA user_version = 1;
             ")?,
-            1..=11 => {},
+            1..=12 => {},
             _ => return Err(Error::InvalidQuery),
         }
         if version < 2 {
@@ -94,6 +94,10 @@ impl Store {
         if version < 11 {
             tx.execute_batch("ALTER TABLE runs ADD COLUMN parent_run_id TEXT;
                 PRAGMA user_version = 11;")?;
+        }
+        if version < 12 {
+            tx.execute_batch("ALTER TABLE runs ADD COLUMN account_id TEXT;
+                PRAGMA user_version = 12;")?;
         }
         tx.commit()?;
         Ok(Store(Mutex::new(conn)))

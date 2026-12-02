@@ -194,6 +194,8 @@ export interface StoredRun {
   scope: string | null;
   /** The run that delegated this one (tg-bridge `delegate`). */
   parent?: string | null;
+  /** The account it ran as (`accounts`); null: the agent's default. */
+  account?: string | null;
 }
 
 export interface PermissionOption {

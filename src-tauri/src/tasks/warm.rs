@@ -23,6 +23,8 @@ pub struct WarmKey {
     /// The user's MCP servers, serialized; tg-bridge is `bridge`.
     pub servers: String,
     pub bridge: bool,
+    /// The account the session runs as (`accounts::DEFAULT` or an id).
+    pub account: String,
 }
 
 /// The user's MCP servers a task session gets, without tg-bridge.
@@ -31,12 +33,12 @@ pub fn user_servers(store: &Store) -> Vec<McpServer> {
 }
 
 /// The key for these servers: `warm_task` opens with the very list it keyed on.
-pub fn key_of(agent: AgentKind, cwd: &Path, servers: &[McpServer], bridge: bool) -> WarmKey {
-    WarmKey { agent, cwd: cwd.to_path_buf(), servers: serde_json::to_string(servers).unwrap_or_default(), bridge }
+pub fn key_of(agent: AgentKind, cwd: &Path, servers: &[McpServer], bridge: bool, account: &str) -> WarmKey {
+    WarmKey { agent, cwd: cwd.to_path_buf(), servers: serde_json::to_string(servers).unwrap_or_default(), bridge, account: account.to_string() }
 }
 
-pub fn key_for(store: &Store, agent: AgentKind, cwd: &Path) -> WarmKey {
-    key_of(agent, cwd, &user_servers(store), crate::tasks::bridge_env::bridge_enabled(store))
+pub fn key_for(store: &Store, agent: AgentKind, cwd: &Path, account: &str) -> WarmKey {
+    key_of(agent, cwd, &user_servers(store), crate::tasks::bridge_env::bridge_enabled(store), account)
 }
 
 /// Adapter stderr: kept as a short tail until a run owns the session, then streamed as events.
@@ -72,6 +74,8 @@ pub struct Claimed {
     relay: Arc<Mutex<Relay>>,
     pub stderr_task: JoinHandle<()>,
     hub: Arc<BridgeHub>,
+    /// The account's `--settings` file, kept until the run that claims it ends.
+    pub account: crate::accounts::launch::Launch,
 }
 
 impl Claimed {
@@ -153,7 +157,7 @@ impl WarmPool {
 
 /// Opens adapter + session for `key` with exactly the servers it was keyed on. `private`:
 /// where `claude -p`'s MCP config file goes.
-async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, private: &Path) -> Result<Warm, String> {
+async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, private: &Path, account: crate::accounts::launch::Launch) -> Result<Warm, String> {
     let native = crate::tasks::uses_native(key.agent);
     let mut notes = Vec::new();
     // `claude -p` takes servers and tg-bridge at launch, and asks (Hỏi trước) until its run sets the mode.
@@ -161,10 +165,10 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
         Some(crate::tasks::native_launch(hub.clone(), std::mem::take(&mut servers), key.bridge, false, private, &mut notes).await?)
     } else { None };
     let command = match &launch {
-        Some(launch) => crate::tasks::native_command(Approval::Ask, None, launch.file.as_ref().map(|f| f.path()), &Default::default())?,
-        None => key.agent.acp_command(env::which).ok_or("Không tìm thấy adapter.")?,
+        Some(launch) => crate::tasks::native_command(Approval::Ask, None, launch.file.as_ref().map(|f| f.path()), &Default::default(), &account)?,
+        None => crate::tasks::Cmd { env: account.env.clone(), ..key.agent.acp_command(env::which).ok_or("Không tìm thấy adapter.")?.into() },
     };
-    let timeout = setup_timeout(&command.0);
+    let timeout = setup_timeout(&command.program);
     let mut child = crate::tasks::spawn_adapter(&command, &key.cwd)?;
     let pid = child.id();
     if let Some(pid) = pid { crate::system::resources::register(pid, crate::system::resources::Owner::Warm); }
@@ -210,7 +214,7 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
     };
     let result = tokio::time::timeout(timeout + Duration::from_secs(5), opened).await.unwrap_or_else(|_| Err("Adapter không trả lời kịp.".into()));
     let session_id = result.as_ref().cloned().unwrap_or_default();
-    let warm = Warm { child, pid, parts: Claimed { client, mcp_file, late, session_id, pid, token, notes, relay, stderr_task, hub } };
+    let warm = Warm { child, pid, parts: Claimed { client, mcp_file, late, session_id, pid, token, notes, relay, stderr_task, hub, account } };
     match result {
         Ok(_) => Ok(warm),
         Err(e) => { warm.close().await; Err(e) }
@@ -219,17 +223,18 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
 
 /// Opens a session for the next message of a new conversation in `repo` (`scope`: its subfolder).
 #[tauri::command]
-pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Option<String>) -> Result<(), AppError> {
+pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Option<String>, account: Option<String>) -> Result<(), AppError> {
     let root = crate::workspace::worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)?;
     let repo = dunce::canonicalize(root.trim()).map_err(crate::tasks::repo_unreadable)?;
     let cwd = env::scoped_dir(&repo, scope.as_deref())?;
     let (servers, bridge) = { let store = app.state::<Store>(); (user_servers(&store), crate::tasks::bridge_env::bridge_enabled(&store)) };
-    let key = key_of(agent, &cwd, &servers, bridge);
+    let private = crate::tasks::private_dir(&app);
+    let launch = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref(), &private)?;
+    let key = key_of(agent, &cwd, &servers, bridge, &launch.account);
     let Some((generation, mut guard)) = app.state::<WarmPool>().install(&key) else { return Ok(()) };
     let hub = app.state::<Arc<BridgeHub>>().inner().clone();
-    let private = crate::tasks::private_dir(&app);
     tauri::async_runtime::spawn(async move {
-        match open(hub, &key, servers, &private).await {
+        match open(hub, &key, servers, &private, launch).await {
             Ok(warm) => *guard = Some(warm),
             Err(e) => eprintln!("Không mở sẵn được phiên {}: {e}", key.agent.display_name()),
         }
@@ -245,7 +250,7 @@ pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Op
 pub(super) mod tests {
     use super::*;
 
-    fn key(agent: AgentKind) -> WarmKey { WarmKey { agent, cwd: std::env::temp_dir(), servers: "[]".into(), bridge: false } }
+    fn key(agent: AgentKind) -> WarmKey { WarmKey { agent, cwd: std::env::temp_dir(), servers: "[]".into(), bridge: false, account: crate::accounts::DEFAULT.into() } }
 
     /// A warm session over the fake agent, with a long-lived stand-in process.
     pub(in crate::tasks) fn warm() -> Warm {
@@ -256,7 +261,7 @@ pub(super) mod tests {
         let late = LateHandler::new();
         let client = Arc::new(AcpClient::start(reader, writer, late.clone()));
         let pid = child.id();
-        Warm { child, pid, parts: Claimed { client, mcp_file: None, late, session_id: "s".into(), pid, token: None, notes: vec![], relay: Default::default(), stderr_task: tokio::spawn(async {}), hub: Arc::new(BridgeHub::default()) } }
+        Warm { child, pid, parts: Claimed { client, mcp_file: None, late, session_id: "s".into(), pid, token: None, notes: vec![], relay: Default::default(), stderr_task: tokio::spawn(async {}), hub: Arc::new(BridgeHub::default()), account: Default::default() } }
     }
 
     pub(in crate::tasks) fn entry(pool: &WarmPool, key: WarmKey, generation: u64, ready: Option<Warm>) -> Arc<tokio::sync::Mutex<Option<Warm>>> {
@@ -344,5 +349,14 @@ pub(super) mod tests {
         assert_ne!(base, WarmKey { cwd: std::env::temp_dir().join("con"), ..base.clone() });
         assert_ne!(base, WarmKey { servers: "[{}]".into(), ..base.clone() });
         assert_ne!(base, WarmKey { bridge: true, ..base.clone() });
+    }
+
+    /// A session opened for one account is never handed to a run of another.
+    #[test]
+    fn warm_key_differs_by_account() {
+        let base = key(AgentKind::Claude);
+        assert_eq!(base.account, crate::accounts::DEFAULT);
+        assert_ne!(base, WarmKey { account: "0123456789abcdef0123456789abcdef".into(), ..base.clone() });
+        assert_eq!(key_of(AgentKind::Claude, &base.cwd, &[], false, "x").account, "x");
     }
 }

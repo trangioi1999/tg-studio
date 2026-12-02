@@ -44,7 +44,7 @@ fn v7_and_v9_migration_preserve_existing_data() {
         store.add_usage("old", 3, &usage(10, 2, 3)).unwrap();
         let before = store.list_runs(10).unwrap();
         let conn = store.0.into_inner().unwrap();
-        conn.execute_batch("ALTER TABLE runs DROP COLUMN parent_run_id; ALTER TABLE runs DROP COLUMN deleted_at;").unwrap();
+        conn.execute_batch("ALTER TABLE runs DROP COLUMN account_id; ALTER TABLE runs DROP COLUMN parent_run_id; ALTER TABLE runs DROP COLUMN deleted_at;").unwrap();
         if version == 7 {
             conn.execute_batch("ALTER TABLE runs DROP COLUMN thread_id; ALTER TABLE runs DROP COLUMN scope;").unwrap();
         }
@@ -268,7 +268,7 @@ fn schema_and_foreign_keys_are_initialized() {
         let conn = store.connection().unwrap();
         let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
         let foreign_keys: bool = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0)).unwrap();
-        assert_eq!(version, 11);
+        assert_eq!(version, 12);
         assert!(foreign_keys);
         conn.prepare("SELECT model, step, worktree, task_id FROM runs").unwrap();
         conn.prepare("SELECT raw FROM usage_events").unwrap();
@@ -445,4 +445,23 @@ fn unicode_round_trip() {
     assert_eq!(run.ended_at, None);
     assert_eq!(run.exit_code, None);
     assert_eq!(run.usage, None);
+}
+
+/// Review Focus 2: a resumed run reopens its session in the folder of the account it ran as.
+#[test]
+fn resume_uses_run_account_dir() {
+    let store = Store::open_in_memory().unwrap();
+    insert(&store, "r1", 1);
+    assert_eq!(store.account_of("r1").unwrap(), None);
+    store.set_run_account("r1", "0123456789abcdef0123456789abcdef").unwrap();
+    assert_eq!(store.account_of("r1").unwrap().as_deref(), Some("0123456789abcdef0123456789abcdef"));
+    assert_eq!(store.list_runs(10).unwrap()[0].account.as_deref(), Some("0123456789abcdef0123456789abcdef"));
+    store.set_run_account("r1", crate::accounts::DEFAULT).unwrap();
+    assert_eq!(store.account_of("r1").unwrap(), None);
+
+    let dir = std::env::temp_dir().join(format!("tg-acc-sess-{}", uuid::Uuid::new_v4()));
+    std::fs::create_dir_all(dir.join("projects/-repo")).unwrap();
+    std::fs::write(dir.join("projects/-repo/s-1.jsonl"), "{}").unwrap();
+    assert!(crate::acp::claude_conn::session_saved_for(Some(&dir), "s-1"));
+    assert!(!crate::acp::claude_conn::session_saved_for(Some(&dir), "s-2"));
 }

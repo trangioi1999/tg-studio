@@ -106,6 +106,11 @@ pub fn session_saved(id: &str) -> bool {
     config_dir().is_none_or(|config| session_saved_in(&config, id))
 }
 
+/// As `session_saved`, in an account's own folder (`accounts`) when it has one.
+pub fn session_saved_for(config: Option<&Path>, id: &str) -> bool {
+    match config { Some(config) => session_saved_in(config, id), None => session_saved(id) }
+}
+
 /// `<config>/projects/<any project>/<id>.jsonl` exists: Claude finds a session by id in
 /// every project folder, not only the working directory's.
 fn session_saved_in(config: &Path, id: &str) -> bool {

@@ -195,6 +195,7 @@ pub async fn start_agent(
     resume_from: Option<String>,
     scope: Option<String>,
     prefs: Option<crate::agents::options::SessionPrefs>,
+    account: Option<String>,
 ) -> Result<String, AppError> {
     let unsupported = || app_err!("task.askUnsupported", "{agent} chưa hỗ trợ quyền Chỉ hỏi. Chọn quyền Sửa code để dùng agent này.", agent = agent.display_name());
     if agent.headless_args(&prompt).is_none() { return Err(unsupported()); }
@@ -219,9 +220,19 @@ pub async fn start_agent(
     // MCP servers enabled for Claude reach headless runs too; the user's own config still applies.
     // The config holds tokens: a private file, not an argument anyone could read with `ps`.
     let mut mcp_file = None;
-    if agent == AgentKind::Claude {
+    let private = {
         use tauri::Manager;
-        let dir = app.path().app_data_dir().ok().filter(|d| std::fs::create_dir_all(d).is_ok()).unwrap_or_else(std::env::temp_dir);
+        app.path().app_data_dir().ok().filter(|d| std::fs::create_dir_all(d).is_ok()).unwrap_or_else(std::env::temp_dir)
+    };
+    // The account: asked for, else the one of the run this continues, else the active one.
+    let run_account = resume_from.as_deref().and_then(|run| app.state::<Store>().account_of(run).ok().flatten());
+    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref().or(run_account.as_deref()), &private)?;
+    if let Some(settings) = &account.settings {
+        // Before `--mcp-config`, which takes every value after it.
+        args.extend(["--settings".to_string(), settings.path().to_string_lossy().into_owned()]);
+    }
+    if agent == AgentKind::Claude {
+        let dir = private.clone();
         if let Some(file) = crate::integrations::mcp::ConfigFile::write(&crate::integrations::mcp::load(&app.state::<Store>()), &dir)? {
             args.extend(["--mcp-config".to_string(), file.arg()]);
             mcp_file = Some(file);
@@ -229,6 +240,7 @@ pub async fn start_agent(
     }
     let mut command = env::command(&bin);
     command.args(&args).current_dir(env::scoped_dir(std::path::Path::new(&cwd), scope.as_deref())?).env("PATH", env::login_path())
+        .envs(account.env.iter().map(|(k, v)| (k, v)))
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     env::isolate(&mut command);
@@ -273,6 +285,7 @@ pub async fn start_agent(
     }));
 
     if let Some(thread) = &thread { log_store_error(app.state::<Store>().set_run_thread(&run_id, thread, scope.as_deref())); }
+    log_store_error(app.state::<Store>().set_run_account(&run_id, &account.account));
     let mut started = AgentEvent::new(&run_id, agent, "started");
     started.line = Some(format!("{} · {}", bin.display(), cwd));
     publish(&app, started);
@@ -347,6 +360,7 @@ pub async fn start_agent(
             let registration = registration;
             // Removed once the CLI has exited.
             let _mcp_file = mcp_file;
+            let _account = account;
             let finished = tokio::select! {
                 status = child.wait() => Some(status),
                 _ = stop_rx => None,

@@ -868,7 +868,7 @@ async fn failed_spawn_removes_worktree_branch_and_does_not_insert_run() {
     let repo = Repo::new();
     let store = Store::open_in_memory().unwrap();
     let missing = repo.0.join("missing-adapter");
-    let result = prepare(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None)).await;
+    let result = prepare(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Draft(None)).await;
     let error = result.err().unwrap();
     assert_eq!(error.code, "task.spawnFailed");
     assert!(error.message.starts_with("Không chạy được "), "{error}");
@@ -908,7 +908,7 @@ async fn run_live_with(store: &Store, repo: &Path, prompt: &str, group: Option<&
 async fn run_live_agent(agent: AgentKind, store: &Store, repo: &Path, prompt: &str, group: Option<&str>, servers: &[McpServer]) -> LiveRun {
     let command = agent.acp_command(env::which).expect("adapter ACP hoặc npx");
     let timeout = setup_timeout(&command.0);
-    let (id, wt, mut child, _) = prepare(store, agent, prompt, repo, Adapter::Spawn(command), group, None, Place::Draft(None)).await.unwrap();
+    let (id, wt, mut child, _) = prepare(store, agent, prompt, repo, Adapter::Spawn(command.into()), group, None, Place::Draft(None)).await.unwrap();
     let pid = child.id();
     let sink = Arc::new(Recorder::default());
     let session = Arc::new(TaskSession::new(&id, agent, &wt.path, sink.clone(), Arc::new(Rules)).unwrap());
@@ -972,7 +972,7 @@ async fn live_claude_warm_session_answers_after_attach() {
     let command = AgentKind::Claude.acp_command(env::which).expect("adapter ACP hoặc npx");
     let dir = std::env::temp_dir();
     let started = std::time::Instant::now();
-    let mut child = spawn_adapter(&command, &dir).unwrap();
+    let mut child = spawn_adapter(&command.clone().into(), &dir).unwrap();
     let stderr = child.stderr.take().unwrap();
     tokio::spawn(async move {
         let mut lines = BufReader::new(stderr).lines();
@@ -1152,8 +1152,8 @@ async fn live_native(dir: &Path, approval: Approval, questions: &[&str], between
     let session = Arc::new(TaskSession::new("live", AgentKind::Claude, dir, sink.clone(), Arc::new(Rules)).unwrap());
     session.set_approval(approval);
     let launch = native_launch(Arc::new(BridgeHub::default()), vec![], false, false, &std::env::temp_dir(), &mut Vec::new()).await.unwrap();
-    let command = native_command(approval, None, launch.file.as_ref().map(|f| f.path()), &SessionPrefs::default()).unwrap();
-    eprintln!("[lệnh] {} {}", command.0.display(), command.1.join(" "));
+    let command = native_command(approval, None, launch.file.as_ref().map(|f| f.path()), &SessionPrefs::default(), &Default::default()).unwrap();
+    eprintln!("[lệnh] {} {}", command.program.display(), command.args.join(" "));
     let mut child = spawn_adapter(&command, dir).unwrap();
     let pid = child.id();
     let stderr = child.stderr.take().unwrap();
@@ -1231,7 +1231,7 @@ async fn live_claude_native_opens_without_tokens() {
         let dir = dir.clone();
         async move {
             let launch = native_launch(Arc::new(BridgeHub::default()), vec![], false, false, &std::env::temp_dir(), &mut Vec::new()).await.unwrap();
-            let command = native_command(Approval::Deny, resume, launch.file.as_ref().map(|f| f.path()), &SessionPrefs::default()).unwrap();
+            let command = native_command(Approval::Deny, resume, launch.file.as_ref().map(|f| f.path()), &SessionPrefs::default(), &Default::default()).unwrap();
             let mut child = spawn_adapter(&command, &dir).unwrap();
             let session = Arc::new(TaskSession::new("live", AgentKind::Claude, &dir, Arc::new(Recorder::default()), Arc::new(Rules)).unwrap());
             let client: Arc<dyn AgentConn> = ClaudeConn::start(child.stdout.take().unwrap(), child.stdin.take().unwrap(), session.clone());
@@ -1392,16 +1392,16 @@ async fn direct_place_works_in_the_folder_and_failure_never_deletes_it() {
     let repo = Repo::new();
     let store = Store::open_in_memory().unwrap();
     let missing = repo.0.join("missing-adapter");
-    assert!(prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Direct).await.is_err());
+    assert!(prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Direct).await.is_err());
     assert!(repo.0.join("file.txt").exists(), "a failed start must not touch the user's folder");
-    let (id, wt, mut child, _) = prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((PathBuf::from(if cfg!(windows) { "cmd" } else { "true" }), vec![])), None, None, Place::Direct).await.unwrap();
+    let (id, wt, mut child, _) = prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn(Cmd::from((PathBuf::from(if cfg!(windows) { "cmd" } else { "true" }), vec![]))), None, None, Place::Direct).await.unwrap();
     assert!(wt.is_direct());
     let (stored_repo, stored) = store.run_worktree(&id).unwrap();
     assert_eq!(stored, wt);
     assert_eq!(dunce::canonicalize(stored.path).unwrap(), dunce::canonicalize(stored_repo).unwrap());
     let _ = child.wait().await;
     // A draft from a branch that does not exist is refused before anything is created.
-    let error = prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((PathBuf::from("true"), vec![])), None, None, Place::Draft(Some("--force".into()))).await.err().unwrap();
+    let error = prepare(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn(Cmd::from((PathBuf::from("true"), vec![]))), None, None, Place::Draft(Some("--force".into()))).await.err().unwrap();
     assert_eq!(error.code, "task.branchMissing", "{error}");
 }
 
@@ -1413,10 +1413,10 @@ async fn reused_worktree_run_keeps_its_own_id() {
     store.insert_run_with_worktree(&NewRun { id: &wt.run_id, agent: AgentKind::Claude, prompt: "plan", cwd: wt.path.to_str().unwrap(), started_at: 1 }, repo.0.to_str().unwrap(), &wt, None).unwrap();
     store.finish_run(&wt.run_id, "done", Some(0), 2).unwrap();
     let missing = repo.0.join("missing-adapter");
-    assert!(prepare(&store, AgentKind::Codex, "build", &repo.0, Adapter::Spawn((missing, vec![])), None, Some(wt.clone()), Place::Draft(None)).await.is_err());
+    assert!(prepare(&store, AgentKind::Codex, "build", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, Some(wt.clone()), Place::Draft(None)).await.is_err());
     assert!(wt.path.exists(), "a failed later step must not delete the shared worktree");
     assert_eq!(store.list_runs(10).unwrap().len(), 1);
-    let (id, shared_wt, mut child, _) = prepare(&store, AgentKind::Codex, "build", &repo.0, Adapter::Spawn((PathBuf::from(if cfg!(windows) { "cmd" } else { "true" }), vec![])), None, Some(wt.clone()), Place::Draft(None)).await.unwrap();
+    let (id, shared_wt, mut child, _) = prepare(&store, AgentKind::Codex, "build", &repo.0, Adapter::Spawn(Cmd::from((PathBuf::from(if cfg!(windows) { "cmd" } else { "true" }), vec![]))), None, Some(wt.clone()), Place::Draft(None)).await.unwrap();
     assert_ne!(id, wt.run_id);
     assert_eq!(shared_wt, wt);
     assert_eq!(store.run_worktree(&id).unwrap().1.run_id, wt.run_id);
@@ -1499,10 +1499,10 @@ async fn invalid_and_uncommitted_repos_never_create_runs() {
     std::fs::create_dir(&path).unwrap();
     let store = Store::open_in_memory().unwrap();
     let missing = path.join("missing");
-    let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn((missing.clone(), vec![])), None, None, Place::Draft(None)).await.err().unwrap();
+    let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn(Cmd::from((missing.clone(), vec![]))), None, None, Place::Draft(None)).await.err().unwrap();
     assert!(error.message.contains("Git"));
     worktree::git(&path, &["init"], None).unwrap();
-    let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None)).await.err().unwrap();
+    let error = prepare(&store, AgentKind::Codex, "task", &path, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Draft(None)).await.err().unwrap();
     assert!(error.message.contains("commit"));
     assert!(store.list_runs(10).unwrap().is_empty());
     assert!(!path.join(".tg").exists());
@@ -1521,7 +1521,7 @@ async fn setup_runs_before_agent_spawn() {
     let store = Store::open_in_memory().unwrap();
     let sink = Arc::new(Recorder::default());
     let stops = crate::tasks::headless::Runs::default();
-    let adapter = Adapter::Spawn((PathBuf::from("sh"), vec!["-c".into(), "test -f ready && touch seen".into()]));
+    let adapter = Adapter::Spawn(Cmd::from((PathBuf::from("sh"), vec!["-c".into(), "test -f ready && touch seen".into()])));
     let (id, wt, mut child, _) = prepare_with(&store, AgentKind::Codex, "task", &repo.0, adapter, None, None, Place::Draft(None),
         setup("echo hi > ready", &sink, &stops), None).await.unwrap();
     let _ = child.wait().await;
@@ -1539,7 +1539,7 @@ async fn failed_setup_never_spawns_agent() {
     let sink = Arc::new(Recorder::default());
     let stops = crate::tasks::headless::Runs::default();
     let missing = repo.0.join("missing-adapter");
-    let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None),
+    let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Draft(None),
         setup("echo broken; exit 3", &sink, &stops), None).await.err().unwrap();
     assert_eq!(error.code, "task.setupFailed", "the adapter must not be started: {error}");
     assert_eq!(error.params["code"], "3");
@@ -1566,7 +1566,7 @@ async fn stop_during_setup_never_spawns_agent() {
     });
     let started = std::time::Instant::now();
     let missing = repo.0.join("missing-adapter");
-    let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Draft(None),
+    let error = prepare_with(&store, AgentKind::Codex, "task", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Draft(None),
         setup("sleep 30", &sink, &stops), None).await.err().unwrap();
     assert_eq!(error.code, "task.setupStopped", "{error}");
     assert!(started.elapsed() < std::time::Duration::from_secs(5));
@@ -1581,7 +1581,7 @@ async fn direct_and_reuse_skip_setup() {
     let sink = Arc::new(Recorder::default());
     let stops = crate::tasks::headless::Runs::default();
     let missing = repo.0.join("missing-adapter");
-    let error = prepare_with(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn((missing, vec![])), None, None, Place::Direct,
+    let error = prepare_with(&store, AgentKind::Codex, "fix", &repo.0, Adapter::Spawn(Cmd::from((missing, vec![]))), None, None, Place::Direct,
         setup("exit 3", &sink, &stops), None).await.err().unwrap();
     assert_eq!(error.code, "task.spawnFailed", "direct runs must not run the setup script: {error}");
     assert!(sink.0.lock().unwrap().is_empty());
@@ -1627,14 +1627,14 @@ async fn child_warm_session(bridge_on: bool) {
     let store = Store::open_in_memory().unwrap();
     let agent = AgentKind::Codex;
     store.set_setting("bridge", &json!({"enabled": bridge_on}).to_string()).unwrap();
-    let key = warm::key_for(&store, agent, &cwd);
+    let key = warm::key_for(&store, agent, &cwd, crate::accounts::DEFAULT);
     for snapshot in [Some("snapshot".into()), None] {
         let pool = warm::WarmPool::default();
         let ready = warm::tests::warm();
         let slot = warm::tests::entry(&pool, key.clone(), 1, Some(ready));
         let place = place_for(agent, Approval::Auto, None, None, Some(snapshot)).unwrap();
-        let command = (PathBuf::from("unused-adapter"), vec![]);
-        let adapter = select_adapter(&store, &pool, agent, &place, Ok(cwd.clone()), true, true, command).await;
+        let command = Cmd::from((PathBuf::from("unused-adapter"), vec![]));
+        let adapter = select_adapter(&store, &pool, agent, &place, Ok(cwd.clone()), true, true, command, crate::accounts::DEFAULT).await;
         if place == Place::Direct && !bridge_on {
             let Adapter::Warm(ready, _) = adapter else { panic!("agent con direct phải dùng phiên mở sẵn"); };
             assert!(slot.lock().await.is_none());

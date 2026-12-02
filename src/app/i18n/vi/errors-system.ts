@@ -2,6 +2,8 @@ export const errorsSystem = {
   'err.accounts.dirFailed': 'Không tạo được thư mục tài khoản: {detail}',
   'err.accounts.invalidName': 'Tên tài khoản cần từ 1 đến 40 ký tự.',
   'err.accounts.keychainFailed': 'Không dùng được Keychain: {detail}',
+  'err.accounts.noteFallbackDefault': 'Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.',
+  'err.accounts.settingsWriteFailed': 'Không ghi được cấu hình tài khoản: {detail}',
   'err.accounts.notFound': 'Không tìm thấy tài khoản.',
   'err.accounts.storeFailed': 'Không lưu được danh sách tài khoản: {detail}',
   'err.agents.adapterMissing': 'Không tìm thấy adapter cho {agent}.',

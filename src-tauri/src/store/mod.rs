@@ -96,6 +96,8 @@ pub struct StoredRun {
     pub scope: Option<String>,
     /// The run that delegated this one through tg-bridge `delegate`.
     pub parent: Option<String>,
+    /// The account it ran as; None: the agent's default.
+    pub account: Option<String>,
 }
 
 impl Store {

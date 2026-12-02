@@ -261,8 +261,13 @@ impl ClientHandler for Silent {
 
 /// Opens a session without prompting (no tokens are spent) to read what the agent offers.
 #[tauri::command]
-pub async fn agent_options(agent: AgentKind, cwd: Option<String>) -> Result<AgentOptions, AppError> {
-    probe_session(agent, cwd, Arc::new(Silent), |client, _| async move {
+pub async fn agent_options(store: tauri::State<'_, crate::store::Store>, agent: AgentKind, cwd: Option<String>, account: Option<String>) -> Result<AgentOptions, AppError> {
+    let launch = crate::accounts::launch::launch(&store, agent, account.as_deref(), &std::env::temp_dir())?;
+    options_for(agent, cwd, &launch.env).await
+}
+
+pub(crate) async fn options_for(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)]) -> Result<AgentOptions, AppError> {
+    probe_session(agent, cwd, account_env, Arc::new(Silent), |client, _| async move {
         parse(&client.config_options())
     }).await
 }
@@ -281,10 +286,15 @@ impl ClientHandler for CommandsHandler {
 }
 
 #[tauri::command]
-pub async fn agent_commands(agent: AgentKind, cwd: Option<String>) -> Result<Vec<AgentCommand>, AppError> {
+pub async fn agent_commands(store: tauri::State<'_, crate::store::Store>, agent: AgentKind, cwd: Option<String>, account: Option<String>) -> Result<Vec<AgentCommand>, AppError> {
+    let launch = crate::accounts::launch::launch(&store, agent, account.as_deref(), &std::env::temp_dir())?;
+    commands_for(agent, cwd, &launch.env).await
+}
+
+pub(crate) async fn commands_for(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)]) -> Result<Vec<AgentCommand>, AppError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let handler = Arc::new(CommandsHandler(std::sync::Mutex::new(Some(sender))));
-    probe_session(agent, cwd, handler, move |_, dir| async move {
+    probe_session(agent, cwd, account_env, handler, move |_, dir| async move {
         wait_commands(agent, &dir, receiver).await
     }).await
 }
@@ -298,12 +308,12 @@ async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::ones
 }
 
 /// Both probes share setup and cleanup, including failures; neither sends a prompt.
-async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, handler: Arc<dyn ClientHandler>, read: F) -> Result<T, AppError>
+async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], handler: Arc<dyn ClientHandler>, read: F) -> Result<T, AppError>
 where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output = T> {
     let (program, args) = agent.acp_command(env::which).ok_or_else(|| app_err!("agents.adapterMissing", "Không tìm thấy adapter cho {agent}.", agent = agent.display_name()))?;
     let dir = cwd.map(std::path::PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
     let mut process = env::command(&program);
-    process.args(&args).current_dir(&dir).env("PATH", env::login_path())
+    process.args(&args).current_dir(&dir).env("PATH", env::login_path()).envs(account_env.iter().map(|(k, v)| (k, v)))
         .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
     env::isolate(&mut process);
     env::adapter_env(&mut process);
@@ -515,7 +525,7 @@ mod tests {
     async fn live_agent_commands_lists_project_skill() {
         let repo = TempRepo::new();
         repo.skill(".claude/skills/tg-live-skill/SKILL.md");
-        let commands = agent_commands(AgentKind::Claude, Some(repo.0.to_string_lossy().into_owned())).await.unwrap();
+        let commands = commands_for(AgentKind::Claude, Some(repo.0.to_string_lossy().into_owned()), &[]).await.unwrap();
         assert!(commands.iter().any(|command| command.name == "tg-live-skill" && command.source.as_deref() == Some("project")));
     }
 
@@ -647,7 +657,7 @@ mod tests {
             Ok("kiro") => AgentKind::Kiro,
             _ => AgentKind::Claude,
         };
-        let options = agent_options(agent, None).await.unwrap();
+        let options = options_for(agent, None, &[]).await.unwrap();
         eprintln!("{}", serde_json::to_string_pretty(&options).unwrap());
         assert!(options.model.is_some_and(|m| m.options.len() > 1), "phải có danh sách model");
     }
