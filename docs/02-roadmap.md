@@ -98,4 +98,6 @@ Chi tiết: `07-release.md`.
 
 ## Backlog (chưa xếp lịch)
 
+Tài khoản: tài khoản riêng theo dự án · thẻ "chạm hạn mức thì chuyển tài khoản" · credit Kiro của tg-gateway trên hàng tài khoản · Codex qua tg-gateway (cần `/v1/responses`) · nhiều tài khoản cho Kiro và Gemini · tab Sơ đồ (kiểu n8n) cho Pipeline.
+
 Cộng tác nhiều người · chạy agent trên máy chủ từ xa · Ollama/model local làm reviewer giá rẻ · chế độ "tự động hoàn toàn" có giới hạn ngân sách · plugin hệ thống cho adapter bên thứ ba · bản Linux.

@@ -157,6 +157,12 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 - **MCP servers**: thêm server (stdio: lệnh + tham số + biến môi trường; http: URL + header), tick agent nào được dùng. App đưa server vào từng phiên của agent, không sửa tệp cấu hình của agent. Server http chỉ gửi cho agent báo hỗ trợ. Biến môi trường và header lưu trong máy, không mã hóa.
 - **Skills**: thư viện `SKILL.md`. Cài vào Claude Code ở mức repo (`.claude/skills`) hoặc mức máy (`~/.claude/skills`); bản khác sẵn có được sao lưu trước khi ghi.
 
+### Nhiều tài khoản, gateway và proxy
+
+- **Tài khoản** (**Cài đặt → Tài khoản**): Claude Code và Codex có nhiều tài khoản cùng đăng nhập sẵn. "Mặc định" là cấu hình bạn đang dùng ngoài terminal. Thêm tài khoản: chọn **Gói** (app mở lệnh đăng nhập của agent, bạn đăng nhập trong trình duyệt), **API key**, hoặc **Gateway** (Claude). Bấm **Dùng** để đổi; phiên đang chạy giữ tài khoản cũ. Trong khung chat, ô chọn agent cũng có phần Tài khoản; đổi giữa cuộc trò chuyện thì app mở phiên mới kèm tóm tắt.
+- **Gateway**: nhập địa chỉ và khoá (app đọc `/v1/models` và cho chọn model theo đường đi: Kiro, Claude API, OpenRouter…), hoặc **Dán JSON** `settings.json`/khối `env`/tệp `.env`: app tách thành bảng, khoá và token tự vào Keychain, mục đổi cách chạy tiến trình hay quyền bị bỏ qua. **cc-gateway** là công tắc trên tài khoản Gói của Claude: vẫn đăng nhập claude.ai, request đi qua Worker của bạn.
+- **Proxy** (**Cài đặt → Mạng**): mặc định Không dùng. Theo hệ thống (macOS) hoặc Thủ công; chọn agent nào đi qua; **Kiểm tra kết nối** không gửi prompt, không tốn token.
+
 ## 11. tg-bridge: các agent phối hợp
 
 Mỗi task Sửa code nhận thêm một MCP server `tg-bridge` do TG Studio cung cấp. Agent dùng nó để:

@@ -102,7 +102,16 @@ pub fn summarize(store: &Store, home: &str) -> Value {
         "envNames": s.env.iter().map(|p| p.name.clone()).collect::<Vec<_>>(),
         "headerNames": s.headers.iter().map(|p| p.name.clone()).collect::<Vec<_>>(),
     })).collect();
-    json!({ "runs": runs, "mcpServers": servers, "limits": store.all_limits().unwrap_or_default() })
+    // Accounts and proxy as shapes only: kinds and key names, never values, hosts or names a person chose.
+    let state = crate::accounts::load(store);
+    let accounts: Vec<Value> = state.accounts.iter().map(|a| json!({
+        "agent": a.agent, "kind": a.kind, "keys": a.items.iter().map(|i| &i.key).collect::<Vec<_>>(),
+        "viaGateway": a.via_gateway.as_ref().map(|v| v.enabled), "active": state.active_of(a.agent) == a.id,
+    })).collect();
+    let proxy = crate::system::proxy::load(store);
+    let scheme = proxy.url.split_once("://").map(|(s, _)| s.to_ascii_lowercase());
+    let proxy = json!({ "mode": proxy.mode, "scheme": scheme, "hasUser": !proxy.username.is_empty(), "hasPassword": proxy.has_password, "agents": proxy.agents });
+    json!({ "runs": runs, "mcpServers": servers, "limits": store.all_limits().unwrap_or_default(), "accounts": accounts, "proxy": proxy })
 }
 
 #[tauri::command]
@@ -129,6 +138,30 @@ pub async fn diagnostics(app: AppHandle, store: State<'_, Store>) -> Result<Valu
 mod tests {
     use super::*;
     use crate::{agents::adapters::AgentKind, integrations::mcp::{McpServer, NameValue}, store::NewRun};
+
+    #[test]
+    fn diagnostics_hide_account_secrets_and_proxy_password() {
+        use crate::accounts::{Account, AccountKind, AccountsState, ConfigItem, Target};
+        let store = Store::open_in_memory().unwrap();
+        let account = Account { id: "0123456789abcdef0123456789abcdef".into(), agent: AgentKind::Claude, name: "Công việc".into(), kind: AccountKind::Gateway,
+            items: vec![ConfigItem { key: "ANTHROPIC_BASE_URL".into(), value: Some("https://gw.example/private-path".into()), secret: false, target: Target::Env },
+                ConfigItem { key: "ANTHROPIC_AUTH_TOKEN".into(), value: None, secret: true, target: Target::Env }],
+            via_gateway: None, created_at: 1 };
+        crate::accounts::save_state(&store, &AccountsState { accounts: vec![account], ..Default::default() }).unwrap();
+        crate::accounts::secrets::set("0123456789abcdef0123456789abcdef", "ANTHROPIC_AUTH_TOKEN", "tgw_live_secret").unwrap();
+        let proxy = crate::system::proxy::ProxySettings { mode: crate::system::proxy::ProxyMode::Manual, url: "http://proxy.example:3128".into(),
+            username: "an.nguyen".into(), has_password: true, ..Default::default() };
+        store.set_setting("proxy", &serde_json::to_string(&proxy).unwrap()).unwrap();
+        crate::accounts::secrets::set("proxy", "password", "p@ss-word").unwrap();
+        let report = summarize(&store, "");
+        let text = report.to_string();
+        assert!(!text.contains("tgw_live_secret") && !text.contains("p@ss-word") && !text.contains("private-path") && !text.contains("an.nguyen"), "{text}");
+        assert_eq!(report["accounts"][0]["kind"], "gateway");
+        assert_eq!(report["accounts"][0]["keys"], json!(["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"]));
+        assert_eq!(report["proxy"]["mode"], "manual");
+        assert_eq!(report["proxy"]["hasPassword"], true);
+        assert_eq!(report["proxy"]["scheme"], "http");
+    }
 
     #[test]
     fn report_keeps_recent_stderr_and_drops_secrets() {

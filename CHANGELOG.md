@@ -8,6 +8,9 @@
 - Kiro CLI có ô chọn model trong khung chat như Claude và Codex (danh sách lấy từ kiro-cli khi mở phiên).
 - Màn Skill (**Cài đặt → Kết nối → Skill**) tách theo agent: mỗi agent một tab (Claude Code, Codex, Kiro CLI) và tab Thư viện của bạn. Skill chia nhóm theo nơi agent đọc (trong dự án, của bạn, từ plugin); cài skill trong thư viện cho Kiro (`.kiro/skills`) và Codex (`.agents/skills`), hoặc đưa skill agent đang có vào thư viện.
 - Ảnh nền (**Cài đặt → Giao diện**): 6 nền có sẵn hoặc ảnh của bạn (PNG, JPEG, GIF, WebP, tối đa 20 MB). Có thể làm mờ, làm dịu ảnh, chỉnh độ trong của khung, và chọn hiện nền ở cả app hay chỉ màn chào. Ảnh động dừng khi cửa sổ không được chọn, khi tắt chuyển động, hoặc khi hệ thống bật Giảm chuyển động. Ảnh được chép vào thư mục dữ liệu của app, không tải từ mạng.
+- Nhiều tài khoản cho Claude Code và Codex (**Cài đặt → Tài khoản**): mỗi tài khoản một thư mục cấu hình riêng, cùng đăng nhập sẵn, đổi bằng một lần bấm hoặc ngay trong ô chọn agent. Thêm bằng đăng nhập gói, API key, hoặc gateway (Claude).
+- Gateway cho Claude: tài khoản Gateway (tg-gateway: chọn model theo đường đi Kiro, Claude API, OpenRouter) và công tắc cc-gateway trên tài khoản gói. Dán JSON để tự tách thành bảng; khoá và token lưu trong Keychain.
+- Proxy mạng tuỳ chọn (**Cài đặt → Mạng**): theo hệ thống hoặc thủ công, chọn agent đi qua, kiểm tra kết nối không tốn token. Mặc định tắt.
 
 ## [0.8.0] - 2026-12-01
 

@@ -144,6 +144,10 @@ Subagent có sẵn của Claude Code: `AcpClient` khai báo `clientCapabilities.
 
 `tasks/headless.rs` ghi mọi event vào `tg-studio.db` trong thư mục dữ liệu của app, trước khi phát lên UI. Khi khởi động: lượt còn `running` chuyển thành `interrupted`, và nếu không mở được file thì app dùng DB trong bộ nhớ, chỉ mất lịch sử. UI nạp lại 100 lượt gần nhất qua `list_runs`; các lượt này có `restored: true` nên không tính vào usage của phiên hiện tại.
 
+## Tài khoản, gateway và proxy
+
+Mỗi tài khoản khác "Mặc định" có thư mục `<app data>/accounts/<id>/`, chạy agent với `CLAUDE_CONFIG_DIR` (Claude: Keychain tách theo hash của thư mục, `Claude Code-credentials-<8 ký tự>`) hoặc `CODEX_HOME`. Thứ tự ưu tiên của Claude (thử bằng máy chủ giả, 2.1.334): `--settings` > `settings.json` của thư mục cấu hình > biến môi trường, nên gateway (tg-gateway: `ANTHROPIC_BASE_URL` + `ANTHROPIC_AUTH_TOKEN`; cc-gateway: `ANTHROPIC_BASE_URL` + `ANTHROPIC_CUSTOM_HEADERS: X-Proxy-Token`) đi qua tệp `--settings`. `accounts::launch` dựng biến môi trường và tệp đó; mọi nơi spawn agent (task, phiên mở sẵn, Chỉ hỏi headless, dò model/lệnh) dùng nó qua `tasks::Cmd`. Run lưu `account_id` (schema v12), nối lại dùng tài khoản của run. Proxy (`system/proxy.rs`) thêm `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY`/`NO_PROXY` (luôn có `localhost,127.0.0.1,::1`) cho các agent đã chọn. Codex 0.166 đã bỏ `wire_api = "chat"`, nên Codex chưa đi qua tg-gateway (chỉ có `/v1/chat/completions`).
+
 ## Ranh giới an toàn
 
 Agent và mọi thứ nó đọc (repo, README, trang web) là không tin cậy: có thể bị prompt injection.
@@ -154,6 +158,7 @@ Agent và mọi thứ nó đọc (repo, README, trang web) là không tin cậy:
 - **tg-bridge tự cho phép** chỉ khi `_meta.claudeCode.toolName` của adapter là tool `mcp__tg-bridge__…`, không dựa vào `title` (model viết được).
 - **Git của app:** mọi lệnh git app tự chạy kèm `worktree::SAFE_GIT` (`-c core.fsmonitor=false`), vì thư mục mở ra có thể mang `.git/config` lạ. Hook vẫn bật (commit từ app là của người dùng). `Sandbox::resolve` (`fs/*` và `cwd` của terminal) từ chối mọi thành phần `.git`. Còn lại: filter `clean`/`smudge` trong `.git/config` của một repo lạ vẫn chạy khi git đọc tệp; chỉ mở thư mục bạn tin.
 - **Bí mật:** cấu hình MCP của Claude đi qua tệp 0600 (`mcp::ConfigFile`), không qua argv. Gói chẩn đoán lọc token (`diagnostics::redact`) và rút gọn thư mục home thành `~`. Cổng loopback của tg-bridge giới hạn dòng 256 KiB, chờ tối đa 15 s, 64 kết nối.
+- **Tài khoản và proxy:** bí mật của tài khoản (key, token gateway, token cc-gateway, header có `secret`/`token`) và mật khẩu proxy chỉ nằm trong Keychain (`accounts::secrets`, service `tg-studio`); SQLite chỉ giữ tên khoá. Khi chạy, chúng vào tệp `--settings` 0600 (`accounts::launch::SettingsFile`, xoá khi run xong) hoặc biến môi trường của tiến trình con, không bao giờ vào argv. `curl` của Kiểm tra kết nối nhận header qua tệp `-K` 0600. Khoá dán vào bị chặn nếu đổi cách chạy cả tiến trình (`PATH`, `NODE_OPTIONS`, `DYLD_*`…), thư mục cấu hình, hoặc quyền/hook (`accounts::blocked`, cả UI lẫn lõi). Gói Chẩn đoán chỉ có loại tài khoản, tên khoá và chế độ proxy.
 - **Thiết lập Claude ở cấp dự án (chưa xử lý):** `.claude/settings.json` của một repo lạ có thể có `permissions.allow` (ví dụ `Bash(touch *)`); Claude Code áp nó nên adapter có thể không xin quyền và thẻ duyệt, danh sách cấm của app đều bị vượt. Chưa có cờ rẻ để tắt riêng phần này: `--setting-sources` cũng bỏ skill và lệnh của dự án. Với repo không rõ nguồn, đọc `.claude/settings.json` trước khi giao việc.
 
 ## Đổi frontend sau này
