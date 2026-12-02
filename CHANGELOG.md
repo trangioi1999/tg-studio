@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [0.9.1] - 2026-12-02
+
 ### Sửa
 - Không xoá được tài khoản đang có agent chạy; phiên mở sẵn của tài khoản đó bị đóng khi xoá.
 - Sửa tài khoản hoặc proxy thì phiên mở sẵn cũ không còn được dùng lại với khoá hay proxy cũ.

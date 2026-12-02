@@ -5,7 +5,7 @@ import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
 
 /** The version the mock reports; `npm run version:sync` keeps it equal to package.json. */
-const APP_VERSION = '0.9.0';
+const APP_VERSION = '0.9.1';
 
 interface MockRun {
   /** Its session waits for more messages after a turn. */
