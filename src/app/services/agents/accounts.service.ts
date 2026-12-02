@@ -23,9 +23,31 @@ export class AccountsService {
   /** Who is signed in, by account id (the default one by `default:<agent>`). */
   readonly info = signal<Record<string, AccountInfo>>({});
   readonly usage = signal<Record<string, LimitWindow[] | null>>({});
+  /** The list came from the core at least once; until then `active` is only a guess. */
+  readonly loaded = signal(false);
+  private loading: Promise<void> | null = null;
 
-  async refresh(): Promise<void> {
-    try { this.state.set(await this.backend.listAccounts()); } catch { /* Keeps the last list. */ }
+  refresh(): Promise<void> {
+    const loading = (async () => {
+      try {
+        this.state.set(await this.backend.listAccounts());
+        this.loaded.set(true);
+      } catch { /* Keeps the last list. */ }
+    })();
+    this.loading = loading;
+    void loading.finally(() => { if (this.loading === loading) this.loading = null; });
+    return loading;
+  }
+
+  /** Resolves once the list is known (or failed to load), loading it if nobody has. */
+  ready(): Promise<void> {
+    if (this.loaded()) return Promise.resolve();
+    return this.loading ?? this.refresh();
+  }
+
+  /** A run's account that is no longer in the list (only known once the list has loaded). */
+  deleted(agent: AgentId, id: string | null | undefined): boolean {
+    return !!id && id !== DEFAULT_ACCOUNT && this.loaded() && !this.state().accounts.some((a) => a.id === id && a.agent === agent);
   }
 
   private defaultOf(agent: AgentId): Account {
@@ -48,11 +70,13 @@ export class AccountsService {
   }
 
   label(agent: AgentId, id: string | null | undefined): string {
+    if (this.deleted(agent, id)) return t('accounts.deleted');
     return this.state().accounts.find((a) => a.id === id && a.agent === agent)?.name ?? t('accounts.default');
   }
 
   async use(agent: AgentId, id: string): Promise<void> {
     this.state.set(await this.backend.setActiveAccount(agent, id));
+    this.loaded.set(true);
   }
 
   async save(account: Account, secrets: Record<string, string>): Promise<Account> {

@@ -5,6 +5,7 @@ import { I18nKey, t } from '../../i18n/translate';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { errorText } from '../../shared/utils/errors';
+import { IS_MAC } from '../../shared/utils/keys';
 
 const AGENTS: AgentId[] = ['claude', 'codex', 'kiro', 'gemini'];
 const URL_OK = /^(https?|socks5h?):\/\/\S+$/i;
@@ -20,7 +21,7 @@ interface Result { ok: boolean; status: number; ms: number; error?: string }
       <h3>{{ t('network.proxy') }}</h3>
       <div class="st-box">
         <div class="nw-modes" role="radiogroup" [attr.aria-label]="t('network.proxy')">
-          @for (m of modes; track m.id) {
+          @for (m of modes(); track m.id) {
             <button type="button" class="st-choice" role="radio" [attr.aria-checked]="draft().mode === m.id" (click)="patch({ mode: m.id })">
               <span class="st-radio"></span>
               <span><strong>{{ t(m.label) }}</strong><small>{{ t(m.lead) }}</small></span>
@@ -96,11 +97,13 @@ export class NetworkSettings {
   protected readonly meta = AGENT_META;
   protected readonly agents = AGENTS;
   private readonly backend = inject(AgentBackend);
-  protected readonly modes: { id: ProxyMode; label: I18nKey; lead: I18nKey }[] = [
+  /** Only macOS has a system proxy setting the core reads; elsewhere it reads the variables. */
+  protected readonly isMac = signal(IS_MAC);
+  protected readonly modes = computed<{ id: ProxyMode; label: I18nKey; lead: I18nKey }[]>(() => [
     { id: 'off', label: 'network.off', lead: 'network.offLead' },
-    { id: 'system', label: 'network.system', lead: 'network.systemLead' },
+    { id: 'system', label: 'network.system', lead: this.isMac() ? 'network.systemLead' : 'network.systemLeadEnv' },
     { id: 'manual', label: 'network.manual', lead: 'network.manualLead' },
-  ];
+  ]);
   private readonly empty: ProxySettings = { mode: 'off', url: '', username: '', noProxy: '', agents: [...AGENTS], hasPassword: false };
   protected readonly saved = signal<ProxySettings>(this.empty);
   protected readonly draft = signal<ProxySettings>(this.empty);

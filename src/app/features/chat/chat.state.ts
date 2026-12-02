@@ -276,11 +276,11 @@ export class ChatState {
 
   /** New messages use the agent's account in use; a switch keeps the conversation with a recap. */
   async pickAccount(a: AgentId, id: string): Promise<void> {
-    const before = this.accounts.current(a)?.kind ?? 'subscription';
+    const before = this.gateway(a)?.id ?? null;
     await this.accounts.use(a, id);
-    const after = this.accounts.current(a)?.kind ?? 'subscription';
-    // A gateway lists other models: a pick made for the other kind no longer applies.
-    if ((before === 'gateway') !== (after === 'gateway')) this.agents.setPref(a, { model: null, effort: null });
+    const after = this.gateway(a)?.id ?? null;
+    // Each gateway lists its own models: a pick made elsewhere no longer applies.
+    if (before !== after) this.agents.setPref(a, { model: null, effort: null });
     this.loadGateway(a);
   }
 
@@ -321,7 +321,7 @@ export class ChatState {
 
   /** The run continues in its session only with the account it ran as. */
   sameAccount(run: Run, a: AgentId): boolean {
-    return (run.account ?? DEFAULT_ACCOUNT) === this.accounts.active(a);
+    return !this.accounts.loaded() || (run.account ?? DEFAULT_ACCOUNT) === this.accounts.active(a);
   }
 
   optionsState(a: AgentId): 'loading' | 'error' | 'none' | 'ok' {
@@ -681,7 +681,10 @@ export class ChatState {
         const thread = current?.thread;
         const recap = current ? recapOf(current) : undefined;
         const scope = current ? current.scope : this.threads.draftScope();
-        const account = this.accountAgents.includes(agent) ? this.accounts.active(agent) : null;
+        const hasAccounts = this.accountAgents.includes(agent);
+        // Before the list loads, `active` says default: that must not look like a switch.
+        if (hasAccounts) await this.accounts.ready();
+        const account = hasAccounts && this.accounts.loaded() ? this.accounts.active(agent) : null;
         // Another account cannot continue this session: a new one gets the recap.
         const switchedAccount = !!current && current.agent === agent && !!account && !this.sameAccount(current, agent);
         const liveSession = current?.task && current.agent === agent && current.status === 'idle' && !switchedAccount;

@@ -28,6 +28,24 @@ describe('AccountsPanel', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
+  it('shows the cc-gateway row only for accounts that have one set up', async () => {
+    const fixture = TestBed.createComponent(AccountsPanel);
+    fixture.detectChanges();
+    const accounts = TestBed.inject(AccountsService);
+    await accounts.refresh();
+    const plain = { id: 'c0ffee00c0ffee00c0ffee00c0ffee07', agent: 'claude' as const, name: 'Mới', kind: 'subscription' as const, items: [], viaGateway: null, createdAt: 7 };
+    const blank = { ...plain, id: 'c0ffee00c0ffee00c0ffee00c0ffee08', name: 'Trống', viaGateway: { url: '', enabled: false } };
+    accounts.state.update((s) => ({ ...s, accounts: [...s.accounts, plain, blank] }));
+    await settle();
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    const rows = [...root.querySelectorAll('[data-agent="claude"] .ac-row')];
+    const via = (name: string) => rows.find((r) => r.querySelector('.ac-name strong')?.textContent?.trim() === name)!.querySelector('.ac-via');
+    expect(via('Công việc')).not.toBeNull();
+    expect(via('Mới')).toBeNull();
+    expect(via('Trống')).toBeNull();
+  });
+
   it('lists Claude accounts with the default first and switches on Dùng', async () => {
     const fixture = TestBed.createComponent(AccountsPanel);
     fixture.detectChanges();

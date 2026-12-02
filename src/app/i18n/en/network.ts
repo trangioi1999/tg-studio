@@ -3,6 +3,7 @@ import type { network as vi } from '../vi/network';
 export const network: Record<keyof typeof vi, string> = {
   'network.offLead': 'Agents connect as they do from a terminal',
   'network.systemLead': 'Reads the proxy in macOS Network settings',
+  'network.systemLeadEnv': 'Reads the system HTTPS_PROXY, HTTP_PROXY and NO_PROXY variables',
   'network.manualLead': 'An HTTP or SOCKS5 address',
   'network.urlBad': 'Start with http://, https:// or socks5://, for example http://proxy.example:3128',
   'network.noProxyHint': 'localhost, 127.0.0.1 and ::1 are always added, so a gateway on this machine stays direct',

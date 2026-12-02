@@ -56,6 +56,7 @@ export const accounts = {
   'accounts.skip.process': 'Đổi cách chạy cả tiến trình, không thuộc gateway',
   'accounts.skip.permissions': 'Quyền và hook do TG Studio quản lý',
   'accounts.skip.config': 'Thư mục cấu hình do TG Studio đặt',
+  'accounts.skip.env': 'Biến môi trường phải nằm trong khối "env" dạng đối tượng',
   'accounts.toggleSecret': 'Đổi giữa bí mật và thường',
   'accounts.reveal': 'Hiện',
   'accounts.sum': '{n} mục · {secret} vào Keychain · {skip} bỏ qua',
@@ -122,5 +123,7 @@ export const accounts = {
   'accounts.nameWork': 'Công việc',
   'accounts.newAccount': 'Tài khoản mới',
   'accounts.addShort': 'Thêm tài khoản',
+  'accounts.deleted': 'Tài khoản đã xoá',
   'accounts.pasteInvalid': 'JSON không đọc được ở dòng {line}.',
+  'accounts.pasteNotObject': 'JSON phải là một đối tượng { … }, không phải mảng.',
 };

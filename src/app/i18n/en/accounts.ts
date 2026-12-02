@@ -58,6 +58,7 @@ export const accounts: Record<keyof typeof vi, string> = {
   'accounts.skip.process': 'Changes how the whole process runs, not part of a gateway',
   'accounts.skip.permissions': 'Permissions and hooks are TG Studio’s',
   'accounts.skip.config': 'TG Studio sets the config folder',
+  'accounts.skip.env': 'Environment variables belong in an "env" object',
   'accounts.toggleSecret': 'Switch between secret and plain',
   'accounts.reveal': 'Show',
   'accounts.sum': '{n} items · {secret} to Keychain · {skip} skipped',
@@ -124,5 +125,7 @@ export const accounts: Record<keyof typeof vi, string> = {
   'accounts.nameWork': 'Work',
   'accounts.newAccount': 'New account',
   'accounts.addShort': 'Add account',
+  'accounts.deleted': 'Deleted account',
   'accounts.pasteInvalid': 'Could not read the JSON at line {line}.',
+  'accounts.pasteNotObject': 'The JSON must be an object { … }, not an array.',
 };

@@ -39,7 +39,31 @@ describe('AccountsService', () => {
   it('labels accounts, the default one included', () => {
     expect(service.label('claude', DEFAULT_ACCOUNT)).toBe('Mặc định');
     expect(service.label('claude', 'c0ffee00c0ffee00c0ffee00c0ffee01')).toBe('Công việc');
-    expect(service.label('claude', 'gone')).toBe('Mặc định');
+    expect(service.label('claude', 'gone')).toBe('Tài khoản đã xoá');
+    expect(service.label('claude', null)).toBe('Mặc định');
+  });
+
+  it('names no account deleted before the list has loaded', () => {
+    TestBed.resetTestingModule();
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new MockBackend() }] });
+    const fresh = TestBed.inject(AccountsService);
+    expect(fresh.loaded()).toBe(false);
+    expect(fresh.deleted('claude', 'gone')).toBe(false);
+    expect(fresh.label('claude', 'gone')).toBe('Mặc định');
+  });
+
+  it('waits for a load already under way', async () => {
+    TestBed.resetTestingModule();
+    const other = new MockBackend();
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: other }] });
+    const fresh = TestBed.inject(AccountsService);
+    const spy = vi.spyOn(other, 'listAccounts');
+    void fresh.refresh();
+    await fresh.ready();
+    expect(fresh.loaded()).toBe(true);
+    expect(spy).toHaveBeenCalledTimes(1);
+    await fresh.ready();
+    expect(spy).toHaveBeenCalledTimes(1);
   });
 
   it('loads the info of an account once', async () => {

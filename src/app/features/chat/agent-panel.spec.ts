@@ -18,6 +18,10 @@ class FakeBackend extends MockBackend {
   lastStart: { agent: AgentId; prompt: string; reuse: string | null; recap: string | null; thread?: string | null; place?: string | null; base?: string | null; approval?: string | null; fresh?: boolean; compact?: boolean } | null = null;
   startResult: (() => Promise<string>) | null = null;
   warms: [AgentId, string, string | null][] = [];
+  /** Only the default accounts: these runs have no account of their own. */
+  override listAccounts() {
+    return Promise.resolve({ accounts: [], active: {} });
+  }
   override warmTask(agent: AgentId, repo: string, scope: string | null) {
     this.warms.push([agent, repo, scope]);
     return Promise.resolve();

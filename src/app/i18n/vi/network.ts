@@ -1,6 +1,7 @@
 export const network = {
   'network.offLead': 'Agent kết nối như khi chạy ngoài terminal',
   'network.systemLead': 'Đọc proxy trong Cài đặt Mạng của macOS',
+  'network.systemLeadEnv': 'Đọc biến HTTPS_PROXY, HTTP_PROXY, NO_PROXY của hệ thống',
   'network.manualLead': 'Nhập địa chỉ HTTP hoặc SOCKS5',
   'network.urlBad': 'Cần có http://, https:// hoặc socks5:// ở đầu, ví dụ http://proxy.congty.vn:3128',
   'network.noProxyHint': 'Luôn kèm localhost, 127.0.0.1, ::1, nên gateway chạy trên máy vẫn đi thẳng',

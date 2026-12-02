@@ -1,7 +1,7 @@
 import type { I18nKey } from '../../i18n/translate';
 
 /** Why a pasted key is not kept; the core drops the same keys again (`accounts::blocked`). */
-export type SkipReason = 'process' | 'permissions' | 'config';
+export type SkipReason = 'process' | 'permissions' | 'config' | 'env';
 
 export interface PastedItem {
   key: string;
@@ -16,20 +16,24 @@ export interface PasteResult {
   error?: { line: number; message: I18nKey };
 }
 
-const SETTINGS_BLOCKED = ['permissions', 'hooks', 'apiKeyHelper', 'statusLine', 'mcpServers'];
+const SETTINGS_BLOCKED = ['permissions', 'hooks', 'apiKeyHelper', 'awsAuthRefresh', 'awsCredentialExport', 'otelHeadersHelper', 'statusLine', 'mcpServers'];
 const SECRET_NAME = /(KEY|TOKEN|SECRET|PASSWORD)/i;
-const SECRET_VALUE = /(secret|token|api[-_]?key|password)\s*[:=]/i;
+const SECRET_VALUE = /(secret|token|api[-_]?key|password|authorization|cookie)\s*[:=]|\bbearer\s+\S/i;
+/** Keys whose value is always kept in the keychain (headers often carry credentials). */
+const ALWAYS_SECRET = ['ANTHROPIC_CUSTOM_HEADERS'];
 
 export function skipReason(key: string): SkipReason | undefined {
   const upper = key.toUpperCase();
-  if (['PATH', 'NODE_OPTIONS', 'HOME', 'SHELL'].includes(upper) || upper.startsWith('DYLD_') || upper.startsWith('LD_')) return 'process';
+  if (['PATH', 'NODE_OPTIONS', 'HOME', 'SHELL', 'BASH_ENV'].includes(upper) || upper.startsWith('DYLD_') || upper.startsWith('LD_')) return 'process';
   if (upper === 'CLAUDE_CONFIG_DIR' || upper === 'CODEX_HOME') return 'config';
-  if (SETTINGS_BLOCKED.includes(key.split('.')[0])) return 'permissions';
+  const root = key.split('.')[0];
+  if (SETTINGS_BLOCKED.includes(root)) return 'permissions';
+  if (root === 'env') return 'env';
   return undefined;
 }
 
 export function looksSecret(key: string, value: string): boolean {
-  return SECRET_NAME.test(key) || SECRET_VALUE.test(value);
+  return ALWAYS_SECRET.includes(key.toUpperCase()) || SECRET_NAME.test(key) || SECRET_VALUE.test(value);
 }
 
 function item(key: string, raw: unknown, target: PastedItem['target']): PastedItem {
@@ -56,6 +60,17 @@ function lineOf(text: string, error: unknown): number {
   return 1;
 }
 
+/** A quoted value ends at its closing quote; an unquoted one at ` #` (a `#` inside a word stays). */
+function envValue(raw: string): string {
+  const quote = raw[0];
+  if (quote === '"' || quote === "'") {
+    const end = raw.indexOf(quote, 1);
+    if (end > 0) return raw.slice(1, end);
+  }
+  const comment = raw.search(/\s#/);
+  return (comment >= 0 ? raw.slice(0, comment) : raw).trim();
+}
+
 function parseEnvFile(text: string): PastedItem[] {
   const items: PastedItem[] = [];
   for (const raw of text.split(/\r?\n/)) {
@@ -63,9 +78,7 @@ function parseEnvFile(text: string): PastedItem[] {
     if (!line || line.startsWith('#')) continue;
     const eq = line.indexOf('=');
     if (eq <= 0) continue;
-    let value = line.slice(eq + 1).trim();
-    if (value.length >= 2 && (value[0] === '"' || value[0] === "'") && value.endsWith(value[0])) value = value.slice(1, -1);
-    items.push(item(line.slice(0, eq).trim(), value, 'env'));
+    items.push(item(line.slice(0, eq).trim(), envValue(line.slice(eq + 1).trim()), 'env'));
   }
   return items;
 }
@@ -77,6 +90,7 @@ function parseEnvFile(text: string): PastedItem[] {
 export function parseConfigPaste(text: string): PasteResult {
   const trimmed = text.trim();
   if (!trimmed) return { items: [] };
+  if (trimmed.startsWith('[')) return { items: [], error: { line: 1, message: 'accounts.pasteNotObject' } };
   if (!trimmed.startsWith('{')) return { items: parseEnvFile(trimmed) };
   let value: unknown;
   try {

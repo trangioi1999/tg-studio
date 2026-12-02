@@ -1,4 +1,4 @@
-import { parseConfigPaste } from './config-paste';
+import { looksSecret, parseConfigPaste, skipReason } from './config-paste';
 
 const MOCKUP = `{
   "env": {
@@ -54,5 +54,37 @@ describe('parseConfigPaste', () => {
 
   it('is empty for blank input', () => {
     expect(parseConfigPaste('   ')).toEqual({ items: [] });
+  });
+
+  it('skips command helpers, BASH_ENV and a stray env setting', () => {
+    const { items } = parseConfigPaste('{"awsAuthRefresh": "aws sso login", "awsCredentialExport": "x", "otelHeadersHelper": "y", "env": ["A=1"]}');
+    const by = (k: string) => items.find((i) => i.key === k)!;
+    expect(by('awsAuthRefresh').skipped).toBe('permissions');
+    expect(by('awsCredentialExport').skipped).toBe('permissions');
+    expect(by('otelHeadersHelper').skipped).toBe('permissions');
+    expect(by('env').skipped).toBe('env');
+    expect(skipReason('env.FOO')).toBe('env');
+    expect(skipReason('BASH_ENV')).toBe('process');
+    expect(skipReason('environment')).toBeUndefined();
+  });
+
+  it('treats custom headers and auth-looking values as secret', () => {
+    expect(looksSecret('ANTHROPIC_CUSTOM_HEADERS', 'X-Team: a')).toBe(true);
+    expect(looksSecret('EXTRA', 'Authorization: Bearer x')).toBe(true);
+    expect(looksSecret('EXTRA', 'Cookie: s=1')).toBe(true);
+    const { items } = parseConfigPaste('{"env": {"ANTHROPIC_CUSTOM_HEADERS": "Authorization: Bearer x"}}');
+    expect(items[0].secret).toBe(true);
+    expect(looksSecret('ANTHROPIC_BASE_URL', 'https://gw')).toBe(false);
+  });
+
+  it('strips inline comments from .env values', () => {
+    const { items } = parseConfigPaste('URL=https://gw # prod\nA=b#c\nKEY_Q="v" # c\nS=\'x # y\'');
+    expect(items.map((i) => [i.key, i.value])).toEqual([['URL', 'https://gw'], ['A', 'b#c'], ['KEY_Q', 'v'], ['S', 'x # y']]);
+  });
+
+  it('reports a top-level JSON array as an error', () => {
+    const { items, error } = parseConfigPaste('[{"A": "1"}]');
+    expect(items).toEqual([]);
+    expect(error?.message).toBe('accounts.pasteNotObject');
   });
 });

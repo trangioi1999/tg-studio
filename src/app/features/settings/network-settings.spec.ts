@@ -25,6 +25,17 @@ describe('NetworkSettings', () => {
   const pick = (el: HTMLElement, text: string) => [...el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent?.includes(text))!.click();
   const type = (el: HTMLElement, sel: string, value: string) => { const i = el.querySelector(sel) as HTMLInputElement; i.value = value; i.dispatchEvent(new Event('input')); };
 
+  it('says where the system proxy comes from on each platform', async () => {
+    const { fixture, el } = await setup();
+    const lead = () => [...el.querySelectorAll('[role="radio"]')].find((b) => b.textContent?.includes('Theo hệ thống'))!.querySelector('small')!.textContent;
+    (fixture.componentInstance as unknown as { isMac: { set(v: boolean): void } }).isMac.set(true);
+    fixture.detectChanges();
+    expect(lead()).toBe('Đọc proxy trong Cài đặt Mạng của macOS');
+    (fixture.componentInstance as unknown as { isMac: { set(v: boolean): void } }).isMac.set(false);
+    fixture.detectChanges();
+    expect(lead()).toContain('HTTPS_PROXY');
+  });
+
   it('is off by default, with no address fields and nothing to save', async () => {
     const { el } = await setup();
     expect(el.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Không dùng');

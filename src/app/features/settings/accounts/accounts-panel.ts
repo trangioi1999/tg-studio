@@ -60,7 +60,7 @@ const WINDOWS = ['five_hour', 'seven_day', 'monthly'];
                   </div>
                 }
               </div>
-              @if (agent === 'claude' && a.kind === 'subscription' && a.id !== DEFAULT) {
+              @if (agent === 'claude' && a.kind === 'subscription' && a.id !== DEFAULT && a.viaGateway?.url) {
                 <div class="ac-via" [class.off]="!a.viaGateway?.enabled">
                   <button type="button" role="switch" class="ac-switch" [attr.aria-checked]="!!a.viaGateway?.enabled" [attr.aria-label]="t('accounts.via')" (click)="toggleVia(a)"></button>
                   <span>{{ t('accounts.via') }}</span>

@@ -11,6 +11,8 @@ import { ChatState } from '../chat.state';
 
 const WORK = 'c0ffee00c0ffee00c0ffee00c0ffee01';
 const GATEWAY = 'c0ffee00c0ffee00c0ffee00c0ffee02';
+const GATEWAY_B = 'c0ffee00c0ffee00c0ffee00c0ffee09';
+const GONE = 'deadbeefdeadbeefdeadbeefdeadbeef';
 const settle = () => new Promise((r) => setTimeout(r, 0));
 const run = (over: Partial<Run> = {}): Run => ({
   id: 'r1', agent: 'claude', prompt: 'p', cwd: '/demo', startedAt: 1, endedAt: null, status: 'idle', lines: [], usage: null, exitCode: null, restored: false,
@@ -89,5 +91,69 @@ describe('agent menu accounts', () => {
     expect(args[13]).toBe(true);
     expect(args[15]).toBe(GATEWAY);
     expect(args[6]).toBeTruthy();
+  });
+
+  it('labels a turn whose account was deleted', async () => {
+    const { fixture, el, runs } = await setup(run());
+    runs.runs.set([run({ account: GONE })]);
+    fixture.detectChanges();
+    expect(el.querySelector('.turn-who .ac-chip-name')?.textContent?.trim()).toBe('Tài khoản đã xoá');
+  });
+
+  it('clears the model pick when moving from one gateway to another', async () => {
+    const { chat, backend } = await setup(run());
+    const accounts = TestBed.inject(AccountsService);
+    const agents = TestBed.inject(AgentsService);
+    const other = { ...accounts.state().accounts.find((a) => a.id === GATEWAY)!, id: GATEWAY_B, name: 'gw-b' };
+    const list = [...accounts.state().accounts, other];
+    accounts.state.set({ accounts: list, active: { claude: GATEWAY } });
+    agents.setPref('claude', { model: 'kiro/claude-sonnet-4-5', effort: null });
+    vi.spyOn(backend, 'setActiveAccount').mockResolvedValue({ accounts: list, active: { claude: GATEWAY_B } });
+    await chat.pickAccount('claude', GATEWAY_B);
+    expect(agents.prefs().claude?.model ?? null).toBeNull();
+  });
+
+  it('starts fresh with a recap on the active account when the run’s account was deleted', async () => {
+    const { chat, backend } = await setup(run({ account: GONE }));
+    const task = vi.spyOn(backend, 'startTask');
+    const send = vi.spyOn(backend, 'sendMessage');
+    chat.pickAgent('claude');
+    chat.setPerm('ask');
+    chat.prompt.set('tiếp đi');
+    await chat.send();
+    expect(task).toHaveBeenCalledTimes(1);
+    expect(send).not.toHaveBeenCalled();
+    const args = task.mock.calls[0] as unknown[];
+    expect(args[13]).toBe(true);
+    expect(args[15]).toBe(WORK);
+    expect(args[6]).toBeTruthy();
+  });
+
+  it('waits for the accounts before deciding the session changed account', async () => {
+    const backend = new MockBackend();
+    let release!: () => void;
+    const loaded = backend.listAccounts();
+    vi.spyOn(backend, 'listAccounts').mockReturnValue(new Promise((r) => { release = () => r(loaded); }));
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
+    await TestBed.inject(AgentsService).refresh();
+    void TestBed.inject(AccountsService).refresh();
+    await TestBed.inject(WorkspaceService).setFolder('/demo');
+    const runs = TestBed.inject(RunsService);
+    runs.runs.set([run()]);
+    runs.selectedId.set('r1');
+    const fixture = TestBed.createComponent(AgentPanel);
+    fixture.detectChanges();
+    const chat = fixture.debugElement.injector.get(ChatState);
+    const task = vi.spyOn(backend, 'startTask');
+    const send = vi.spyOn(backend, 'sendMessage').mockResolvedValue(undefined);
+    chat.pickAgent('claude');
+    chat.setPerm('ask');
+    chat.prompt.set('tiếp đi');
+    const sending = chat.send();
+    await settle();
+    release();
+    await sending;
+    expect(task).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledWith('r1', 'tiếp đi');
   });
 });
