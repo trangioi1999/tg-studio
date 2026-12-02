@@ -492,6 +492,8 @@ export interface ProxySettings {
   noProxy: string;
   agents: AgentId[];
   hasPassword: boolean;
+  /** System mode finds a proxy here: macOS reads its settings; elsewhere only HTTPS_PROXY/HTTP_PROXY/ALL_PROXY of the app. Set by the core. */
+  systemSupported?: boolean;
 }
 
 export interface ConnTest {

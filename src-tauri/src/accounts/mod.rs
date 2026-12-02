@@ -90,12 +90,22 @@ fn valid_id(id: &str) -> bool { !id.is_empty() && id.len() <= 64 && id.chars().a
 pub fn blocked(key: &str) -> Option<&'static str> {
     let root = key.split('.').next().unwrap_or(key);
     let upper = key.to_ascii_uppercase();
-    if ["PATH", "NODE_OPTIONS", "HOME", "SHELL"].contains(&upper.as_str()) || upper.starts_with("DYLD_") || upper.starts_with("LD_") {
+    if ["PATH", "NODE_OPTIONS", "HOME", "SHELL", "BASH_ENV"].contains(&upper.as_str()) || upper.starts_with("DYLD_") || upper.starts_with("LD_") {
         return Some("process");
     }
     if ["CLAUDE_CONFIG_DIR", "CODEX_HOME"].contains(&upper.as_str()) { return Some("config"); }
-    if ["permissions", "hooks", "apiKeyHelper", "statusLine", "mcpServers"].contains(&root) { return Some("permissions"); }
+    // Settings that run a command of their own (`*Helper`, AWS refresh/export) count as permissions.
+    if ["permissions", "hooks", "apiKeyHelper", "statusLine", "mcpServers", "awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper"].contains(&root) {
+        return Some("permissions");
+    }
     None
+}
+
+/// `blocked` for one item: a Settings item named `env` (or `env.X`) is refused too, since it
+/// would skip the checks on environment keys and the account's own `env` replaces it anyway.
+pub fn blocked_item(item: &ConfigItem) -> Option<&'static str> {
+    if item.target == Target::Settings && item.key.split('.').next() == Some("env") { return Some("process"); }
+    blocked(&item.key)
 }
 
 fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as u64).unwrap_or(0) }
@@ -130,7 +140,7 @@ pub(crate) fn save_account_in(store: &Store, root: &Path, account: Account, secr
         account.id = uuid::Uuid::new_v4().simple().to_string();
         account.created_at = now_ms();
     }
-    account.items.retain(|i| blocked(&i.key).is_none());
+    account.items.retain(|i| blocked_item(i).is_none());
     for item in account.items.iter_mut().filter(|i| i.secret) { item.value = None; }
     let dir = dir_in(root, &account.id).ok_or_else(|| app_err!("accounts.notFound", "Không tìm thấy tài khoản."))?;
     create_private_dir(&dir)?;
@@ -162,9 +172,22 @@ fn create_private_dir(dir: &Path) -> Result<(), AppError> {
     Ok(())
 }
 
-pub(crate) fn delete_account_in(store: &Store, root: &Path, id: &str) -> Result<(), AppError> {
+/// The accounts (other than `default`) these live runs run as.
+pub(crate) fn in_use(store: &Store, runs: impl IntoIterator<Item = String>) -> Vec<String> {
+    let mut used: Vec<String> = Vec::new();
+    for account in runs.into_iter().filter_map(|run| store.account_of(&run).ok().flatten()) {
+        if !used.contains(&account) { used.push(account); }
+    }
+    used
+}
+
+/// `in_use`: the accounts of live runs; theirs is not deleted under them.
+pub(crate) fn delete_account_in(store: &Store, root: &Path, id: &str, in_use: &[String]) -> Result<(), AppError> {
     let mut state = load(store);
     let account = state.find(id).cloned().ok_or_else(|| app_err!("accounts.notFound", "Không tìm thấy tài khoản."))?;
+    if in_use.iter().any(|a| a == id) {
+        return Err(app_err!("accounts.inUse", "Tài khoản {name} đang được một agent dùng. Dừng agent đó rồi xoá lại.", name = account.name));
+    }
     secrets::delete_all(id, &secret_keys(&account));
     state.accounts.retain(|a| a.id != id);
     state.active.retain(|_, active| active != id);
@@ -184,7 +207,14 @@ pub fn save_account(store: tauri::State<'_, Store>, account: Account, secrets: B
 }
 
 #[tauri::command(async)]
-pub fn delete_account(store: tauri::State<'_, Store>, id: String) -> Result<(), AppError> { delete_account_in(&store, root()?, &id) }
+pub fn delete_account(app: tauri::AppHandle, store: tauri::State<'_, Store>, id: String) -> Result<(), AppError> {
+    use tauri::Manager;
+    let used = in_use(&store, crate::tasks::live_run_ids(&app));
+    delete_account_in(&store, root()?, &id, &used)?;
+    // A session opened ahead of time is no run: it just goes.
+    app.state::<crate::tasks::warm::WarmPool>().discard_account(&id);
+    Ok(())
+}
 
 #[tauri::command(async)]
 pub fn set_active_account(store: tauri::State<'_, Store>, agent: AgentKind, id: String) -> Result<AccountsState, AppError> {
@@ -248,13 +278,13 @@ mod tests {
         let mut state = load(&store);
         state.active.insert(AgentKind::Claude, saved.id.clone());
         save_state(&store, &state).unwrap();
-        delete_account_in(&store, &root, &saved.id).unwrap();
+        delete_account_in(&store, &root, &saved.id, &[]).unwrap();
         let state = load(&store);
         assert_eq!(state.active_of(AgentKind::Claude), DEFAULT);
         assert!(state.find(&saved.id).is_none());
         assert!(!root.join(&saved.id).exists());
         assert_eq!(secrets::get(&saved.id, "ANTHROPIC_AUTH_TOKEN").unwrap(), None);
-        assert_eq!(delete_account_in(&store, &root, "nope").unwrap_err().code, "accounts.notFound");
+        assert_eq!(delete_account_in(&store, &root, "nope", &[]).unwrap_err().code, "accounts.notFound");
     }
 
     #[test]
@@ -271,6 +301,49 @@ mod tests {
         assert_eq!(blocked("permissions.allow"), Some("permissions"));
         assert_eq!(blocked("CLAUDE_CONFIG_DIR"), Some("config"));
         assert_eq!(blocked("ANTHROPIC_MODEL"), None);
+    }
+
+    /// Review: deleting the account of a live run would pull its folder and secrets from
+    /// under the agent; it is refused until the run ends.
+    #[test]
+    fn delete_refuses_an_account_in_use() {
+        let (store, root) = (Store::open_in_memory().unwrap(), root());
+        let saved = save_account_in(&store, &root, gateway(""), BTreeMap::new()).unwrap();
+        for (id, account) in [("live", saved.id.as_str()), ("other", DEFAULT)] {
+            store.insert_run(&crate::store::NewRun { id, agent: AgentKind::Claude, prompt: "p", cwd: "/tmp", started_at: 1 }).unwrap();
+            store.set_run_account(id, account).unwrap();
+        }
+        assert_eq!(in_use(&store, ["other".to_string()]), Vec::<String>::new());
+        let used = in_use(&store, ["live".to_string(), "other".to_string(), "gone".to_string()]);
+        assert_eq!(used, vec![saved.id.clone()]);
+        assert_eq!(delete_account_in(&store, &root, &saved.id, &used).unwrap_err().code, "accounts.inUse");
+        assert!(load(&store).find(&saved.id).is_some());
+        assert!(root.join(&saved.id).is_dir());
+        delete_account_in(&store, &root, &saved.id, &[]).unwrap();
+        assert!(load(&store).find(&saved.id).is_none());
+    }
+
+    /// Review: settings keys that run commands, `BASH_ENV`, and a Settings item named `env`
+    /// (it would bypass the env checks, then be overwritten by the account's own `env`).
+    #[test]
+    fn command_keys_and_settings_env_are_blocked() {
+        for key in ["awsAuthRefresh", "awsCredentialExport", "otelHeadersHelper", "apiKeyHelper"] {
+            assert_eq!(blocked(key), Some("permissions"), "{key}");
+        }
+        assert_eq!(blocked("BASH_ENV"), Some("process"));
+        let settings = |key: &str| ConfigItem { key: key.into(), value: Some("{}".into()), secret: false, target: Target::Settings };
+        assert!(blocked_item(&settings("env")).is_some());
+        assert!(blocked_item(&settings("env.NODE_OPTIONS")).is_some());
+        assert!(blocked_item(&settings("environment")).is_none());
+        assert!(blocked_item(&item("ANTHROPIC_MODEL", Some("x"), false)).is_none());
+        let (store, root) = (Store::open_in_memory().unwrap(), root());
+        let mut acc = gateway("");
+        acc.items.push(settings("env.PATH"));
+        acc.items.push(settings("awsAuthRefresh"));
+        acc.items.push(item("BASH_ENV", Some("/tmp/x"), false));
+        let saved = save_account_in(&store, &root, acc, BTreeMap::new()).unwrap();
+        let keys: Vec<&str> = saved.items.iter().map(|i| i.key.as_str()).collect();
+        assert_eq!(keys, ["ANTHROPIC_BASE_URL", "ANTHROPIC_AUTH_TOKEN"]);
     }
 
     #[test]

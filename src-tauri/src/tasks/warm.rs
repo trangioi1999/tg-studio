@@ -25,6 +25,9 @@ pub struct WarmKey {
     pub bridge: bool,
     /// The account the session runs as (`accounts::DEFAULT` or an id).
     pub account: String,
+    /// `Launch::fingerprint`: an edit of the account (items, secrets) or of the proxy makes
+    /// a session opened before it unfit.
+    pub launch: u64,
 }
 
 /// The user's MCP servers a task session gets, without tg-bridge.
@@ -33,11 +36,11 @@ pub fn user_servers(store: &Store) -> Vec<McpServer> {
 }
 
 /// The key for these servers: `warm_task` opens with the very list it keyed on.
-pub fn key_of(agent: AgentKind, cwd: &Path, servers: &[McpServer], bridge: bool, account: &str) -> WarmKey {
-    WarmKey { agent, cwd: cwd.to_path_buf(), servers: serde_json::to_string(servers).unwrap_or_default(), bridge, account: account.to_string() }
+pub fn key_of(agent: AgentKind, cwd: &Path, servers: &[McpServer], bridge: bool, account: &crate::accounts::launch::Launch) -> WarmKey {
+    WarmKey { agent, cwd: cwd.to_path_buf(), servers: serde_json::to_string(servers).unwrap_or_default(), bridge, account: account.account.clone(), launch: account.fingerprint }
 }
 
-pub fn key_for(store: &Store, agent: AgentKind, cwd: &Path, account: &str) -> WarmKey {
+pub fn key_for(store: &Store, agent: AgentKind, cwd: &Path, account: &crate::accounts::launch::Launch) -> WarmKey {
     key_of(agent, cwd, &user_servers(store), crate::tasks::bridge_env::bridge_enabled(store), account)
 }
 
@@ -137,6 +140,12 @@ impl WarmPool {
         if warm.alive() { Some(warm) } else { warm.close_later(); None }
     }
 
+    /// Closes the waiting session of this account (it is being deleted).
+    pub fn discard_account(&self, account: &str) {
+        let mut slot = self.entry.lock().unwrap();
+        if slot.as_ref().is_some_and(|e| e.key.account == account) { Self::discard(slot.take().unwrap()); }
+    }
+
     fn expire(&self, generation: u64) {
         let mut slot = self.entry.lock().unwrap();
         if slot.as_ref().is_some_and(|e| e.generation == generation) { Self::discard(slot.take().unwrap()); }
@@ -159,6 +168,8 @@ impl WarmPool {
 /// where `claude -p`'s MCP config file goes.
 async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, private: &Path, account: crate::accounts::launch::Launch) -> Result<Warm, String> {
     let native = crate::tasks::uses_native(key.agent);
+    // `start_task` refuses it too; no session is opened for nothing.
+    crate::tasks::acp_account(native, &account)?;
     let mut notes = Vec::new();
     // `claude -p` takes servers and tg-bridge at launch, and asks (Hỏi trước) until its run sets the mode.
     let mut launch = if native {
@@ -230,7 +241,7 @@ pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Op
     let (servers, bridge) = { let store = app.state::<Store>(); (user_servers(&store), crate::tasks::bridge_env::bridge_enabled(&store)) };
     let private = crate::tasks::private_dir(&app);
     let launch = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref(), &private)?;
-    let key = key_of(agent, &cwd, &servers, bridge, &launch.account);
+    let key = key_of(agent, &cwd, &servers, bridge, &launch);
     let Some((generation, mut guard)) = app.state::<WarmPool>().install(&key) else { return Ok(()) };
     let hub = app.state::<Arc<BridgeHub>>().inner().clone();
     tauri::async_runtime::spawn(async move {
@@ -250,7 +261,7 @@ pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Op
 pub(super) mod tests {
     use super::*;
 
-    fn key(agent: AgentKind) -> WarmKey { WarmKey { agent, cwd: std::env::temp_dir(), servers: "[]".into(), bridge: false, account: crate::accounts::DEFAULT.into() } }
+    fn key(agent: AgentKind) -> WarmKey { WarmKey { agent, cwd: std::env::temp_dir(), servers: "[]".into(), bridge: false, account: crate::accounts::DEFAULT.into(), launch: 0 } }
 
     /// A warm session over the fake agent, with a long-lived stand-in process.
     pub(in crate::tasks) fn warm() -> Warm {
@@ -310,6 +321,18 @@ pub(super) mod tests {
         assert!(pool.take(&key(AgentKind::Claude)).await.is_none());
     }
 
+    /// Deleting an account closes the session warmed for it, and only that one.
+    #[tokio::test]
+    async fn deleting_an_account_discards_its_warm_session() {
+        let pool = WarmPool::default();
+        let acc = WarmKey { account: "0123456789abcdef0123456789abcdef".into(), ..key(AgentKind::Claude) };
+        entry(&pool, acc.clone(), 1, Some(warm()));
+        pool.discard_account("ffffffffffffffffffffffffffffffff");
+        assert!(pool.entry.lock().unwrap().is_some(), "tài khoản khác thì giữ");
+        pool.discard_account(&acc.account);
+        assert!(pool.entry.lock().unwrap().is_none());
+    }
+
     #[tokio::test]
     async fn only_the_same_generation_expires() {
         let pool = WarmPool::default();
@@ -357,6 +380,28 @@ pub(super) mod tests {
         let base = key(AgentKind::Claude);
         assert_eq!(base.account, crate::accounts::DEFAULT);
         assert_ne!(base, WarmKey { account: "0123456789abcdef0123456789abcdef".into(), ..base.clone() });
-        assert_eq!(key_of(AgentKind::Claude, &base.cwd, &[], false, "x").account, "x");
+        let launch = crate::accounts::launch::Launch { account: "x".into(), ..Default::default() };
+        assert_eq!(key_of(AgentKind::Claude, &base.cwd, &[], false, &launch).account, "x");
+    }
+
+    /// Review: a session warmed before the account or the proxy was edited is not handed to
+    /// a run started after the edit.
+    #[test]
+    fn warm_key_changes_after_account_or_proxy_edit() {
+        use crate::accounts::{launch::launch_in, Account, AccountKind, AccountsState, ConfigItem, Target};
+        let id = "abcdefabcdefabcdefabcdefabcdef07";
+        let root = std::env::temp_dir().join(format!("tg-warm-acc-{}", uuid::Uuid::new_v4()));
+        let item = |v: &str| ConfigItem { key: "ANTHROPIC_BASE_URL".into(), value: Some(v.into()), secret: false, target: Target::Env };
+        let state = |v: &str| AccountsState { accounts: vec![Account { id: id.into(), agent: AgentKind::Claude, name: "gw".into(), kind: AccountKind::Gateway, items: vec![item(v)], via_gateway: None, created_at: 0 }], ..Default::default() };
+        let off = crate::system::proxy::ProxyEnv::off();
+        let key = |state: &AccountsState, proxy: &crate::system::proxy::ProxyEnv| {
+            let launch = launch_in(state, &root, AgentKind::Claude, id, proxy, Some(&root)).unwrap();
+            key_of(AgentKind::Claude, &std::env::temp_dir(), &[], false, &launch)
+        };
+        let before = key(&state("https://gw"), &off);
+        assert_eq!(before, key(&state("https://gw"), &off));
+        assert_ne!(before, key(&state("https://gw2"), &off), "sửa tài khoản thì không dùng phiên mở sẵn cũ");
+        let proxy = crate::system::proxy::build(&crate::system::proxy::ProxySettings { mode: crate::system::proxy::ProxyMode::Manual, url: "http://p:1".into(), ..Default::default() }, None, None).unwrap();
+        assert_ne!(before, key(&state("https://gw"), &proxy), "đổi proxy thì không dùng phiên mở sẵn cũ");
     }
 }

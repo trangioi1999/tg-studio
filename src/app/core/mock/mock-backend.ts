@@ -637,7 +637,7 @@ export class MockBackend extends AgentBackend {
     active: { claude: 'c0ffee00c0ffee00c0ffee00c0ffee01' },
   };
   private readonly accountSecrets = new Map<string, string>([['c0ffee00c0ffee00c0ffee00c0ffee02/ANTHROPIC_AUTH_TOKEN', 'tgw_9f2c_mock_e81a'], ['c0ffee00c0ffee00c0ffee00c0ffee01/cc-token', 'cc_mock_token']]);
-  private proxy: ProxySettings = { mode: 'off', url: '', username: '', noProxy: '', agents: ['claude', 'codex', 'gemini', 'kiro'], hasPassword: false };
+  private proxy: ProxySettings = { mode: 'off', url: '', username: '', noProxy: '', agents: ['claude', 'codex', 'gemini', 'kiro'], hasPassword: false, systemSupported: true };
 
   async listAccounts(): Promise<AccountsState> { return structuredClone(this.accounts); }
 
@@ -706,7 +706,7 @@ export class MockBackend extends AgentBackend {
 
   async saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings> {
     if (settings.mode === 'manual' && !/^(https?|socks5h?):\/\/\S+$/i.test(settings.url.trim())) throw appError('proxy.invalidUrl', 'Địa chỉ proxy không hợp lệ: {url}', { url: settings.url });
-    this.proxy = { ...settings, hasPassword: password === undefined ? this.proxy.hasPassword : password !== '' };
+    this.proxy = { ...settings, hasPassword: password === undefined ? this.proxy.hasPassword : password !== '', systemSupported: true };
     return structuredClone(this.proxy);
   }
 

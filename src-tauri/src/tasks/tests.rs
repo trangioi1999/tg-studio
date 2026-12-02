@@ -1627,14 +1627,15 @@ async fn child_warm_session(bridge_on: bool) {
     let store = Store::open_in_memory().unwrap();
     let agent = AgentKind::Codex;
     store.set_setting("bridge", &json!({"enabled": bridge_on}).to_string()).unwrap();
-    let key = warm::key_for(&store, agent, &cwd, crate::accounts::DEFAULT);
+    let launch = crate::accounts::launch::Launch { account: crate::accounts::DEFAULT.into(), ..Default::default() };
+    let key = warm::key_for(&store, agent, &cwd, &launch);
     for snapshot in [Some("snapshot".into()), None] {
         let pool = warm::WarmPool::default();
         let ready = warm::tests::warm();
         let slot = warm::tests::entry(&pool, key.clone(), 1, Some(ready));
         let place = place_for(agent, Approval::Auto, None, None, Some(snapshot)).unwrap();
         let command = Cmd::from((PathBuf::from("unused-adapter"), vec![]));
-        let adapter = select_adapter(&store, &pool, agent, &place, Ok(cwd.clone()), true, true, command, crate::accounts::DEFAULT).await;
+        let adapter = select_adapter(&store, &pool, agent, &place, Ok(cwd.clone()), true, true, command, &launch).await;
         if place == Place::Direct && !bridge_on {
             let Adapter::Warm(ready, _) = adapter else { panic!("agent con direct phải dùng phiên mở sẵn"); };
             assert!(slot.lock().await.is_none());
@@ -1674,4 +1675,85 @@ async fn child_task_env_rejects_handoff_and_delegate_family() {
         assert_eq!(result.unwrap_err(), "Agent được giao việc không giao tiếp cho agent khác được.", "{tool}");
     }
     assert!(sink.0.lock().unwrap().is_empty());
+}
+
+/// An account with a `--settings` file (a gateway), for the account tests below.
+fn gateway_launch(id: &str) -> crate::accounts::launch::Launch {
+    use crate::accounts::{launch::launch_in, Account, AccountKind, AccountsState, ConfigItem, Target};
+    let root = std::env::temp_dir().join(format!("tg-task-acc-{}", uuid::Uuid::new_v4()));
+    let items = vec![ConfigItem { key: "ANTHROPIC_BASE_URL".into(), value: Some("https://gw.example".into()), secret: false, target: Target::Env }];
+    let state = AccountsState { accounts: vec![Account { id: id.into(), agent: AgentKind::Claude, name: "gw".into(), kind: AccountKind::Gateway, items, via_gateway: None, created_at: 0 }], ..Default::default() };
+    launch_in(&state, &root, AgentKind::Claude, id, &crate::system::proxy::ProxyEnv::off(), Some(&root)).unwrap()
+}
+
+/// Review: with `TG_CLAUDE_ACP=1` claude-agent-acp gets no `--settings`; a gateway account
+/// would silently run as the plain login, so it is refused.
+#[test]
+fn acp_path_refuses_account_settings() {
+    let gateway = gateway_launch("abcdefabcdefabcdefabcdefabcdef08");
+    assert!(gateway.settings.is_some());
+    assert_eq!(acp_account(false, &gateway).unwrap_err().code, "accounts.acpNoSettings");
+    assert!(acp_account(true, &gateway).is_ok(), "claude -p nhận --settings");
+    assert!(acp_account(false, &crate::accounts::launch::Launch::default()).is_ok());
+}
+
+/// Review: both start paths (task and headless Chỉ hỏi) tell the user when the account is
+/// gone or a secret is missing.
+#[test]
+fn launch_notes_name_fallback_and_missing_secrets() {
+    let mut launch = crate::accounts::launch::Launch { fallback: true, ..Default::default() };
+    let codes: Vec<&str> = launch_notes(&launch).into_iter().map(|n| n.code).collect();
+    assert_eq!(codes, ["accounts.noteFallbackDefault"]);
+    launch.fallback = false;
+    launch.missing = vec!["ANTHROPIC_AUTH_TOKEN".into()];
+    let notes = launch_notes(&launch);
+    assert_eq!(notes[0].code, "accounts.noteSecretMissing");
+    assert!(notes[0].message.contains("ANTHROPIC_AUTH_TOKEN"));
+    assert!(launch_notes(&crate::accounts::launch::Launch::default()).is_empty());
+}
+
+/// Review: a continued run keeps the account it ran as (its session lives in that folder)
+/// unless the UI names one.
+#[test]
+fn continued_run_keeps_its_account() {
+    assert_eq!(chosen_account(None, Some("run-acc")), Some("run-acc"));
+    assert_eq!(chosen_account(Some("asked"), Some("run-acc")), Some("asked"));
+    assert_eq!(chosen_account(None, None), None);
+}
+
+/// Review: the adapter process gets the account's variables and loses the ones it must not see.
+#[cfg(unix)]
+#[tokio::test]
+async fn spawn_adapter_applies_account_env_and_unset() {
+    assert!(std::env::var_os("HOME").is_some());
+    let command = Cmd {
+        program: PathBuf::from("/bin/sh"),
+        args: vec!["-c".into(), r#"printf '%s|%s' "$TG_ACCOUNT_PROBE" "${HOME-gone}""#.into()],
+        env: vec![("TG_ACCOUNT_PROBE".into(), "acc-1".into())],
+        unset: vec!["HOME".into()],
+    };
+    let child = spawn_adapter(&command, &std::env::temp_dir()).unwrap();
+    let output = child.wait_with_output().await.unwrap();
+    assert_eq!(String::from_utf8_lossy(&output.stdout), "acc-1|gone");
+}
+
+/// Review: the account's `--settings` file outlives the start (Claude may read it again, an
+/// MCP server it restarts too) and goes away with the run.
+#[test]
+fn settings_file_lives_as_long_as_the_run() {
+    let launch = gateway_launch("abcdefabcdefabcdefabcdefabcdef09");
+    let path = launch.settings.as_ref().unwrap().path().to_path_buf();
+    let command = native_command(Approval::Ask, None, None, &SessionPrefs::default(), &launch);
+    let keep = RunFiles { mcp: None, account: launch, warm_account: None };
+    drop(command);
+    assert!(path.exists(), "tệp phải còn khi run còn chạy");
+    drop(keep);
+    assert!(!path.exists(), "run xong thì xoá tệp");
+    // A warm session's launch is handed over the same way.
+    let warm = gateway_launch("abcdefabcdefabcdefabcdefabcdef0a");
+    let path = warm.settings.as_ref().unwrap().path().to_path_buf();
+    let keep = RunFiles { mcp: None, account: Default::default(), warm_account: Some(warm) };
+    assert!(path.exists());
+    drop(keep);
+    assert!(!path.exists());
 }
