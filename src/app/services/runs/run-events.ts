@@ -246,6 +246,7 @@ export function reattach(saved: Run, live: Run): Run {
     lastMessage: live.lastMessage || saved.lastMessage,
     group: saved.group ?? live.group,
     parent: saved.parent ?? live.parent,
+    account: saved.account ?? live.account,
     delegations: live.delegations ?? saved.delegations,
     waits: live.waits,
     plan: live.plan,

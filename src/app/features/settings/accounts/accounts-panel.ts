@@ -3,13 +3,11 @@ import { AgentBackend } from '../../../core/backend';
 import { Account, AgentId, LimitWindow } from '../../../core/protocol';
 import { I18nKey, t } from '../../../i18n/translate';
 import { AGENT_META } from '../../../services/agents/agent-meta';
-import { AccountsService, DEFAULT_ACCOUNT, accountKey } from '../../../services/agents/accounts.service';
+import { ACCOUNT_AGENTS, AccountsService, DEFAULT_ACCOUNT, accountKey } from '../../../services/agents/accounts.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { errorText } from '../../../shared/utils/errors';
 import { AccountDialog } from './account-dialog';
 
-/** The agents that can have several accounts in this version. */
-export const ACCOUNT_AGENTS: AgentId[] = ['claude', 'codex'];
 const WINDOWS = ['five_hour', 'seven_day', 'monthly'];
 
 /** Cài đặt › Tài khoản: each agent's accounts, the one in use, sign-in and gateways. */

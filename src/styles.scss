@@ -1717,3 +1717,8 @@ tg-accounts-panel, tg-account-dialog { display: contents; }
   .ac-meters { grid-column: 2 / -1; grid-row: 2; }
   .ac-paste { grid-template-columns: minmax(0, 1fr); }
 }
+.ac-ini.sm { width: 20px; height: 20px; font-size: 10px; flex: none; }
+.ac-ini.xs { width: 14px; height: 14px; font-size: 8px; flex: none; background: var(--accent); color: var(--accent-ink); }
+.ac-chip { display: inline-flex; align-items: center; gap: 5px; padding: 1px 8px 1px 3px; border: 1px solid var(--line-strong); border-radius: var(--r-full); font-size: var(--fs-xs); color: var(--text-2); }
+.cx-accounts { display: flex; flex-direction: column; gap: 2px; padding-bottom: 6px; margin-bottom: 6px; border-bottom: 1px solid var(--line); }
+.cx-route { padding: 6px 8px 2px; font-size: var(--fs-xs); color: var(--muted); }

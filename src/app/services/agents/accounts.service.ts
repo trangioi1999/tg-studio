@@ -6,6 +6,9 @@ import { t } from '../../i18n/translate';
 /** The agent's own configuration (`~/.claude`, `~/.codex`): no folder, no variables. */
 export const DEFAULT_ACCOUNT = 'default';
 
+/** The agents that can have several accounts in this version. */
+export const ACCOUNT_AGENTS: AgentId[] = ['claude', 'codex'];
+
 /** How the core names the default account of an agent in `account_info`/`account_usage`. */
 export const accountKey = (agent: AgentId, id: string) => (id === DEFAULT_ACCOUNT ? `default:${agent}` : id);
 

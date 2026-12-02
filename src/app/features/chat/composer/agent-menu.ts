@@ -2,7 +2,7 @@ import { Component, computed, inject } from '@angular/core';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { ChatState } from '../chat.state';
-import { t } from '../../../i18n/translate';
+import { t, tryT } from '../../../i18n/translate';
 
 /** Who works: one agent and its model and effort, several agents to compare, or pipeline steps. */
 @Component({
@@ -63,7 +63,20 @@ import { t } from '../../../i18n/translate';
               }
               @default {
                 @if (chat.agent(); as a) {
-                  <div class="pop-title">{{ t('chat.agent.modelOf', { agent: meta[a].name }) }}</div>
+                  @if (chat.accountAgents.includes(a)) {
+                    <div class="cx-accounts">
+                      <div class="pop-title">{{ t('chat.agent.accountsOf', { agent: meta[a].name }) }}</div>
+                      @for (acc of chat.accounts.of(a); track acc.id) {
+                        <button class="opt" [class.on]="chat.accounts.active(a) === acc.id" (click)="chat.pickAccount(a, acc.id)">
+                          <span class="ac-ini sm" [class.gw]="acc.kind === 'gateway'" aria-hidden="true">{{ acc.id === 'default' ? '·' : acc.name.trim().charAt(0).toUpperCase() }}</span>
+                          <span class="grow ellipsis"><span class="ac-opt-name">{{ acc.name }}</span> <span class="dim">{{ chat.accountNote(acc) }}</span></span>
+                          @if (chat.accounts.active(a) === acc.id) { <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg> }
+                        </button>
+                      }
+                      <button class="opt" (click)="chat.openAccounts()"><span class="grow dim">{{ t('chat.agent.manageAccounts') }}</span></button>
+                    </div>
+                  }
+                  <div class="pop-title">{{ chat.gateway(a) ? t('chat.agent.modelVia', { name: chat.gateway(a)!.name }) : t('chat.agent.modelOf', { agent: meta[a].name }) }}</div>
                   @switch (chat.optionsState(a)) {
                     @case ('loading') { <p class="pop-note"><span class="spin"></span> {{ t('chat.agent.asking', { agent: meta[a].name }) }}</p> }
                     @case ('error') {
@@ -72,6 +85,17 @@ import { t } from '../../../i18n/translate';
                     }
                     @case ('none') { <p class="pop-note">{{ t('chat.agent.noModels', { agent: meta[a].name }) }}</p> }
                     @default {
+                      @if (chat.gateway(a)) {
+                        @for (g of chat.gatewayGroups(a); track g.route) {
+                          <div class="cx-route" [attr.data-route]="g.route">{{ routeLabel(g.route) }}</div>
+                          @for (m of g.models; track m.id) {
+                            <button class="opt" [class.on]="chat.currentModel(a) === m.id" (click)="chat.agents.setPref(a, { model: m.id, effort: null })">
+                              <span class="grow mono ellipsis">{{ m.id }}</span>
+                              @if (chat.currentModel(a) === m.id) { <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg> }
+                            </button>
+                          }
+                        }
+                      } @else {
                       @for (o of chat.modelOptions(a); track o.value) {
                         <button class="opt" [class.on]="chat.currentModel(a) === o.value" (click)="chat.agents.setPref(a, { model: o.value, effort: null })">
                           <span class="grow">{{ o.name }}</span>
@@ -90,6 +114,7 @@ import { t } from '../../../i18n/translate';
                           </div>
                         </div>
                       }
+                      }
                     }
                   }
                 }
@@ -104,6 +129,7 @@ export class AgentMenu {
   protected readonly t = t;
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
+  protected routeLabel(route: string): string { return tryT(`accounts.route.${route}`) ?? route; }
   /** "Claude Code, Opus 5.5": the tooltip and the label of the icon. */
   protected readonly tip = computed(() => {
     const chat = this.chat;

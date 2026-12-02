@@ -76,6 +76,8 @@ export interface Run {
   proposal?: string | null;
   /** The run that delegated this one (tg-bridge `delegate`): it shows nested in the parent. */
   parent?: string | null;
+  /** The account it ran as (`accounts`); null/undefined: the agent's default. */
+  account?: string | null;
   /** What this run delegated, as tg-bridge reported it. Live runs only. */
   delegations?: Delegation[];
 }

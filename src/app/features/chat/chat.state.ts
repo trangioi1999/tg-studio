@@ -2,9 +2,10 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { AgentBackend } from '../../core/backend';
-import { AgentCommand, AgentId, Approval, ConfigChoice, GitPlan, Place } from '../../core/protocol';
+import { Account, AgentCommand, AgentId, Approval, ConfigChoice, GatewayModel, GitPlan, Place } from '../../core/protocol';
 import { DEFAULT_TEMPLATES, PipelineService, PipelineStep } from '../../services/runs/pipeline.service';
 import { Run, canSwitchLive, recapOf } from '../../services/runs/run';
+import { ACCOUNT_AGENTS, AccountsService, DEFAULT_ACCOUNT } from '../../services/agents/accounts.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { ThreadsService } from '../../services/runs/threads.service';
 import { errorCode, errorText } from '../../shared/utils/errors';
@@ -13,6 +14,7 @@ import { WorkspaceService } from '../../services/workspace.service';
 import { AttachmentsService, DraftAttachment } from '../../services/app/attachments.service';
 import { CommandGroup, GROUP_KEY, commandQuery, filterCommands, insertCommand } from './composer/commands';
 import { t, tryT } from '../../i18n/translate';
+import { UiService } from '../../services/app/ui.service';
 
 type Mode = 'task' | 'parallel' | 'pipeline' | 'read';
 
@@ -31,6 +33,8 @@ const LONG_CONVERSATION = 40_000;
 export class ChatState {
   readonly runs = inject(RunsService);
   readonly agents = inject(AgentsService);
+  readonly accounts = inject(AccountsService);
+  private readonly ui = inject(UiService);
   private readonly pipelines = inject(PipelineService);
   private readonly budget = inject(BudgetService);
   readonly workspace = inject(WorkspaceService);
@@ -259,7 +263,73 @@ export class ChatState {
     }
   }
 
+  /** Agents that can have several accounts. */
+  readonly accountAgents = ACCOUNT_AGENTS;
+  /** The models of each gateway account, read from the gateway once. */
+  readonly gatewayModels = signal<Record<string, GatewayModel[] | 'loading' | 'error'>>({});
+
+  /** The account new messages of this agent run as, when it goes through a gateway. */
+  gateway(a: AgentId): Account | null {
+    const account = this.accounts.current(a);
+    return account?.kind === 'gateway' ? account : null;
+  }
+
+  /** New messages use the agent's account in use; a switch keeps the conversation with a recap. */
+  async pickAccount(a: AgentId, id: string): Promise<void> {
+    const before = this.accounts.current(a)?.kind ?? 'subscription';
+    await this.accounts.use(a, id);
+    const after = this.accounts.current(a)?.kind ?? 'subscription';
+    // A gateway lists other models: a pick made for the other kind no longer applies.
+    if ((before === 'gateway') !== (after === 'gateway')) this.agents.setPref(a, { model: null, effort: null });
+    this.loadGateway(a);
+  }
+
+  openAccounts(): void {
+    this.menu.set(null);
+    this.ui.openSettings('accounts');
+  }
+
+  private loadGateway(a: AgentId): void {
+    const g = this.gateway(a);
+    if (!g || this.gatewayModels()[g.id] === 'loading' || Array.isArray(this.gatewayModels()[g.id])) return;
+    const url = g.items.find((i) => i.key === 'ANTHROPIC_BASE_URL')?.value ?? '';
+    this.gatewayModels.update((m) => ({ ...m, [g.id]: 'loading' }));
+    this.backend.gatewayModels(url, null, g.id)
+      .then((list) => this.gatewayModels.update((m) => ({ ...m, [g.id]: list })))
+      .catch(() => this.gatewayModels.update((m) => ({ ...m, [g.id]: 'error' })));
+  }
+
+  /** A gateway's models by route (Kiro, Claude API, OpenRouter…), in the gateway's order. */
+  gatewayGroups(a: AgentId): { route: string; models: GatewayModel[] }[] {
+    const g = this.gateway(a);
+    const list = g ? this.gatewayModels()[g.id] : null;
+    if (!Array.isArray(list)) return [];
+    const groups: { route: string; models: GatewayModel[] }[] = [];
+    for (const m of list) {
+      const group = groups.find((x) => x.route === m.route);
+      if (group) group.models.push(m); else groups.push({ route: m.route, models: [m] });
+    }
+    return groups;
+  }
+
+  /** What the agent's account says next to its name in the menu. */
+  accountNote(account: Account): string {
+    if (account.kind === 'gateway') return t('accounts.kind.gateway');
+    if (account.kind === 'apiKey') return t('accounts.kind.apiKey');
+    return account.viaGateway?.enabled ? 'cc-gateway' : '';
+  }
+
+  /** The run continues in its session only with the account it ran as. */
+  sameAccount(run: Run, a: AgentId): boolean {
+    return (run.account ?? DEFAULT_ACCOUNT) === this.accounts.active(a);
+  }
+
   optionsState(a: AgentId): 'loading' | 'error' | 'none' | 'ok' {
+    if (this.gateway(a)) {
+      this.loadGateway(a);
+      const g = this.gatewayModels()[this.gateway(a)!.id];
+      return g === undefined || g === 'loading' ? 'loading' : g === 'error' ? 'error' : g.length ? 'ok' : 'none';
+    }
     const o = this.agents.options()[a];
     if (o === 'loading' || o === undefined) return 'loading';
     if (o === 'error') return 'error';
@@ -267,6 +337,12 @@ export class ChatState {
   }
 
   retryOptions(a: AgentId): void {
+    const g = this.gateway(a);
+    if (g) {
+      this.gatewayModels.update(({ [g.id]: _, ...rest }) => rest);
+      this.loadGateway(a);
+      return;
+    }
     void this.agents.loadOptions(a, this.workspace.folder());
   }
 
@@ -281,6 +357,8 @@ export class ChatState {
   }
 
   currentModel(a: AgentId): string {
+    const g = this.gateway(a);
+    if (g) return this.agents.prefs()[a]?.model ?? g.items.find((i) => i.key === 'ANTHROPIC_MODEL')?.value ?? '';
     const o = this.agents.options()[a];
     return this.agents.prefs()[a]?.model ?? (o && typeof o === 'object' ? (o.model?.current ?? '') : '');
   }
@@ -603,7 +681,10 @@ export class ChatState {
         const thread = current?.thread;
         const recap = current ? recapOf(current) : undefined;
         const scope = current ? current.scope : this.threads.draftScope();
-        const liveSession = current?.task && current.agent === agent && current.status === 'idle';
+        const account = this.accountAgents.includes(agent) ? this.accounts.active(agent) : null;
+        // Another account cannot continue this session: a new one gets the recap.
+        const switchedAccount = !!current && current.agent === agent && !!account && !this.sameAccount(current, agent);
+        const liveSession = current?.task && current.agent === agent && current.status === 'idle' && !switchedAccount;
         const sameMode = (current?.perm === 'read') === (perm === 'read') && (perm === 'read' || current?.perm === perm);
         let live = !!liveSession && (sameMode || canSwitchLive(current!, approval));
         if (live && !sameMode) {
@@ -622,19 +703,19 @@ export class ChatState {
           } catch (e) {
             // The process may have closed before its exit reached the UI: resume its session.
             if (!(perm === 'read' && agent === 'claude' && errorCode(e) === 'task.sessionClosed')) throw e;
-            await this.runs.start(agent, text, cwd, thread, current!.id, scope, null, this.claudeInPlace());
+            await this.runs.start(agent, text, cwd, thread, current!.id, scope, null, this.claudeInPlace(), account);
           }
         } else if (perm === 'read' && !this.readViaAcp()) {
           // Read-only CLI run on the real folder (Claude: a session in plan mode); the core
           // resumes this agent's CLI session.
-          const fresh = this.resumeMode() === 'fresh';
+          const fresh = this.resumeMode() === 'fresh' || switchedAccount;
           const resumable = !fresh && current && current.agent === agent && current.status !== 'running' && (this.readAsTask(agent) ? current.task && current.perm === 'read' : !current.task) ? current : null;
-          await this.runs.start(agent, text, cwd, thread, resumable?.id ?? null, scope, resumable || !current ? null : (recap ?? null), this.claudeInPlace());
+          await this.runs.start(agent, text, cwd, thread, resumable?.id ?? null, scope, resumable || !current ? null : (recap ?? null), this.claudeInPlace(), account);
           this.noteNewSession(current);
         } else {
           // A code task (or an ACP question). An earlier code task's draft or folder is reused.
           const reuse = current?.task && current.perm !== 'read' && perm !== 'read' ? current.id : undefined;
-          await this.runs.startTask(agent, text, cwd, { reuse, recap, thread, scope, place, base, approval, fresh: this.resumeMode() === 'fresh', compact: this.resumeMode() === 'compact' });
+          await this.runs.startTask(agent, text, cwd, { reuse, recap, thread, scope, place, base, approval, fresh: this.resumeMode() === 'fresh' || switchedAccount, compact: this.resumeMode() === 'compact' && !switchedAccount, account: account ?? undefined });
           this.noteNewSession(current);
         }
       }
