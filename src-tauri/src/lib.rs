@@ -3,6 +3,7 @@
 
 #[macro_use]
 mod error;
+mod accounts;
 mod acp;
 mod agents;
 pub mod integrations;
@@ -67,6 +68,7 @@ pub fn run() {
             if let Ok(dir) = app.path().app_data_dir() {
                 system::attachments::init(dir.join("attachments"));
                 system::backgrounds::init(dir.join("backgrounds"));
+                accounts::init(dir.join("accounts"));
             }
             app.manage(open_store(path));
             // Windows and Linux draw the app's own title bar (window buttons included);
@@ -85,6 +87,11 @@ pub fn run() {
             system::backgrounds::list_backgrounds,
             system::backgrounds::read_background,
             system::backgrounds::delete_background,
+            accounts::list_accounts,
+            accounts::save_account,
+            accounts::delete_account,
+            accounts::set_active_account,
+            accounts::reveal_account_secret,
             system::terminal::terminal_open,
             system::terminal::terminal_write,
             system::terminal::terminal_resize,
