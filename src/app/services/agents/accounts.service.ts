@@ -1,0 +1,85 @@
+import { Injectable, inject, signal } from '@angular/core';
+import { AgentBackend } from '../../core/backend';
+import { Account, AccountInfo, AccountsState, AgentId, LimitWindow } from '../../core/protocol';
+import { t } from '../../i18n/translate';
+
+/** The agent's own configuration (`~/.claude`, `~/.codex`): no folder, no variables. */
+export const DEFAULT_ACCOUNT = 'default';
+
+/** How the core names the default account of an agent in `account_info`/`account_usage`. */
+export const accountKey = (agent: AgentId, id: string) => (id === DEFAULT_ACCOUNT ? `default:${agent}` : id);
+
+/**
+ * Several accounts per agent (Cài đặt › Tài khoản). The core keeps the list and the
+ * active one; secrets never reach this service except through `reveal`.
+ */
+@Injectable({ providedIn: 'root' })
+export class AccountsService {
+  private readonly backend = inject(AgentBackend);
+  readonly state = signal<AccountsState>({ accounts: [], active: {} });
+  /** Who is signed in, by account id (the default one by `default:<agent>`). */
+  readonly info = signal<Record<string, AccountInfo>>({});
+  readonly usage = signal<Record<string, LimitWindow[] | null>>({});
+
+  async refresh(): Promise<void> {
+    try { this.state.set(await this.backend.listAccounts()); } catch { /* Keeps the last list. */ }
+  }
+
+  private defaultOf(agent: AgentId): Account {
+    return { id: DEFAULT_ACCOUNT, agent, name: t('accounts.default'), kind: 'subscription', items: [], viaGateway: null, createdAt: 0 };
+  }
+
+  /** The agent's accounts, the default one first. */
+  of(agent: AgentId): Account[] {
+    return [this.defaultOf(agent), ...this.state().accounts.filter((a) => a.agent === agent)];
+  }
+
+  active(agent: AgentId): string {
+    const id = this.state().active[agent];
+    return id && this.state().accounts.some((a) => a.id === id) ? id : DEFAULT_ACCOUNT;
+  }
+
+  /** The account new sessions of this agent run as; null: the default one. */
+  current(agent: AgentId): Account | null {
+    return this.state().accounts.find((a) => a.id === this.active(agent)) ?? null;
+  }
+
+  label(agent: AgentId, id: string | null | undefined): string {
+    return this.state().accounts.find((a) => a.id === id && a.agent === agent)?.name ?? t('accounts.default');
+  }
+
+  async use(agent: AgentId, id: string): Promise<void> {
+    this.state.set(await this.backend.setActiveAccount(agent, id));
+  }
+
+  async save(account: Account, secrets: Record<string, string>): Promise<Account> {
+    const saved = await this.backend.saveAccount(account, secrets);
+    await this.refresh();
+    return saved;
+  }
+
+  async remove(id: string): Promise<void> {
+    await this.backend.deleteAccount(id);
+    await this.refresh();
+  }
+
+  async refreshInfo(agent: AgentId, id: string): Promise<void> {
+    const key = accountKey(agent, id);
+    try {
+      const info = await this.backend.accountInfo(key);
+      this.info.update((all) => ({ ...all, [id === DEFAULT_ACCOUNT ? key : id]: info }));
+    } catch { /* The row shows no email. */ }
+  }
+
+  async refreshUsage(agent: AgentId, id: string): Promise<void> {
+    const key = accountKey(agent, id);
+    try {
+      const windows = await this.backend.accountUsage(key);
+      this.usage.update((all) => ({ ...all, [key]: windows }));
+    } catch { /* The row shows no meter. */ }
+  }
+
+  reveal(id: string, key: string): Promise<string> {
+    return this.backend.revealAccountSecret(id, key);
+  }
+}

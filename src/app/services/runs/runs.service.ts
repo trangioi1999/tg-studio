@@ -156,17 +156,17 @@ export class RunsService {
    * A Chỉ hỏi question. `inPlace`: the folder is a Git repo with a commit, so Claude can open
    * its code session there; elsewhere Claude answers through its CLI like the others.
    */
-  async start(agent: AgentId, prompt: string, cwd: string, thread: string = crypto.randomUUID(), resumeFrom: string | null = null, scope: string | null = null, recap: string | null = null, inPlace = true): Promise<void> {
+  async start(agent: AgentId, prompt: string, cwd: string, thread: string = crypto.randomUUID(), resumeFrom: string | null = null, scope: string | null = null, recap: string | null = null, inPlace = true, account: string | null = null): Promise<void> {
     // Claude's Chỉ hỏi is a session like any other, in the folder itself, so a later switch
     // to Hỏi trước needs no new session. The other agents answer through their CLI.
     if (agent === 'claude' && inPlace) {
       const previous = resumeFrom ? this.runs().find((r) => r.id === resumeFrom) : undefined;
-      await this.startTask(agent, prompt, cwd, { approval: 'deny', place: 'direct', thread, scope, recap: recap ?? undefined, reuse: previous?.task ? previous.id : undefined });
+      await this.startTask(agent, prompt, cwd, { approval: 'deny', place: 'direct', thread, scope, recap: recap ?? undefined, reuse: previous?.task ? previous.id : undefined, account: account ?? undefined });
       return;
     }
     // A question that joins a conversation another session started gets its summary first.
     const sent = recap ? `${recap}\n\n${prompt}` : prompt;
-    const id = await this.backend.start(agent, sent, cwd, thread, resumeFrom, scope, this.agents.prefsFor(agent));
+    const id = await this.backend.start(agent, sent, cwd, thread, resumeFrom, scope, this.agents.prefsFor(agent), account);
     const model = this.agents.modelLabel(agent);
     this.upsert(id, agent, (r) => ({ ...r, prompt, cwd, thread, project: cwd, scope, model, perm: 'read' }));
     this.selectedId.set(id);
@@ -176,11 +176,11 @@ export class RunsService {
    * A code task in its own worktree, or in `reuse`'s worktree for a later pipeline step.
    * `title` is what the UI shows when the prompt sent to the agent is long.
    */
-  async startTask(agent: AgentId, prompt: string, repo: string, opts: { reuse?: string; title?: string; singleTurn?: boolean; recap?: string; thread?: string; scope?: string | null; place?: Place; base?: string | null; approval?: Approval; fresh?: boolean; compact?: boolean } = {}): Promise<string> {
+  async startTask(agent: AgentId, prompt: string, repo: string, opts: { reuse?: string; title?: string; singleTurn?: boolean; recap?: string; thread?: string; scope?: string | null; place?: Place; base?: string | null; approval?: Approval; fresh?: boolean; compact?: boolean; account?: string } = {}): Promise<string> {
     const thread = opts.thread ?? crypto.randomUUID();
     const approval = opts.approval ?? 'ask';
     const place: Place = approval === 'deny' ? (agent === 'claude' ? 'direct' : 'draft') : opts.reuse ? (this.runs().find((r) => r.id === opts.reuse)?.place ?? 'draft') : (opts.place ?? 'draft');
-    const id = await this.backend.startTask(agent, prompt, repo, null, opts.reuse ?? null, opts.singleTurn ?? false, opts.recap ?? null, thread, opts.scope ?? null, this.agents.prefsFor(agent), opts.place ?? null, opts.base ?? null, approval, opts.fresh ?? false, opts.compact ?? false);
+    const id = await this.backend.startTask(agent, prompt, repo, null, opts.reuse ?? null, opts.singleTurn ?? false, opts.recap ?? null, thread, opts.scope ?? null, this.agents.prefsFor(agent), opts.place ?? null, opts.base ?? null, approval, opts.fresh ?? false, opts.compact ?? false, opts.account ?? null);
     const model = this.agents.modelLabel(agent);
     const perm = approval === 'deny' ? 'read' : approval;
     this.upsert(id, agent, (r) => ({ ...r, prompt: opts.title ?? prompt, cwd: repo, task: true, thread, project: repo, scope: opts.scope ?? null, model, perm, place }));
@@ -189,8 +189,8 @@ export class RunsService {
   }
 
   /** Opens a session ahead of the first message; a failure only costs the head start. */
-  warm(agent: AgentId, repo: string, scope: string | null): void {
-    this.backend.warmTask(agent, repo, scope).catch(() => {});
+  warm(agent: AgentId, repo: string, scope: string | null, account: string | null = null): void {
+    this.backend.warmTask(agent, repo, scope, account).catch(() => {});
   }
 
   /** The next message of the run's open session. */

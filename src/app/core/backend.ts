@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -27,11 +27,11 @@ export abstract class AgentBackend {
   abstract gitPlan(root: string): Promise<GitPlan>;
   /** Makes the folder a repository with a first commit, never including secrets. */
   abstract gitPrepare(root: string, name: string | null, email: string | null): Promise<Project>;
-  abstract start(agent: AgentId, prompt: string, cwd: string, thread?: string | null, resumeFrom?: string | null, scope?: string | null, prefs?: SessionPrefs | null): Promise<string>;
+  abstract start(agent: AgentId, prompt: string, cwd: string, thread?: string | null, resumeFrom?: string | null, scope?: string | null, prefs?: SessionPrefs | null, account?: string | null): Promise<string>;
   /** Opens a session without prompting to read the agent's model and effort choices. */
-  abstract agentOptions(agent: AgentId, cwd: string | null): Promise<AgentOptions>;
+  abstract agentOptions(agent: AgentId, cwd: string | null, account?: string | null): Promise<AgentOptions>;
   /** Skills and commands the agent offers in this folder; opens a session without a prompt (no tokens). */
-  abstract agentCommands(agent: AgentId, cwd: string | null): Promise<AgentCommand[]>;
+  abstract agentCommands(agent: AgentId, cwd: string | null, account?: string | null): Promise<AgentCommand[]>;
   /** Window buttons of the app's own title bar. */
   abstract windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
   /**
@@ -39,10 +39,10 @@ export abstract class AgentBackend {
    * after one turn (a pipeline step). `recap`: sent first unless the session can be reopened.
    */
   /** Opens the agent's session ahead of the first message of a new conversation in `repo`. */
-  abstract warmTask(agent: AgentId, repo: string, scope: string | null): Promise<void>;
+  abstract warmTask(agent: AgentId, repo: string, scope: string | null, account?: string | null): Promise<void>;
   /** `fresh`: keep `reuse`'s folder but open a new session told `recap`, instead of reloading the old one.
    * `compact`: reload it and compact it (Claude's `/compact`) before the prompt. */
-  abstract startTask(agent: AgentId, prompt: string, repo: string, group?: string | null, reuse?: string | null, singleTurn?: boolean, recap?: string | null, thread?: string | null, scope?: string | null, prefs?: SessionPrefs | null, place?: Place | null, base?: string | null, approval?: Approval | null, fresh?: boolean, compact?: boolean): Promise<string>;
+  abstract startTask(agent: AgentId, prompt: string, repo: string, group?: string | null, reuse?: string | null, singleTurn?: boolean, recap?: string | null, thread?: string | null, scope?: string | null, prefs?: SessionPrefs | null, place?: Place | null, base?: string | null, approval?: Approval | null, fresh?: boolean, compact?: boolean, account?: string | null): Promise<string>;
   /** Changes how an open code task answers permission requests. */
   abstract setApproval(runId: string, approval: Approval): Promise<void>;
   /** Local branches a draft can start from. */
@@ -103,6 +103,25 @@ export abstract class AgentBackend {
   /** The image's bytes; the caller wraps them in a `blob:` URL. */
   abstract readBackground(id: string): Promise<Blob>;
   abstract deleteBackground(id: string): Promise<void>;
+  abstract listAccounts(): Promise<AccountsState>;
+  /** `secrets`: values typed this time, by key; the rest stay as saved. */
+  abstract saveAccount(account: Account, secrets: Record<string, string>): Promise<Account>;
+  abstract deleteAccount(id: string): Promise<void>;
+  abstract setActiveAccount(agent: AgentId, id: string): Promise<AccountsState>;
+  abstract revealAccountSecret(id: string, key: string): Promise<string>;
+  /** `id`, or `default:<agent>` for the agent's own configuration. */
+  abstract accountInfo(id: string): Promise<AccountInfo>;
+  abstract accountUsage(id: string): Promise<LimitWindow[] | null>;
+  /** A terminal running the agent's login for this account (key `login:<id>`). */
+  abstract startLogin(id: string, cols: number, rows: number): Promise<TerminalInfo>;
+  abstract codexApiLogin(id: string, key: string): Promise<void>;
+  /** `~/.claude/settings.json` without the keys a paste drops. */
+  abstract importClaudeSettings(): Promise<string>;
+  abstract getProxy(): Promise<ProxySettings>;
+  /** `password`: undefined keeps the saved one, '' removes it. */
+  abstract saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings>;
+  abstract testConnection(agent: AgentId, account?: string | null): Promise<ConnTest>;
+  abstract gatewayModels(url: string, key?: string | null, account?: string | null): Promise<GatewayModel[]>;
   /** The newest published version; needs the network. */
   abstract latestVersion(): Promise<LatestVersion>;
   /** Stops a leftover child process that belongs to no live conversation. */
@@ -182,14 +201,14 @@ export class TauriBackend extends AgentBackend {
   gitPrepare(root: string, name: string | null, email: string | null) {
     return invoke<Project>('git_prepare', { root, name, email });
   }
-  start(agent: AgentId, prompt: string, cwd: string, thread: string | null = null, resumeFrom: string | null = null, scope: string | null = null, prefs: SessionPrefs | null = null) {
-    return invoke<string>('start_agent', { agent, prompt, cwd, thread, resumeFrom, scope, prefs });
+  start(agent: AgentId, prompt: string, cwd: string, thread: string | null = null, resumeFrom: string | null = null, scope: string | null = null, prefs: SessionPrefs | null = null, account: string | null = null) {
+    return invoke<string>('start_agent', { agent, prompt, cwd, thread, resumeFrom, scope, prefs, account });
   }
-  agentCommands(agent: AgentId, cwd: string | null) {
-    return invoke<AgentCommand[]>('agent_commands', { agent, cwd });
+  agentCommands(agent: AgentId, cwd: string | null, account: string | null = null) {
+    return invoke<AgentCommand[]>('agent_commands', { agent, cwd, account });
   }
-  agentOptions(agent: AgentId, cwd: string | null) {
-    return invoke<AgentOptions>('agent_options', { agent, cwd });
+  agentOptions(agent: AgentId, cwd: string | null, account: string | null = null) {
+    return invoke<AgentOptions>('agent_options', { agent, cwd, account });
   }
   async windowAction(action: 'minimize' | 'maximize' | 'close') {
     const { getCurrentWindow } = await import('@tauri-apps/api/window');
@@ -198,11 +217,11 @@ export class TauriBackend extends AgentBackend {
     else if (action === 'maximize') await w.toggleMaximize();
     else await w.close();
   }
-  warmTask(agent: AgentId, repo: string, scope: string | null) {
-    return invoke<void>('warm_task', { agent, repo, scope });
+  warmTask(agent: AgentId, repo: string, scope: string | null, account: string | null = null) {
+    return invoke<void>('warm_task', { agent, repo, scope, account });
   }
-  startTask(agent: AgentId, prompt: string, repo: string, group: string | null = null, reuse: string | null = null, singleTurn = false, recap: string | null = null, thread: string | null = null, scope: string | null = null, prefs: SessionPrefs | null = null, place: Place | null = null, base: string | null = null, approval: Approval | null = null, fresh = false, compact = false) {
-    return invoke<string>('start_task', { agent, prompt, repo, group, reuse, singleTurn, recap, thread, scope, prefs, place, base, approval, fresh, compact });
+  startTask(agent: AgentId, prompt: string, repo: string, group: string | null = null, reuse: string | null = null, singleTurn = false, recap: string | null = null, thread: string | null = null, scope: string | null = null, prefs: SessionPrefs | null = null, place: Place | null = null, base: string | null = null, approval: Approval | null = null, fresh = false, compact = false, account: string | null = null) {
+    return invoke<string>('start_task', { agent, prompt, repo, group, reuse, singleTurn, recap, thread, scope, prefs, place, base, approval, fresh, compact, account });
   }
   setApproval(runId: string, approval: Approval) {
     return invoke<void>('set_approval', { runId, approval });
@@ -310,6 +329,20 @@ export class TauriBackend extends AgentBackend {
   appVersion() {
     return invoke<AppVersion>('app_version');
   }
+  listAccounts() { return invoke<AccountsState>('list_accounts'); }
+  saveAccount(account: Account, secrets: Record<string, string>) { return invoke<Account>('save_account', { account, secrets }); }
+  deleteAccount(id: string) { return invoke<void>('delete_account', { id }); }
+  setActiveAccount(agent: AgentId, id: string) { return invoke<AccountsState>('set_active_account', { agent, id }); }
+  revealAccountSecret(id: string, key: string) { return invoke<string>('reveal_account_secret', { id, key }); }
+  accountInfo(id: string) { return invoke<AccountInfo>('account_info', { id }); }
+  accountUsage(id: string) { return invoke<LimitWindow[] | null>('account_usage', { id }); }
+  startLogin(id: string, cols: number, rows: number) { return invoke<TerminalInfo>('start_login', { id, cols, rows }); }
+  codexApiLogin(id: string, key: string) { return invoke<void>('codex_api_login', { id, key }); }
+  importClaudeSettings() { return invoke<string>('import_claude_settings'); }
+  getProxy() { return invoke<ProxySettings>('get_proxy'); }
+  saveProxy(settings: ProxySettings, password?: string) { return invoke<ProxySettings>('save_proxy', { settings, password: password ?? null }); }
+  testConnection(agent: AgentId, account: string | null = null) { return invoke<ConnTest>('test_connection', { agent, account }); }
+  gatewayModels(url: string, key: string | null = null, account: string | null = null) { return invoke<GatewayModel[]>('gateway_models', { url, key, account }); }
   latestVersion() {
     return invoke<LatestVersion>('latest_version');
   }

@@ -1,4 +1,5 @@
 import type { vi } from '../vi';
+import { accounts } from './accounts';
 import { board } from './board';
 import { chat } from './chat';
 import { code } from './code';
@@ -14,12 +15,12 @@ import { shell } from './shell';
 import { usage } from './usage';
 
 export const enRegions = {
-  common, shell, chat, conversation, code, usage, settings, board, connections,
+  common, shell, chat, conversation, code, usage, settings, board, connections, accounts,
   errorsWorkspace, errorsTasks, errorsSystem, errorsIntegrations,
 };
 
 /** A key missing here is a type error. */
 export const en: Record<keyof typeof vi, string> = {
-  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections,
+  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections, ...accounts,
   ...errorsWorkspace, ...errorsTasks, ...errorsSystem, ...errorsIntegrations,
 };

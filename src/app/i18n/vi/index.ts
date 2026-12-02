@@ -1,5 +1,6 @@
 // Only the i18n foundation edits this file: every region already has its file, so tasks editing
 // different regions never touch the same file.
+import { accounts } from './accounts';
 import { board } from './board';
 import { chat } from './chat';
 import { code } from './code';
@@ -16,12 +17,12 @@ import { usage } from './usage';
 
 /** Regions kept apart so a test can tell when two of them define the same key. */
 export const viRegions = {
-  common, shell, chat, conversation, code, usage, settings, board, connections,
+  common, shell, chat, conversation, code, usage, settings, board, connections, accounts,
   errorsWorkspace, errorsTasks, errorsSystem, errorsIntegrations,
 };
 
 /** Vietnamese is the source: its keys define `I18nKey`. */
 export const vi = {
-  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections,
+  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections, ...accounts,
   ...errorsWorkspace, ...errorsTasks, ...errorsSystem, ...errorsIntegrations,
 };

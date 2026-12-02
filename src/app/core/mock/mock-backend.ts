@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -621,6 +621,100 @@ export class MockBackend extends AgentBackend {
 
   async deleteBackground(id: string): Promise<void> {
     if (!this.backgrounds.delete(id)) throw appError('system.backgroundMissing', 'Không tìm thấy ảnh nền.');
+  }
+
+  /** Sample accounts as in the mockup: Claude at work through cc-gateway, a tg-gateway, Codex for home. */
+  private accounts: AccountsState = {
+    accounts: [
+      { id: 'c0ffee00c0ffee00c0ffee00c0ffee01', agent: 'claude', name: 'Công việc', kind: 'subscription', items: [], viaGateway: { url: 'https://cc-gateway.an.workers.dev', enabled: true }, createdAt: 1 },
+      { id: 'c0ffee00c0ffee00c0ffee00c0ffee02', agent: 'claude', name: 'tg-gateway', kind: 'gateway', createdAt: 2, viaGateway: null, items: [
+        { key: 'ANTHROPIC_BASE_URL', value: 'https://tg-gateway.an.workers.dev', secret: false, target: 'env' },
+        { key: 'ANTHROPIC_AUTH_TOKEN', value: null, secret: true, target: 'env' },
+        { key: 'ANTHROPIC_MODEL', value: 'claude-sonnet-4.5', secret: false, target: 'env' },
+      ] },
+      { id: 'c0ffee00c0ffee00c0ffee00c0ffee03', agent: 'codex', name: 'Cá nhân', kind: 'subscription', items: [], viaGateway: null, createdAt: 3 },
+    ],
+    active: { claude: 'c0ffee00c0ffee00c0ffee00c0ffee01' },
+  };
+  private readonly accountSecrets = new Map<string, string>([['c0ffee00c0ffee00c0ffee00c0ffee02/ANTHROPIC_AUTH_TOKEN', 'tgw_9f2c_mock_e81a'], ['c0ffee00c0ffee00c0ffee00c0ffee01/cc-token', 'cc_mock_token']]);
+  private proxy: ProxySettings = { mode: 'off', url: '', username: '', noProxy: '', agents: ['claude', 'codex', 'gemini', 'kiro'], hasPassword: false };
+
+  async listAccounts(): Promise<AccountsState> { return structuredClone(this.accounts); }
+
+  async saveAccount(account: Account, secrets: Record<string, string>): Promise<Account> {
+    const name = account.name.trim();
+    if (!name || name.length > 40) throw appError('accounts.invalidName', 'Tên tài khoản cần từ 1 đến 40 ký tự.');
+    const saved: Account = { ...account, name, id: this.accounts.accounts.some((a) => a.id === account.id) ? account.id : crypto.randomUUID().replaceAll('-', ''),
+      items: account.items.map((i) => (i.secret ? { ...i, value: null } : i)), createdAt: account.createdAt || Date.now() };
+    for (const [k, v] of Object.entries(secrets)) if (v) this.accountSecrets.set(`${saved.id}/${k}`, v);
+    const at = this.accounts.accounts.findIndex((a) => a.id === saved.id);
+    if (at >= 0) this.accounts.accounts[at] = saved; else this.accounts.accounts.push(saved);
+    return structuredClone(saved);
+  }
+
+  async deleteAccount(id: string): Promise<void> {
+    if (!this.accounts.accounts.some((a) => a.id === id)) throw appError('accounts.notFound', 'Không tìm thấy tài khoản.');
+    this.accounts.accounts = this.accounts.accounts.filter((a) => a.id !== id);
+    for (const [agent, active] of Object.entries(this.accounts.active)) if (active === id) delete this.accounts.active[agent as AgentId];
+  }
+
+  async setActiveAccount(agent: AgentId, id: string): Promise<AccountsState> {
+    if (id === 'default') delete this.accounts.active[agent];
+    else if (this.accounts.accounts.some((a) => a.id === id && a.agent === agent)) this.accounts.active[agent] = id;
+    else throw appError('accounts.notFound', 'Không tìm thấy tài khoản.');
+    return this.listAccounts();
+  }
+
+  async revealAccountSecret(id: string, key: string): Promise<string> { return this.accountSecrets.get(`${id}/${key}`) ?? ''; }
+
+  async accountInfo(id: string): Promise<AccountInfo> {
+    const samples: Record<string, AccountInfo> = {
+      'default:claude': { loggedIn: true, email: 'an.ng@gmail.com', plan: 'pro', method: 'claude.ai' },
+      'default:codex': { loggedIn: true, email: 'an.nguyen@congty.vn', plan: 'team', method: 'chatgpt' },
+      c0ffee00c0ffee00c0ffee00c0ffee01: { loggedIn: true, email: 'an.nguyen@congty.vn', plan: 'max_5x', method: 'claude.ai' },
+      c0ffee00c0ffee00c0ffee00c0ffee03: { loggedIn: true, email: 'an.ng@gmail.com', plan: 'plus', method: 'chatgpt' },
+    };
+    return samples[id] ?? { loggedIn: false, email: null, plan: null, method: null };
+  }
+
+  async accountUsage(id: string): Promise<LimitWindow[] | null> {
+    const at = (h: number) => Date.now() + h * 3_600_000;
+    const usage: Record<string, [number, number]> = { 'default:claude': [0.86, 0.51], c0ffee00c0ffee00c0ffee00c0ffee01: [0.42, 0.18], 'default:codex': [0.12, 0.34], c0ffee00c0ffee00c0ffee00c0ffee03: [0, 0.72] };
+    const u = usage[id];
+    return u ? [{ id: 'five_hour', utilization: u[0], resetsAt: at(3), status: null }, { id: 'seven_day', utilization: u[1], resetsAt: at(90), status: null }] : null;
+  }
+
+  async startLogin(id: string, cols: number, rows: number): Promise<TerminalInfo> {
+    const info = await this.terminalOpen(`login:${id}`, '/tmp', cols, rows);
+    setTimeout(() => this.outputHandlers.forEach((h) => h(info.id, 'Mở trình duyệt để đăng nhập…\r\n')), 300);
+    return info;
+  }
+
+  async codexApiLogin(): Promise<void> {}
+
+  async importClaudeSettings(): Promise<string> {
+    return JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'https://tg-gateway.an.workers.dev', ANTHROPIC_AUTH_TOKEN: 'tgw_9f2c_mock_e81a', ANTHROPIC_MODEL: 'claude-sonnet-4-5' } }, null, 2);
+  }
+
+  async getProxy(): Promise<ProxySettings> { return structuredClone(this.proxy); }
+
+  async saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings> {
+    if (settings.mode === 'manual' && !/^(https?|socks5h?):\/\/\S+$/i.test(settings.url.trim())) throw appError('proxy.invalidUrl', 'Địa chỉ proxy không hợp lệ: {url}', { url: settings.url });
+    this.proxy = { ...settings, hasPassword: password === undefined ? this.proxy.hasPassword : password !== '' };
+    return structuredClone(this.proxy);
+  }
+
+  async testConnection(agent: AgentId): Promise<ConnTest> {
+    if (this.proxy.mode !== 'off' && agent === 'kiro') return { ok: false, status: 407, ms: 96 };
+    return { ok: true, status: 200, ms: agent === 'claude' ? 182 : 240 };
+  }
+
+  async gatewayModels(): Promise<GatewayModel[]> {
+    return [
+      { id: 'claude-sonnet-4.5', route: 'kiro' }, { id: 'claude-opus-4.5', route: 'kiro' }, { id: 'claude-haiku-4.5', route: 'kiro' },
+      { id: 'anthropic/claude-sonnet-5-5', route: 'anthropic' }, { id: 'anthropic/claude-opus-5-5', route: 'anthropic' },
+      { id: 'openrouter/deepseek/deepseek-chat-v3.1', route: 'openrouter' },
+    ];
   }
 
   async appVersion(): Promise<AppVersion> {

@@ -366,6 +366,24 @@ describe('RunsService exit status', () => {
 describe('MockBackend task flow', () => {
   const wait = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
+  it('sends the account picked for the conversation, and none otherwise', async () => {
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useClass: MockBackend }] });
+    const backend = TestBed.inject(AgentBackend);
+    const task = vi.spyOn(backend, 'startTask');
+    const warm = vi.spyOn(backend, 'warmTask');
+    const ask = vi.spyOn(backend, 'start');
+    const service = TestBed.inject(RunsService);
+    await service.startTask('claude', 'sửa lỗi', '/repo', { account: 'c0ffee00c0ffee00c0ffee00c0ffee02' });
+    expect(task.mock.calls[0][15]).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
+    await service.startTask('claude', 'sửa tiếp', '/repo');
+    expect(task.mock.calls[1][15]).toBeNull();
+    service.warm('codex', '/repo', null, 'c0ffee00c0ffee00c0ffee00c0ffee03');
+    expect(warm).toHaveBeenCalledWith('codex', '/repo', null, 'c0ffee00c0ffee00c0ffee00c0ffee03');
+    await service.start('codex', 'hỏi', '/repo', 't1', null, null, null, false, 'c0ffee00c0ffee00c0ffee00c0ffee03');
+    expect(ask.mock.calls[0][7]).toBe('c0ffee00c0ffee00c0ffee00c0ffee03');
+    TestBed.resetTestingModule();
+  });
+
   it('goes from approval through review to commit', async () => {
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useClass: MockBackend }] });
     const service = TestBed.inject(RunsService);

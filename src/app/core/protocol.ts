@@ -442,3 +442,66 @@ export interface AppError {
   /** The core's Vietnamese sentence, shown when the code has no key. */
   message: string;
 }
+
+/** Matches `accounts::AccountKind`. */
+export type AccountKind = 'subscription' | 'apiKey' | 'gateway';
+
+/** Matches `accounts::ConfigItem`: a secret item never carries its value. */
+export interface ConfigItem {
+  key: string;
+  value: string | null;
+  secret: boolean;
+  target: 'env' | 'settings';
+}
+
+export interface ViaGateway {
+  url: string;
+  enabled: boolean;
+}
+
+/** Matches `accounts::Account`. The id `default` is the agent's own configuration. */
+export interface Account {
+  id: string;
+  agent: AgentId;
+  name: string;
+  kind: AccountKind;
+  items: ConfigItem[];
+  viaGateway: ViaGateway | null;
+  createdAt: number;
+}
+
+export interface AccountsState {
+  accounts: Account[];
+  /** The account each agent uses for new sessions; missing means `default`. */
+  active: Partial<Record<AgentId, string>>;
+}
+
+export interface AccountInfo {
+  loggedIn: boolean;
+  email: string | null;
+  plan: string | null;
+  method: string | null;
+}
+
+export type ProxyMode = 'off' | 'system' | 'manual';
+
+export interface ProxySettings {
+  mode: ProxyMode;
+  url: string;
+  username: string;
+  noProxy: string;
+  agents: AgentId[];
+  hasPassword: boolean;
+}
+
+export interface ConnTest {
+  ok: boolean;
+  status: number;
+  ms: number;
+}
+
+/** A model a gateway offers; `route`: `kiro`, `anthropic`, `openrouter` or `deploy`. */
+export interface GatewayModel {
+  id: string;
+  route: string;
+}
