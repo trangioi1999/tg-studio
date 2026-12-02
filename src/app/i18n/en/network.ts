@@ -1,0 +1,26 @@
+import type { network as vi } from '../vi/network';
+
+export const network: Record<keyof typeof vi, string> = {
+  'network.lead': 'A network proxy for machines behind a firewall. With nothing set, agents connect as they do from a terminal. Gateways (tg-gateway, cc-gateway) live in the Accounts tab.',
+  'network.proxy': 'Proxy',
+  'network.proxyLead': 'System reads the macOS proxy settings. Manual takes the address below.',
+  'network.off': 'Off',
+  'network.system': 'System',
+  'network.manual': 'Manual',
+  'network.address': 'Address',
+  'network.addressLead': 'HTTP or SOCKS5. The password is kept in the Keychain and hidden in the diagnostics bundle.',
+  'network.url': 'Proxy',
+  'network.user': 'Username',
+  'network.password': 'Password',
+  'network.passwordSaved': 'Saved in the Keychain',
+  'network.noProxy': 'Bypass for',
+  'network.appliesTo': 'Applies to',
+  'network.appliesToLead': 'Which agents go through the proxy once it is on. New sessions only.',
+  'network.offNote': 'No proxy in use: agents reach their own servers directly, or the gateway of the account in use.',
+  'network.saved': 'Saved. New sessions use it.',
+  'network.check': 'Check connection',
+  'network.checkLead': 'Reaches each agent’s API through the same proxy and the account in use. No prompt is sent, no tokens are spent.',
+  'network.ok': '{ms} ms',
+  'network.proxyAuth': '407 proxy wants a sign-in',
+  'network.status': 'Error {status}',
+};

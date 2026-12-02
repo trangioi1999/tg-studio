@@ -2,6 +2,7 @@
 // different regions never touch the same file.
 import { accounts } from './accounts';
 import { board } from './board';
+import { network } from './network';
 import { chat } from './chat';
 import { code } from './code';
 import { common } from './common';
@@ -17,12 +18,12 @@ import { usage } from './usage';
 
 /** Regions kept apart so a test can tell when two of them define the same key. */
 export const viRegions = {
-  common, shell, chat, conversation, code, usage, settings, board, connections, accounts,
+  common, shell, chat, conversation, code, usage, settings, board, connections, accounts, network,
   errorsWorkspace, errorsTasks, errorsSystem, errorsIntegrations,
 };
 
 /** Vietnamese is the source: its keys define `I18nKey`. */
 export const vi = {
-  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections, ...accounts,
+  ...common, ...shell, ...chat, ...conversation, ...code, ...usage, ...settings, ...board, ...connections, ...accounts, ...network,
   ...errorsWorkspace, ...errorsTasks, ...errorsSystem, ...errorsIntegrations,
 };

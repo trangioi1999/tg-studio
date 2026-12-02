@@ -6,6 +6,7 @@ export const settings: Record<keyof typeof vi, string> = {
   'settings.sections': 'Settings sections',
   'settings.tab.general': 'General',
   'settings.tab.accounts': 'Accounts',
+  'settings.tab.network': 'Network',
   'settings.tab.appearance': 'Appearance',
   'settings.tab.project': 'Project',
   'settings.tab.agents': 'Agents',

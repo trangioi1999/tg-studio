@@ -85,7 +85,7 @@ describe('Settings sections', () => {
     const fixture = TestBed.createComponent(Settings); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
     const tabs = [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(tabs).toEqual(['Chung', 'Giao diện', 'Dự án', 'Agent', 'Tài khoản', 'Kết nối', 'Sử dụng', 'Giới thiệu']);
+    expect(tabs).toEqual(['Chung', 'Giao diện', 'Dự án', 'Agent', 'Tài khoản', 'Kết nối', 'Mạng', 'Sử dụng', 'Giới thiệu']);
     expect(root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
     expect(root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')?.textContent).toContain('Tiếng Việt');
@@ -144,7 +144,7 @@ describe('Settings sections', () => {
     expect(root.querySelector('.cost-limits')?.textContent).toContain('no number yet');
     expect(root.querySelector('#set-usage-h')?.textContent).toBe('Cost');
     expect(root.querySelector('#set-budget-h')?.textContent).toBe('Budget');
-    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['General', 'Appearance', 'Project', 'Agents', 'Accounts', 'Connections', 'Usage', 'About']);
+    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['General', 'Appearance', 'Project', 'Agents', 'Accounts', 'Connections', 'Network', 'Usage', 'About']);
     TestBed.inject(UiService).openSettings('about'); fixture.detectChanges();
     expect(root.querySelector('#set-diag-h')?.textContent).toBe('Diagnostics bundle');
     TestBed.inject(UiService).openSettings('appearance'); fixture.detectChanges();
