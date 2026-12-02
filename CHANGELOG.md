@@ -4,6 +4,19 @@
 
 ## [Chưa phát hành]
 
+### Sửa
+- Không xoá được tài khoản đang có agent chạy; phiên mở sẵn của tài khoản đó bị đóng khi xoá.
+- Sửa tài khoản hoặc proxy thì phiên mở sẵn cũ không còn được dùng lại với khoá hay proxy cũ.
+- Dò model và lệnh của agent không còn ghi tệp settings chứa token ra thư mục tạm.
+- Dán cấu hình: chặn thêm `awsAuthRefresh`, `awsCredentialExport`, `otelHeadersHelper`, `BASH_ENV` và mục settings tên `env`; header `Authorization`, `Bearer`, `Cookie` và `ANTHROPIC_CUSTOM_HEADERS` tự vào Keychain; `.env` bỏ chú thích cuối dòng; mảng JSON báo lỗi rõ.
+- Chuyển từ gateway này sang gateway khác thì bỏ model của gateway trước.
+- Câu trả lời của tài khoản đã xoá ghi "Tài khoản đã xoá" thay vì "Mặc định".
+- Gửi tin ngay lúc vừa mở app không còn bị mở phiên mới nhầm vì danh sách tài khoản chưa tải xong.
+- Chỉ hỏi (headless) ghi chú khi tài khoản đã chọn không còn và phải dùng tài khoản mặc định.
+- Gateway trả lời không phải JSON thì báo rõ; `TG_CLAUDE_ACP=1` với tài khoản gateway báo lỗi thay vì chạy không qua gateway.
+- Proxy "Theo hệ thống" ngoài macOS đọc `HTTPS_PROXY`/`HTTP_PROXY`/`NO_PROXY`.
+- Danh sách tài khoản chỉ hiện hàng cc-gateway khi tài khoản có cấu hình cc-gateway.
+
 ### Thay đổi
 - Màn Cài đặt làm lại: thanh bên chia nhóm (Ứng dụng, Làm việc, Hệ thống) có biểu tượng và số đếm, mỗi tab có tiêu đề riêng, mọi thiết lập là một hàng cùng kiểu. Tab Chung có thêm bảng phím tắt.
 - Thêm tài khoản đi theo ba bước: chọn agent và cách kết nối, kết nối (đăng nhập có tiến trình từng bước và báo khi quá 5 phút; gateway tự kiểm tra và liệt kê model theo đường đi; dán JSON vẫn có), rồi đặt tên (gợi ý sẵn) và chọn dùng ngay. Đóng giữa chừng thì tài khoản gói chưa đăng nhập bị xoá.
