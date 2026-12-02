@@ -19,10 +19,11 @@ import { Splitter } from './shared/ui/splitter';
 import { QuickOpen } from './features/files/quick-open';
 import { AgentWindow } from './features/chat/agent-window/agent-window';
 import { LayoutService } from './services/app/layout';
+import { Backdrop } from './layout/backdrop';
 
 @Component({
   selector: 'app-root',
-  imports: [TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow],
+  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow],
   templateUrl: './app.html',
 })
 export class App {

@@ -1,12 +1,18 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
 
 /** Everything the UI needs from the native core. Two implementations: real (Tauri) and mock (browser). */
+/** The MIME type of a saved background, from the extension the core gave it. */
+export function backgroundType(id: string): string {
+  const ext = id.split('.').pop();
+  return ext === 'jpg' ? 'image/jpeg' : `image/${ext}`;
+}
+
 export abstract class AgentBackend {
   abstract readonly mode: 'native' | 'mock';
   abstract detectAgents(): Promise<DetectedAgent[]>;
@@ -91,6 +97,12 @@ export abstract class AgentBackend {
   abstract saveAttachment(name: string, data: string): Promise<string>;
   /** An attached image as a data URL, for its preview. */
   abstract readAttachment(path: string): Promise<string>;
+  /** Copies a picked background image (base64) into the app's data folder. */
+  abstract saveBackground(data: string): Promise<BackgroundFile>;
+  abstract listBackgrounds(): Promise<BackgroundFile[]>;
+  /** The image's bytes; the caller wraps them in a `blob:` URL. */
+  abstract readBackground(id: string): Promise<Blob>;
+  abstract deleteBackground(id: string): Promise<void>;
   /** The newest published version; needs the network. */
   abstract latestVersion(): Promise<LatestVersion>;
   /** Stops a leftover child process that belongs to no live conversation. */
@@ -281,6 +293,19 @@ export class TauriBackend extends AgentBackend {
   }
   readAttachment(path: string) {
     return invoke<string>('read_attachment', { path });
+  }
+  saveBackground(data: string) {
+    return invoke<BackgroundFile>('save_background', { data });
+  }
+  listBackgrounds() {
+    return invoke<BackgroundFile[]>('list_backgrounds');
+  }
+  async readBackground(id: string) {
+    const bytes = await invoke<ArrayBuffer>('read_background', { id });
+    return new Blob([bytes], { type: backgroundType(id) });
+  }
+  deleteBackground(id: string) {
+    return invoke<void>('delete_background', { id });
   }
   appVersion() {
     return invoke<AppVersion>('app_version');

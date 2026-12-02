@@ -17,7 +17,8 @@ describe('Settings appearance', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [
-      { provide: UiService, useValue: { settingsTab: signal('appearance') } },
+      { provide: UiService, useValue: { settingsTab: signal('appearance'), screen: signal('settings') } },
+      { provide: AgentBackend, useValue: new MockBackend() },
       { provide: DiagnosticsService, useValue: {} },
       { provide: VersionService, useValue: {} },
       { provide: WorkspaceService, useValue: { folder: signal('') } },

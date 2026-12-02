@@ -1,4 +1,5 @@
 import { ThemeService } from '../../services/app/theme.service';
+import { BackdropSettings } from './backdrop-settings';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
@@ -17,7 +18,7 @@ import { t, type I18nKey } from '../../i18n/translate';
 /** Cài đặt: every option of the app in one place, sections on the left (spec 5.7). */
 @Component({
   selector: 'tg-settings',
-  imports: [AgentsPanel, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
+  imports: [AgentsPanel, BackdropSettings, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
   template: `
     <tg-page [title]="t('settings.title')" [lead]="t('settings.lead')">
       <div class="set-layout">
@@ -52,6 +53,7 @@ import { t, type I18nKey } from '../../i18n/translate';
                   <button class="ap-swatch" type="button" [attr.data-accent]="option.id" [attr.aria-label]="option.label" [attr.title]="option.label" [attr.aria-pressed]="theme.accent() === option.id" (click)="theme.accent.set(option.id)"></button>
                 }
               </div>
+              <tg-backdrop-settings />
               <div class="ap-description"><h2>{{ t('settings.preview') }}</h2><p>{{ t('settings.previewLead') }}</p></div>
               <div class="ap-previews">
                 @for (preview of previews; track preview.id) {

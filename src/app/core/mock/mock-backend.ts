@@ -1,5 +1,5 @@
-import { AgentBackend, SettingKey, Unlisten } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -593,6 +593,34 @@ export class MockBackend extends AgentBackend {
     const url = this.attached.get(path);
     if (!url?.startsWith('data:image/')) throw appError('system.attachmentMissing', 'Không tìm thấy tệp đính kèm.');
     return url;
+  }
+
+  private readonly backgrounds = new Map<string, { file: BackgroundFile; bytes: Uint8Array<ArrayBuffer> }>();
+
+  async saveBackground(data: string): Promise<BackgroundFile> {
+    let bytes: Uint8Array<ArrayBuffer>;
+    try { bytes = Uint8Array.from(atob(data), c => c.charCodeAt(0)); } catch { throw appError('system.backgroundCorrupt', 'Tệp ảnh hỏng.'); }
+    const head = String.fromCharCode(...bytes.slice(0, 12));
+    const ext = head.startsWith('\x89PNG') ? 'png' : head.startsWith('\xFF\xD8\xFF') ? 'jpg' : head.startsWith('GIF8') ? 'gif' : head.startsWith('RIFF') && head.slice(8) === 'WEBP' ? 'webp' : null;
+    if (!ext) throw appError('system.backgroundNotImage', 'Chỉ nhận ảnh PNG, JPEG, GIF hoặc WebP.');
+    if (bytes.length > 20 * 1024 * 1024) throw appError('system.backgroundTooLarge', 'Ảnh quá lớn (tối đa 20 MB).');
+    const file: BackgroundFile = { id: `${crypto.randomUUID().replaceAll('-', '')}.${ext}`, size: bytes.length, animated: ext === 'gif' || ext === 'webp' };
+    this.backgrounds.set(file.id, { file, bytes });
+    return file;
+  }
+
+  async listBackgrounds(): Promise<BackgroundFile[]> {
+    return [...this.backgrounds.values()].map(b => b.file);
+  }
+
+  async readBackground(id: string): Promise<Blob> {
+    const saved = this.backgrounds.get(id);
+    if (!saved) throw appError('system.backgroundMissing', 'Không tìm thấy ảnh nền.');
+    return new Blob([saved.bytes], { type: backgroundType(id) });
+  }
+
+  async deleteBackground(id: string): Promise<void> {
+    if (!this.backgrounds.delete(id)) throw appError('system.backgroundMissing', 'Không tìm thấy ảnh nền.');
   }
 
   async appVersion(): Promise<AppVersion> {

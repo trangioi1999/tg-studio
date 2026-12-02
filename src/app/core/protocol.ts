@@ -373,6 +373,13 @@ export interface PlanEntry {
 }
 
 /** This build (`version::app_version`): the commit tells apart builds of one version. */
+/** A background image the user picked, copied into the app's data folder. */
+export interface BackgroundFile {
+  id: string;
+  size: number;
+  animated: boolean;
+}
+
 export interface AppVersion {
   version: string;
   commit: string;
