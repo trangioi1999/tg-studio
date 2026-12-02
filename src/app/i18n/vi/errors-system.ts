@@ -1,5 +1,8 @@
 export const errorsSystem = {
   'err.accounts.dirFailed': 'Không tạo được thư mục tài khoản: {detail}',
+  'err.accounts.infoFailed': 'Không đọc được thông tin tài khoản: {detail}',
+  'err.accounts.loginFailed': 'Đăng nhập không thành công: {detail}',
+  'err.accounts.loginUnsupported': '{agent} chưa đăng nhập được từ app.',
   'err.accounts.invalidName': 'Tên tài khoản cần từ 1 đến 40 ký tự.',
   'err.accounts.keychainFailed': 'Không dùng được Keychain: {detail}',
   'err.accounts.noteFallbackDefault': 'Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.',

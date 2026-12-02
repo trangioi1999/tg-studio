@@ -2,6 +2,9 @@ import type { errorsSystem as vi } from '../vi/errors-system';
 
 export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.accounts.dirFailed': 'Could not create the account folder: {detail}',
+  'err.accounts.infoFailed': 'Could not read the account details: {detail}',
+  'err.accounts.loginFailed': 'Sign-in failed: {detail}',
+  'err.accounts.loginUnsupported': '{agent} cannot be signed in from the app yet.',
   'err.accounts.invalidName': 'An account name needs 1 to 40 characters.',
   'err.accounts.keychainFailed': 'Could not use the keychain: {detail}',
   'err.accounts.noteFallbackDefault': 'This conversation’s account is gone. Using the default account.',

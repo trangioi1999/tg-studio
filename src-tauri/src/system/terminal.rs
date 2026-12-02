@@ -65,11 +65,19 @@ impl Terminals {
         on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
     ) -> Result<TerminalInfo, AppError> {
         let (program, args) = shell_for(cfg!(windows), std::env::var("SHELL").ok(), cfg!(windows) && env::which("pwsh.exe").is_some());
-        self.open_with(key, cwd, cols, rows, &program, &args, on_output, on_exit)
+        self.open_with(key, cwd, cols, rows, &program, &args, &[], on_output, on_exit)
+    }
+
+    /// A terminal running one program (an agent's login), with extra variables.
+    #[allow(clippy::too_many_arguments)]
+    pub fn open_program(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String], vars: &[(String, String)],
+        on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
+    ) -> Result<TerminalInfo, AppError> {
+        self.open_with(key, cwd, cols, rows, program, args, vars, on_output, on_exit)
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn open_with(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String],
+    fn open_with(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String], vars: &[(String, String)],
         on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
     ) -> Result<TerminalInfo, AppError> {
         let mut sessions = self.0.lock().map_err(open_failed)?;
@@ -87,6 +95,7 @@ impl Terminals {
         command.cwd(cwd);
         command.env("PATH", env::login_path());
         command.env("TERM", "xterm-256color");
+        for (k, v) in vars { command.env(k, v); }
         let mut child = pair.slave.spawn_command(command).map_err(|e| app_err!("system.shellFailed", "Không mở được shell: {detail}", detail = e))?;
         drop(pair.slave);
         let registration = resources::Registration::new(child.process_id(), Owner::Terminal(key.into()));
@@ -280,7 +289,7 @@ mod tests {
         fn open(terminals: &Terminals, dir: &Dir) -> (TerminalInfo, mpsc::Receiver<String>, mpsc::Receiver<Option<i32>>) {
             let (output, rx) = mpsc::channel();
             let (exit, ex) = mpsc::channel();
-            let info = terminals.open_with("thread", &dir.0, 80, 24, "/bin/sh", &[], move |s| { let _ = output.send(s); }, move |code| { let _ = exit.send(code); }).unwrap();
+            let info = terminals.open_with("thread", &dir.0, 80, 24, "/bin/sh", &[], &[], move |s| { let _ = output.send(s); }, move |code| { let _ = exit.send(code); }).unwrap();
             (info, rx, ex)
         }
         fn wait_output(rx: &mpsc::Receiver<String>, expected: &str) {

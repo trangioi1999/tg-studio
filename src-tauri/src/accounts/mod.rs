@@ -6,6 +6,7 @@
 //! configuration (`~/.claude`, `~/.codex`) and sets nothing. The list lives in the
 //! `settings` table (key `accounts`) without secret values; those live in the keychain.
 pub mod launch;
+pub mod login;
 pub mod secrets;
 
 use crate::agents::adapters::AgentKind;
