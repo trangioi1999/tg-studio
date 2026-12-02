@@ -3,6 +3,7 @@ export const settings = {
   'settings.lead': 'Mọi tuỳ chọn của app ở một chỗ.',
   'settings.sections': 'Mục cài đặt',
   'settings.tab.general': 'Chung',
+  'settings.tab.accounts': 'Tài khoản',
   'settings.tab.appearance': 'Giao diện',
   'settings.tab.project': 'Dự án',
   'settings.tab.agents': 'Agent',

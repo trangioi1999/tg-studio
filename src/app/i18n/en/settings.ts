@@ -5,6 +5,7 @@ export const settings: Record<keyof typeof vi, string> = {
   'settings.lead': 'Every option of the app in one place.',
   'settings.sections': 'Settings sections',
   'settings.tab.general': 'General',
+  'settings.tab.accounts': 'Accounts',
   'settings.tab.appearance': 'Appearance',
   'settings.tab.project': 'Project',
   'settings.tab.agents': 'Agents',

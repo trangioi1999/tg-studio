@@ -1,5 +1,6 @@
 import { ThemeService } from '../../services/app/theme.service';
 import { BackdropSettings } from './backdrop-settings';
+import { AccountsPanel } from './accounts/accounts-panel';
 import { Component, computed, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
@@ -18,7 +19,7 @@ import { t, type I18nKey } from '../../i18n/translate';
 /** Cài đặt: every option of the app in one place, sections on the left (spec 5.7). */
 @Component({
   selector: 'tg-settings',
-  imports: [AgentsPanel, BackdropSettings, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
+  imports: [AccountsPanel, AgentsPanel, BackdropSettings, Integrations, Page, PriceSettings, ResourceMeter, UsageScreen, ProjectSettingsForm],
   template: `
     <tg-page [title]="t('settings.title')" [lead]="t('settings.lead')">
       <div class="set-layout">
@@ -82,6 +83,7 @@ import { t, type I18nKey } from '../../i18n/translate';
             </section>
           }
           @case ('agents') { <tg-agents-panel /> }
+          @case ('accounts') { <tg-accounts-panel /> }
           @case ('connections') { <tg-integrations /> }
           @case ('usage') {
             <tg-usage-screen />
@@ -153,6 +155,7 @@ export class Settings {
     { id: 'appearance', label: 'settings.tab.appearance' },
     { id: 'project', label: 'settings.tab.project' },
     { id: 'agents', label: 'settings.tab.agents' },
+    { id: 'accounts', label: 'settings.tab.accounts' },
     { id: 'connections', label: 'settings.tab.connections' },
     { id: 'usage', label: 'settings.tab.usage' },
     { id: 'about', label: 'settings.tab.about' },
