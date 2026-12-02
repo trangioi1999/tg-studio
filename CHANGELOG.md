@@ -4,6 +4,11 @@
 
 ## [Chưa phát hành]
 
+### Thay đổi
+- Màn Cài đặt làm lại: thanh bên chia nhóm (Ứng dụng, Làm việc, Hệ thống) có biểu tượng và số đếm, mỗi tab có tiêu đề riêng, mọi thiết lập là một hàng cùng kiểu. Tab Chung có thêm bảng phím tắt.
+- Thêm tài khoản đi theo ba bước: chọn agent và cách kết nối, kết nối (đăng nhập có tiến trình từng bước và báo khi quá 5 phút; gateway tự kiểm tra và liệt kê model theo đường đi; dán JSON vẫn có), rồi đặt tên (gợi ý sẵn) và chọn dùng ngay. Đóng giữa chừng thì tài khoản gói chưa đăng nhập bị xoá.
+- Tab Mạng: chọn Không dùng, Theo hệ thống hoặc Thủ công; ô nhập chỉ hiện khi chọn Thủ công và báo ngay địa chỉ thiếu `http://`. Có thanh "Có thay đổi chưa lưu"; **Lưu và kiểm tra** lưu rồi kiểm tra từng agent, lỗi 407 có nút sửa đăng nhập.
+
 ## [0.9.0] - 2026-12-02
 
 ### Thêm

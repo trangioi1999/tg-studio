@@ -1,4 +1,4 @@
-import { Component, OnInit, inject } from '@angular/core';
+import { Component, computed, OnInit, inject } from '@angular/core';
 import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
@@ -10,50 +10,55 @@ import { t } from '../../i18n/translate';
   selector: 'tg-agents-panel',
   imports: [AgentAvatar],
   template: `
-    <div class="set-section">
-      <div class="set-bar">
-        <p class="dim set-lead">{{ t('settings.agentsLead') }}</p>
-        <button class="btn sm" (click)="agents.refresh()" [disabled]="agents.checking()">
-          {{ agents.checking() ? t('settings.agentsDetecting') : t('settings.agentsRedetect') }}
-        </button>
-      </div>
-      <ul class="agent-list pg-card">
-        @for (a of agents.agents(); track a.id) {
-          <li class="agent-row" [class.missing]="!a.path">
-            <tg-agent-avatar [agent]="a.id" [size]="24" />
-            <div class="agent-info grow">
-              <div class="agent-name">
-                {{ a.name }}
-                @if (a.path && a.auth === 'ok') { <span class="tag ok">{{ t('settings.agentSignedIn') }}</span> }
-                @else if (a.path && a.auth === 'none') { <span class="tag warn">{{ t('settings.agentNeedsLogin') }}</span> }
-                @else if (a.path && a.headless) { <span class="tag">{{ t('settings.agentAuthUnknown') }}</span> }
-                @else if (a.path) { <span class="tag" [title]="t('settings.agentEditOnlyTitle')">{{ t('settings.agentEditOnly') }}</span> }
-                @else { <span class="tag warn">{{ t('settings.agentNotInstalled') }}</span> }
-              </div>
-              @if (a.path) {
-                <div class="mono dim ellipsis" [title]="a.path">{{ a.version ?? t('settings.agentUnknownVersion') }}</div>
-                @if (a.auth === 'none') { <code class="mono hint">{{ meta[a.id].login }}</code> }
-              } @else {
-                <code class="mono hint">{{ meta[a.id].install }}</code>
-              }
+    <section class="st-group">
+      <h3>{{ t('settings.agentsInstalled') }}<span class="spacer"></span>
+        <button class="btn ghost sm" (click)="agents.refresh()" [disabled]="agents.checking()">{{ agents.checking() ? t('settings.agentsDetecting') : t('settings.agentsRedetect') }}</button>
+      </h3>
+      <div class="st-box">
+        @for (a of installed(); track a.id) {
+          <div class="st-row lead">
+            <tg-agent-avatar class="st-logo" [agent]="a.id" [size]="24" />
+            <div class="st-row-text">
+              <h4>{{ a.name }} <span class="mono dim">{{ a.version ?? t('settings.agentUnknownVersion') }}</span></h4>
+              <span class="st-where" [title]="a.path ?? ''">{{ a.path }}</span>
             </div>
-            @if (!a.path) {
-              <button class="btn ghost sm" (click)="copy(meta[a.id].install)">{{ t('settings.agentCopyInstall') }}</button>
-            } @else if (a.auth === 'none') {
-              <button class="btn ghost sm" (click)="copy(meta[a.id].login)">{{ t('settings.agentCopyLogin') }}</button>
-            }
-          </li>
+            <div class="st-ctl">
+              @if (a.auth === 'ok') { <span class="st-status ok">{{ t('settings.agentSignedIn') }}</span> }
+              @else if (a.auth === 'none') {
+                <span class="st-status wait">{{ t('settings.agentNeedsLogin') }}</span>
+                <button class="btn sm" [title]="meta[a.id].login" (click)="copy(meta[a.id].login)">{{ t('settings.agentCopyLogin') }}</button>
+              }
+              @else if (a.headless) { <span class="st-status">{{ t('settings.agentAuthUnknown') }}</span> }
+              @else { <span class="st-status" [title]="t('settings.agentEditOnlyTitle')">{{ t('settings.agentEditOnly') }}</span> }
+            </div>
+          </div>
         } @empty {
-          <li class="dim pad">{{ agents.checking() ? t('settings.agentsDetectingList') : t('settings.agentsNotDetected') }}</li>
+          <div class="st-empty"><p>{{ agents.checking() ? t('settings.agentsDetectingList') : t('settings.agentsNotDetected') }}</p></div>
         }
-      </ul>
-    </div>
+      </div>
+    </section>
+    @if (missing().length) {
+      <section class="st-group">
+        <h3>{{ t('settings.agentsMissing') }}</h3>
+        <div class="st-box">
+          @for (a of missing(); track a.id) {
+            <div class="st-row lead">
+              <tg-agent-avatar class="st-logo" [agent]="a.id" [size]="24" />
+              <div class="st-row-text"><h4>{{ a.name }}</h4><span class="st-where">{{ meta[a.id].install }}</span></div>
+              <button class="btn sm" (click)="copy(meta[a.id].install)">{{ t('settings.agentCopyInstall') }}</button>
+            </div>
+          }
+        </div>
+      </section>
+    }
   `,
 })
 export class AgentsPanel implements OnInit {
   protected readonly t = t;
   protected readonly agents = inject(AgentsService);
   protected readonly meta = AGENT_META;
+  protected readonly installed = computed(() => this.agents.agents().filter((a) => a.path));
+  protected readonly missing = computed(() => this.agents.agents().filter((a) => !a.path));
   ngOnInit() {
     if (!this.agents.agents().length && !this.agents.loading()) void this.agents.refresh();
   }

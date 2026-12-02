@@ -13,24 +13,45 @@ const SETUP_EXAMPLE = IS_MAC
 @Component({
   selector: 'tg-project-settings',
   template: `
-    <form class="hk-form" (submit)="$event.preventDefault(); save()" [attr.aria-label]="t('shell.projectSettings')">
-      <label class="field">
-        <span>{{ t('shell.setupScript') }}</span>
-        <textarea class="mono" rows="2" [placeholder]="setupExample" [value]="value().setup" (input)="patch({ setup: $any($event.target).value })"></textarea>
-        <small class="dim">{{ t('shell.setupHelpBefore') }}<code>TG_ROOT_PATH</code>{{ t('shell.setupHelpAfter') }}</small>
-      </label>
-      <label class="field">
-        <span>{{ t('shell.checkCommand') }}</span>
-        <input class="mono" placeholder="npm test" [value]="value().check" (input)="patch({ check: $any($event.target).value })" />
-        <small class="dim">{{ t('shell.checkHelp') }}</small>
-      </label>
-      <label class="hk-row">
-        <input type="checkbox" [checked]="value().autoFix" (change)="patch({ autoFix: $any($event.target).checked })" />
-        <span>{{ t('shell.autoFixBefore') }}</span>
-        <input class="hk-rounds" type="number" min="1" max="5" [value]="value().maxFixRounds" [disabled]="!value().autoFix"
-          (input)="patch({ maxFixRounds: +$any($event.target).value })" [attr.aria-label]="t('shell.maxFixRounds')" />
-        <span>{{ t('shell.autoFixAfter') }}</span>
-      </label>
+    <form class="hk-form st-stack" (submit)="$event.preventDefault(); save()" [attr.aria-label]="t('shell.projectSettings')">
+      <section class="st-group">
+        <h3>{{ t('shell.newDraft') }}</h3>
+        <div class="st-box">
+          <div class="st-row top hk-stack">
+            <label class="st-field">
+              <span class="hk-label">{{ t('shell.setupScript') }}</span>
+              <textarea class="st-input mono hk-area" rows="2" [placeholder]="setupExample" [value]="value().setup" (input)="patch({ setup: $any($event.target).value })"></textarea>
+              <span class="hint">{{ t('shell.setupHelpBefore') }}<code>TG_ROOT_PATH</code>{{ t('shell.setupHelpAfter') }}</span>
+            </label>
+          </div>
+        </div>
+      </section>
+      <section class="st-group">
+        <h3>{{ t('shell.afterTurn') }}</h3>
+        <div class="st-box">
+          <div class="st-row top hk-stack">
+            <label class="st-field">
+              <span class="hk-label">{{ t('shell.checkCommand') }}</span>
+              <input class="st-input mono" placeholder="npm test" [value]="value().check" (input)="patch({ check: $any($event.target).value })" />
+              <span class="hint">{{ t('shell.checkHelp') }}</span>
+            </label>
+          </div>
+          <div class="st-row">
+            <div class="st-row-text"><h4>{{ t('shell.autoFix') }}</h4><p>{{ t('shell.autoFixLead') }}</p></div>
+            <button type="button" class="st-switch" role="switch" [attr.aria-checked]="value().autoFix" [attr.aria-label]="t('shell.autoFix')" (click)="patch({ autoFix: !value().autoFix })"></button>
+          </div>
+          @if (value().autoFix) {
+            <div class="st-row">
+              <div class="st-row-text"><h4>{{ t('shell.maxFixRounds') }}</h4></div>
+              <div class="st-seg" role="group" [attr.aria-label]="t('shell.maxFixRounds')">
+                @for (n of rounds; track n) {
+                  <button type="button" [attr.aria-pressed]="value().maxFixRounds === n" (click)="patch({ maxFixRounds: n })">{{ n }}</button>
+                }
+              </div>
+            </div>
+          }
+        </div>
+      </section>
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
       <div class="hk-actions">
         @if (saved()) { <span class="ok-text" role="status">{{ t('common.saved') }}</span> }
@@ -43,6 +64,7 @@ export class ProjectSettingsForm {
   private readonly backend = inject(AgentBackend);
   readonly root = input.required<string>();
   protected readonly setupExample = SETUP_EXAMPLE;
+  protected readonly rounds = [1, 2, 3, 4, 5];
   protected readonly t = t;
   protected readonly value = signal<ProjectSettings>({ setup: '', check: '', autoFix: true, maxFixRounds: 2 });
   protected readonly busy = signal(false);

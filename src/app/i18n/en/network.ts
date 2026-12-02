@@ -1,6 +1,23 @@
 import type { network as vi } from '../vi/network';
 
 export const network: Record<keyof typeof vi, string> = {
+  'network.offLead': 'Agents connect as they do from a terminal',
+  'network.systemLead': 'Reads the proxy in macOS Network settings',
+  'network.manualLead': 'An HTTP or SOCKS5 address',
+  'network.urlBad': 'Start with http://, https:// or socks5://, for example http://proxy.example:3128',
+  'network.noProxyHint': 'localhost, 127.0.0.1 and ::1 are always added, so a gateway on this machine stays direct',
+  'network.results': 'Check results',
+  'network.checkedNoTokens': 'no tokens spent',
+  'network.checking': 'Checking…',
+  'network.notChecked': 'not checked',
+  'network.fixLogin': 'Fix the sign-in',
+  'network.noAnswer': 'no answer',
+  'network.unsaved': 'Unsaved changes',
+  'network.discard': 'Discard',
+  'network.saveCheck': 'Save and check',
+  'network.hint407': 'The proxy wants a sign-in (407). Its username or password is wrong',
+  'network.hintStatus': 'The server answered with an error through the proxy; try again later or check the bypass list',
+  'network.hintNone': 'Could not reach anything through the proxy. Check the address and port',
   'network.lead': 'A network proxy for machines behind a firewall. With nothing set, agents connect as they do from a terminal. Gateways (tg-gateway, cc-gateway) live in the Accounts tab.',
   'network.proxy': 'Proxy',
   'network.proxyLead': 'System reads the macOS proxy settings. Manual takes the address below.',

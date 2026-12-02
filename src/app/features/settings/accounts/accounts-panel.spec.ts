@@ -51,26 +51,29 @@ describe('AccountDialog', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('saves a pasted gateway config with its secrets apart', async () => {
+  it('walks choose, paste and name, and saves the gateway config with its secrets apart', async () => {
     const fixture = TestBed.createComponent(AccountDialog);
     fixture.componentRef.setInput('agent', 'claude');
     fixture.componentRef.setInput('account', null);
     fixture.detectChanges();
     const dialog = fixture.componentInstance;
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.ac-prog .cur')?.textContent).toContain('Chọn cách');
     dialog.kind.set('gateway');
+    await dialog.primary();
+    expect(dialog.step()).toBe('connect');
     dialog.mode.set('paste');
     dialog.paste(MOCKUP);
     fixture.detectChanges();
-    const root: HTMLElement = fixture.nativeElement;
-    const name = root.querySelector('input[maxlength="40"]') as HTMLInputElement;
-    name.value = 'tg-gateway';
-    name.dispatchEvent(new Event('input'));
-    fixture.detectChanges();
-    const save = root.querySelector('.ac-save') as HTMLButtonElement;
-    expect(save.textContent?.trim()).toBe('Lưu 7 mục');
+    expect(root.querySelector('.ac-save')?.textContent?.trim()).toBe('Kiểm tra và tiếp');
     expect(root.querySelector('.ac-sum')?.textContent).toContain('2 vào Keychain');
+    await dialog.primary();
+    fixture.detectChanges();
+    expect(dialog.step()).toBe('name');
+    const name = root.querySelector('input[maxlength="40"]') as HTMLInputElement;
+    expect(name.value).toBe('tg-gateway');
     const spy = vi.spyOn(TestBed.inject(AccountsService), 'save');
-    save.click();
+    (root.querySelector('.ac-save') as HTMLButtonElement).click();
     await settle();
     const [account, secrets] = spy.mock.calls[0];
     expect(account.kind).toBe('gateway');
@@ -78,5 +81,21 @@ describe('AccountDialog', () => {
     expect(account.items.find((i) => i.key === 'ANTHROPIC_AUTH_TOKEN')?.value).toBeNull();
     expect(JSON.stringify(account)).not.toContain('tgw_9f2c_e81a');
     expect(secrets).toEqual({ ANTHROPIC_AUTH_TOKEN: 'tgw_9f2c_e81a', ANTHROPIC_CUSTOM_HEADERS: 'CF-Access-Client-Id: 3a1.access\nCF-Access-Client-Secret: 77b' });
+  });
+
+  it('drops a plan account that never signed in when the dialog closes', async () => {
+    const fixture = TestBed.createComponent(AccountDialog);
+    fixture.componentRef.setInput('agent', 'codex');
+    fixture.detectChanges();
+    const dialog = fixture.componentInstance;
+    const accounts = TestBed.inject(AccountsService);
+    const remove = vi.spyOn(accounts, 'remove');
+    await dialog.primary();
+    expect(dialog.step()).toBe('connect');
+    const saved = (await TestBed.inject(AgentBackend).listAccounts()).accounts.find((a) => a.agent === 'codex' && a.name === 'Tài khoản mới');
+    expect(saved).toBeDefined();
+    dialog.close();
+    await settle();
+    expect(remove).toHaveBeenCalledWith(saved!.id);
   });
 });

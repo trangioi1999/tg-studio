@@ -4,7 +4,6 @@ import { Account, AgentId, LimitWindow } from '../../../core/protocol';
 import { I18nKey, t } from '../../../i18n/translate';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { ACCOUNT_AGENTS, AccountsService, DEFAULT_ACCOUNT, accountKey } from '../../../services/agents/accounts.service';
-import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { errorText } from '../../../shared/utils/errors';
 import { AccountDialog } from './account-dialog';
 
@@ -13,18 +12,17 @@ const WINDOWS = ['five_hour', 'seven_day', 'monthly'];
 /** Cài đặt › Tài khoản: each agent's accounts, the one in use, sign-in and gateways. */
 @Component({
   selector: 'tg-accounts-panel',
-  imports: [AgentAvatar, AccountDialog],
+  imports: [AccountDialog],
   template: `
-    <div class="ac-wrap">
-      <p class="dim ac-lead">{{ t('accounts.lead') }}</p>
+    <div class="st-stack">
       @for (agent of agents; track agent) {
-        <section class="ac-group" [attr.data-agent]="agent">
-          <header class="ac-head">
-            <tg-agent-avatar [agent]="agent" [size]="20" /><strong>{{ meta[agent].name }}</strong>
-            <span class="dim">{{ t('accounts.count', { n: accounts.of(agent).length }) }}</span>
-          </header>
+        <section class="st-group" [attr.data-agent]="agent">
+          <h3>{{ meta[agent].name }}<span class="spacer"></span>
+            <button type="button" class="btn ghost sm ac-add" (click)="add(agent)">+ {{ t('accounts.addShort') }}</button>
+          </h3>
+          <div class="st-box">
           @if (agent === 'claude' && defaultGateway(); as url) {
-            <p class="ac-warn"><span class="ac-dot" aria-hidden="true"></span>{{ t('accounts.defaultGateway', { url }) }}</p>
+            <p class="ac-warn"><span class="ac-warn-dot" aria-hidden="true"></span>{{ t('accounts.defaultGateway', { url }) }}</p>
           }
           @for (a of accounts.of(agent); track a.id) {
             <div class="ac-row" [class.on]="accounts.active(agent) === a.id">
@@ -77,11 +75,11 @@ const WINDOWS = ['five_hour', 'seven_day', 'monthly'];
               }
             </div>
           }
-          <button type="button" class="ac-add" (click)="add(agent)">+ {{ t('accounts.add', { agent: meta[agent].name }) }}</button>
+          </div>
         </section>
       }
       @for (agent of defaultOnly; track agent) {
-        <p class="dim ac-only"><tg-agent-avatar [agent]="agent" [size]="16" /> {{ t('accounts.onlyDefault', { agent: meta[agent].name }) }}</p>
+        <p class="st-note ac-only">{{ t('accounts.onlyDefault', { agent: meta[agent].name }) }}</p>
       }
       @if (error(); as e) { <p class="ac-error" role="alert">{{ e }}</p> }
     </div>

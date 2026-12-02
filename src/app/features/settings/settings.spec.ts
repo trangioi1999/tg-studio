@@ -31,7 +31,7 @@ describe('Settings appearance', () => {
     const button = (text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
     return { fixture, root, button, theme: TestBed.inject(ThemeService) };
   }
-  it('shows Giao diện with three labelled control groups and two previews', () => {
+  it('shows Giao diện with three labelled control groups', () => {
     const { root, button } = setup();
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Giao diện');
     for (const label of ['Chế độ', 'Màu nhấn', 'Chuyển động']) expect(root.querySelector(`[role="group"][aria-label="${label}"]`)).not.toBeNull();
@@ -39,8 +39,7 @@ describe('Settings appearance', () => {
     for (const label of ['Ember', 'Moss', 'Tide', 'Plum']) {
       expect(root.querySelector(`button[aria-label="${label}"]`)?.hasAttribute('aria-pressed')).toBe(true);
     }
-    expect(root.querySelector('[data-theme="kiln"]')).not.toBeNull();
-    expect(root.querySelector('[data-theme="bisque"]')).not.toBeNull();
+    expect(root.querySelector('.st-head h2')?.textContent).toBe('Giao diện');
   });
   it('changes light mode and the selected accent', () => {
     const { root, button, fixture, theme } = setup();
@@ -51,7 +50,6 @@ describe('Settings appearance', () => {
     expect(theme.accent()).toBe('tide');
     expect(root.querySelector('[aria-label="Tide"]')?.getAttribute('aria-pressed')).toBe('true');
     expect(root.querySelector('[aria-label="Ember"]')?.getAttribute('aria-pressed')).toBe('false');
-    expect(root.querySelector('[data-theme="bisque"]')?.getAttribute('data-accent')).toBe('tide');
   });
   it('changes and persists motion', () => {
     const { button, fixture, theme } = setup();
@@ -146,9 +144,10 @@ describe('Settings sections', () => {
     expect(root.querySelector('#set-budget-h')?.textContent).toBe('Budget');
     expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['General', 'Appearance', 'Project', 'Agents', 'Accounts', 'Connections', 'Network', 'Usage', 'About']);
     TestBed.inject(UiService).openSettings('about'); fixture.detectChanges();
-    expect(root.querySelector('#set-diag-h')?.textContent).toBe('Diagnostics bundle');
+    expect(root.querySelector('.set-about')?.textContent).toContain('Diagnostics bundle');
     TestBed.inject(UiService).openSettings('appearance'); fixture.detectChanges();
-    expect(root.querySelector('.set-pane h2')?.textContent).toBe('Mode');
+    expect(root.querySelector('.st-head h2')?.textContent).toBe('Appearance');
+    expect(root.querySelector('.st-group h3')?.textContent).toBe('Colour');
   });
   it('Chung offers three languages and switches at once, without recreating the screen', async () => {
     const { root, fixture } = await open('general');
@@ -156,12 +155,12 @@ describe('Settings sections', () => {
     const options = [...group.querySelectorAll('button')];
     expect(options.map((b) => b.textContent?.trim())).toEqual(['Theo hệ thống', 'Tiếng Việt', 'English']);
     expect(options.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
-    const section = root.querySelector('section[aria-label="Chung"]');
+    const section = root.querySelector('.st-group');
     options[2].click(); TestBed.tick(); fixture.detectChanges();
     expect(TestBed.inject(I18nService).pref()).toBe('en');
     expect(localStorage.getItem('tg.lang')).toBe('en');
-    expect(root.querySelector('section[aria-label="General"]')).toBe(section);
-    expect(root.querySelector('.set-pane h2')?.textContent).toBe('Language');
+    expect(root.querySelector('.st-group')).toBe(section);
+    expect(root.querySelector('.st-head h2')?.textContent).toBe('General');
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('General');
     expect(root.querySelector('[role="group"][aria-label="Language"] button[aria-pressed="true"]')?.textContent?.trim()).toBe('English');
   });

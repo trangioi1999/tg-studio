@@ -28,14 +28,14 @@ describe('ProjectSettingsForm', () => {
     expect(el.querySelector<HTMLInputElement>('input.mono')!.value).toBe('npm test');
   });
 
-  it('saves the edited settings with the rounds kept within 1–5', async () => {
+  it('saves the edited settings, the rounds picked from 1–5', async () => {
     const { backend, el, settle } = await setup();
     const check = el.querySelector<HTMLInputElement>('input.mono')!;
     check.value = 'npm run lint && npm test';
     check.dispatchEvent(new Event('input'));
-    const rounds = el.querySelector<HTMLInputElement>('.hk-rounds')!;
-    rounds.value = '9';
-    rounds.dispatchEvent(new Event('input'));
+    const rounds = [...el.querySelectorAll<HTMLButtonElement>('[role="group"] button')];
+    expect(rounds.map((r) => r.textContent?.trim())).toEqual(['1', '2', '3', '4', '5']);
+    rounds[4].click();
     el.querySelector<HTMLButtonElement>('.hk-save')!.click();
     await settle();
     expect(backend.saved).toEqual([['/repo', { setup: 'npm ci', check: 'npm run lint && npm test', autoFix: true, maxFixRounds: 5 }]]);
