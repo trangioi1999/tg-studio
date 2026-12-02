@@ -226,7 +226,7 @@ pub async fn start_agent(
     };
     // The account: asked for, else the one of the run this continues, else the active one.
     let run_account = resume_from.as_deref().and_then(|run| app.state::<Store>().account_of(run).ok().flatten());
-    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref().or(run_account.as_deref()), &private)?;
+    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, crate::tasks::chosen_account(account.as_deref(), run_account.as_deref()), &private)?;
     if let Some(settings) = &account.settings {
         // Before `--mcp-config`, which takes every value after it.
         args.extend(["--settings".to_string(), settings.path().to_string_lossy().into_owned()]);
@@ -288,6 +288,8 @@ pub async fn start_agent(
     if let Some(thread) = &thread { log_store_error(app.state::<Store>().set_run_thread(&run_id, thread, scope.as_deref())); }
     log_store_error(app.state::<Store>().set_run_account(&run_id, &account.account));
     publish(&app, crate::tasks::started_event(&run_id, agent, format!("{} · {}", bin.display(), cwd), None, &account.account));
+    // As a task does: the account is gone (the default answers) or a secret is missing.
+    for note in crate::tasks::launch_notes(&account) { publish(&app, crate::tasks::note_event(&run_id, agent, note)); }
 
     {
         let app = app.clone();
@@ -358,8 +360,7 @@ pub async fn start_agent(
         tauri::async_runtime::spawn(async move {
             let registration = registration;
             // Removed once the CLI has exited.
-            let _mcp_file = mcp_file;
-            let _account = account;
+            let _files = crate::tasks::RunFiles { mcp: mcp_file, account, warm_account: None };
             let finished = tokio::select! {
                 status = child.wait() => Some(status),
                 _ = stop_rx => None,

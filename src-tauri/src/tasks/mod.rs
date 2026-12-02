@@ -142,6 +142,46 @@ impl From<(PathBuf, Vec<String>)> for Cmd {
     fn from((program, args): (PathBuf, Vec<String>)) -> Self { Cmd { program, args, env: vec![], unset: vec![] } }
 }
 
+/// Every run whose process is alive: task sessions, headless runs and their live sessions.
+pub(crate) fn live_run_ids(app: &AppHandle) -> Vec<String> {
+    let mut ids: Vec<String> = app.state::<TaskRuns>().0.lock().map(|m| m.keys().cloned().collect()).unwrap_or_default();
+    ids.extend(app.state::<Runs>().0.lock().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default());
+    ids.extend(app.state::<headless::HeadlessSessions>().0.lock().map(|m| m.keys().cloned().collect::<Vec<_>>()).unwrap_or_default());
+    ids.sort();
+    ids.dedup();
+    ids
+}
+
+/// The account a run starts as: the one asked for, else the one of the run it continues
+/// (its CLI session lives in that account's folder); None: the agent's active account.
+pub(crate) fn chosen_account<'a>(asked: Option<&'a str>, run_account: Option<&'a str>) -> Option<&'a str> {
+    asked.or(run_account)
+}
+
+/// What the run's log says about its account: gone (the default is used), or secrets missing.
+pub(crate) fn launch_notes(account: &crate::accounts::launch::Launch) -> Vec<AppError> {
+    let mut notes = Vec::new();
+    if account.fallback { notes.push(app_err!("accounts.noteFallbackDefault", "Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.")); }
+    if !account.missing.is_empty() { notes.push(app_err!("accounts.noteSecretMissing", "Keychain không còn {keys} của tài khoản này. Mở Cài đặt › Tài khoản để nhập lại.", keys = account.missing.join(", "))); }
+    notes
+}
+
+/// An ACP adapter (claude-agent-acp, `TG_CLAUDE_ACP=1`) takes no `--settings`: an account that
+/// needs one (a gateway, settings items) would run as the plain login without a word.
+pub(crate) fn acp_account(native: bool, account: &crate::accounts::launch::Launch) -> Result<(), AppError> {
+    if native || account.settings.is_none() { return Ok(()); }
+    Err(app_err!("accounts.acpNoSettings", "Tài khoản này cần chạy Claude trực tiếp (`claude -p`); adapter ACP (TG_CLAUDE_ACP=1) không áp được cấu hình của nó. Bỏ TG_CLAUDE_ACP hoặc chọn tài khoản khác."))
+}
+
+/// Files a run's process reads while it runs, removed when the run ends: the MCP config and
+/// the account's `--settings` (its own launch, or the warm session's it took).
+pub(crate) struct RunFiles {
+    pub mcp: Option<mcp::ConfigFile>,
+    pub account: crate::accounts::launch::Launch,
+    #[allow(dead_code)] // held for its Drop (the `--settings` file)
+    pub warm_account: Option<crate::accounts::launch::Launch>,
+}
+
 /// The `started` event of a run, naming the account the core picked when it is not the default.
 pub(crate) fn started_event(id: &str, agent: AgentKind, line: String, parent: Option<&str>, account: &str) -> AgentEvent {
     let mut started = AgentEvent::new(id, agent, "started");
@@ -288,7 +328,7 @@ enum Adapter { Spawn(Cmd), Warm(Box<crate::tasks::warm::Warm>, Cmd) }
 
 /// Only eligible direct runs can claim a session opened in their working directory.
 async fn select_adapter(store: &Store, pool: &warm::WarmPool, agent: AgentKind, place: &Place,
-    cwd: Result<PathBuf, AppError>, eligible: bool, child: bool, command: Cmd, account: &str) -> Adapter {
+    cwd: Result<PathBuf, AppError>, eligible: bool, child: bool, command: Cmd, account: &crate::accounts::launch::Launch) -> Adapter {
     if let (Place::Direct, true, Ok(cwd)) = (place, eligible, cwd) {
         let key = warm::key_for(store, agent, &cwd, account);
         // tools/list is fixed at agent start: a warm bridge advertises parent-only tools.
@@ -698,9 +738,9 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     // The account: asked for, else the one of the run this continues (its session lives in
     // that account's folder), else the agent's active one.
     let run_account = previous_run.as_deref().and_then(|p| app.state::<Store>().account_of(p).ok().flatten());
-    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref().or(run_account.as_deref()), &private_dir(&app))?;
-    if account.fallback { notes.push(app_err!("accounts.noteFallbackDefault", "Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.")); }
-    if !account.missing.is_empty() { notes.push(app_err!("accounts.noteSecretMissing", "Keychain không còn {keys} của tài khoản này. Mở Cài đặt › Tài khoản để nhập lại.", keys = account.missing.join(", "))); }
+    let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, chosen_account(account.as_deref(), run_account.as_deref()), &private_dir(&app))?;
+    acp_account(native, &account)?;
+    notes.extend(launch_notes(&account));
     // `claude --resume` of a conversation that is not on this machine exits at once; a new
     // session told the recap is what the user gets anyway (as when `session/load` fails).
     let resumed = match resumed {
@@ -726,7 +766,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     // Direct children share the parent's cwd, but select_adapter excludes warm bridges for them.
     let adapter = select_adapter(&app.state::<Store>(), &app.state::<warm::WarmPool>(), agent,
         &place, env::scoped_dir(&repo, scope.as_deref()),
-        reuse.is_none() && resumed.is_none() && warm_fits(native, approval, &prefs), parent.is_some(), command, &account.account).await;
+        reuse.is_none() && resumed.is_none() && warm_fits(native, approval, &prefs), parent.is_some(), command, &account).await;
     // A new draft of a real task gets the project's setup script; not a question's throwaway draft, not a delegated agent.
     let setup_command = if !throwaway && parent.is_none() { crate::workspace::hooks::load(&app.state::<Store>(), &repo).setup } else { String::new() };
     let setup_sink: Arc<dyn EventSink> = Arc::new(AppSink(app.clone()));
@@ -819,9 +859,8 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     let env = TaskEnv { app: app.clone(), run_id: id.clone(), agent, scope, prompt: prompt.clone(), group: group.clone(), wt: wt.clone(), sink: sink.clone(), session: session.clone(),
         repo: repo.clone(), thread: thread.clone(), subfolder: scope_name.clone(), child: is_child };
     tauri::async_runtime::spawn(async move {
-        // Alive until the run ends: `claude -p` reads it, and MCP servers it restarts too.
-        let _config_file = config_file;
-        let (account, _warm_account) = (account, warm_account);
+        // Alive until the run ends: `claude -p` reads them, and MCP servers it restarts too.
+        let files = RunFiles { mcp: config_file, account, warm_account };
         // `claude -p` got its servers on the command line; an ACP session gets them in `session/new`.
         let mut servers: Vec<McpServer> = if native { Vec::new() } else { crate::tasks::warm::user_servers(&app.state::<Store>()) };
         let hub = app.state::<Arc<BridgeHub>>().inner().clone();
@@ -854,7 +893,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
             session.note(resume_refused(why));
             terminate_adapter(&mut child, pid).await;
             stderr_task.abort();
-            let fresh = native_command(approval, None, _config_file.as_ref().map(|f| f.path()), &launch_prefs, &account)
+            let fresh = native_command(approval, None, files.mcp.as_ref().map(|f| f.path()), &launch_prefs, &files.account)
                 .and_then(|command| spawn_adapter(&command, &start_dir));
             match fresh {
                 Ok(mut fresh) => {

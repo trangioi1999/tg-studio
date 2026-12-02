@@ -1,5 +1,7 @@
 export const errorsSystem = {
+  'err.accounts.acpNoSettings': 'Tài khoản này cần chạy Claude trực tiếp (`claude -p`); adapter ACP (TG_CLAUDE_ACP=1) không áp được cấu hình của nó. Bỏ TG_CLAUDE_ACP hoặc chọn tài khoản khác.',
   'err.accounts.dirFailed': 'Không tạo được thư mục tài khoản: {detail}',
+  'err.accounts.inUse': 'Tài khoản {name} đang được một agent dùng. Dừng agent đó rồi xoá lại.',
   'err.accounts.infoFailed': 'Không đọc được thông tin tài khoản: {detail}',
   'err.accounts.loginFailed': 'Đăng nhập không thành công: {detail}',
   'err.accounts.loginUnsupported': '{agent} chưa đăng nhập được từ app.',
@@ -15,6 +17,7 @@ export const errorsSystem = {
   'err.agents.probeFailed': '{detail}',
   'err.agents.probeTimeout': '{agent} không trả lời kịp.',
   'err.proxy.gatewayFailed': 'Gateway trả mã {status}.',
+  'err.proxy.gatewayNotJson': 'Gateway trả lời nhưng không phải JSON danh sách model. Kiểm tra lại địa chỉ gateway.',
   'err.proxy.invalidUrl': 'Địa chỉ proxy không hợp lệ: {url}',
   'err.proxy.saveFailed': 'Không lưu được proxy: {detail}',
   'err.proxy.testFailed': 'Không kiểm tra được kết nối: {detail}',

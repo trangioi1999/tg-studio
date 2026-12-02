@@ -262,7 +262,7 @@ impl ClientHandler for Silent {
 /// Opens a session without prompting (no tokens are spent) to read what the agent offers.
 #[tauri::command]
 pub async fn agent_options(store: tauri::State<'_, crate::store::Store>, agent: AgentKind, cwd: Option<String>, account: Option<String>) -> Result<AgentOptions, AppError> {
-    let launch = crate::accounts::launch::launch(&store, agent, account.as_deref(), &std::env::temp_dir())?;
+    let launch = crate::accounts::launch::launch_env(&store, agent, account.as_deref())?;
     options_for(agent, cwd, &launch.env, &launch.unset).await
 }
 
@@ -287,7 +287,7 @@ impl ClientHandler for CommandsHandler {
 
 #[tauri::command]
 pub async fn agent_commands(store: tauri::State<'_, crate::store::Store>, agent: AgentKind, cwd: Option<String>, account: Option<String>) -> Result<Vec<AgentCommand>, AppError> {
-    let launch = crate::accounts::launch::launch(&store, agent, account.as_deref(), &std::env::temp_dir())?;
+    let launch = crate::accounts::launch::launch_env(&store, agent, account.as_deref())?;
     commands_for(agent, cwd, &launch.env, &launch.unset).await
 }
 

@@ -46,6 +46,9 @@ pub struct Launch {
     pub unset: Vec<String>,
     /// Secret keys the account expects but the keychain no longer has.
     pub missing: Vec<String>,
+    /// A hash of everything the process gets (`WarmKey`): an edit of the account, one of its
+    /// secrets or the proxy changes it.
+    pub fingerprint: u64,
 }
 
 /// What decides who pays and where requests go; an account other than the default sets
@@ -61,6 +64,16 @@ pub(crate) fn credential_vars(agent: AgentKind) -> &'static [&'static str] {
 
 /// The launch of `account` (its id, or `default`) for `agent`, with the proxy's variables.
 pub fn launch(store: &crate::store::Store, agent: AgentKind, account: Option<&str>, private: &Path) -> Result<Launch, AppError> {
+    launch_with(store, agent, account, Some(private))
+}
+
+/// Only the environment of a launch, for a process that never sends a prompt (`agent_options`,
+/// `agent_commands`): no `--settings` file is written, and Claude's secrets stay in the keychain.
+pub fn launch_env(store: &crate::store::Store, agent: AgentKind, account: Option<&str>) -> Result<Launch, AppError> {
+    launch_with(store, agent, account, None)
+}
+
+fn launch_with(store: &crate::store::Store, agent: AgentKind, account: Option<&str>, private: Option<&Path>) -> Result<Launch, AppError> {
     let state = super::load(store);
     let id = account.unwrap_or_else(|| state.active_of(agent)).to_string();
     let proxy = crate::system::proxy::current(store);
@@ -70,23 +83,30 @@ pub fn launch(store: &crate::store::Store, agent: AgentKind, account: Option<&st
     }
 }
 
-pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, account: &str, proxy: &ProxyEnv, private: &Path) -> Result<Launch, AppError> {
+/// `private`: where the `--settings` file goes; None: environment only, no file.
+pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, account: &str, proxy: &ProxyEnv, private: Option<&Path>) -> Result<Launch, AppError> {
     let mut launch = Launch { account: DEFAULT.into(), env: proxy.for_agent(agent), ..Default::default() };
-    if account == DEFAULT { return Ok(launch); }
+    if account == DEFAULT { return Ok(launch.sealed(None)); }
     let (Some(found), Some(dir)) = (state.find(account).filter(|a| a.agent == agent), super::dir_in(root, account)) else {
         launch.fallback = true;
-        return Ok(launch);
+        return Ok(launch.sealed(None));
     };
     launch.account = found.id.clone();
     let dir_var = if agent == AgentKind::Codex { "CODEX_HOME" } else { "CLAUDE_CONFIG_DIR" };
     launch.env.push((dir_var.into(), dir.to_string_lossy().into_owned()));
     launch.config_dir = Some(dir);
+    if agent == AgentKind::Claude && private.is_none() {
+        // Everything else Claude's account sets goes in the file this launch does not write.
+        launch.unset = credential_vars(agent).iter().map(|k| k.to_string()).collect();
+        return Ok(launch.sealed(None));
+    }
     let (values, missing) = values_of(found)?;
     launch.missing = missing;
     let own: Vec<&str> = values.iter().filter(|((_, t), _)| *t == Target::Env).map(|((k, _), _)| k.as_str()).collect();
     // Claude reads the account's own in `--settings`, which wins anyway; Codex keeps what the account sets.
     launch.unset = credential_vars(agent).iter().filter(|k| agent == AgentKind::Claude || !own.contains(k)).map(|k| k.to_string()).collect();
-    if agent == AgentKind::Claude {
+    let mut written = None;
+    if let (AgentKind::Claude, Some(private)) = (agent, private) {
         let mut env = Map::new();
         let mut settings = Map::new();
         for (item, value) in values {
@@ -103,12 +123,26 @@ pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, ac
         }
         if !env.is_empty() || !settings.is_empty() {
             if !env.is_empty() { settings.insert("env".into(), Value::Object(env)); }
-            launch.settings = Some(SettingsFile::write(&Value::Object(settings), private)?);
+            let value = Value::Object(settings);
+            launch.settings = Some(SettingsFile::write(&value, private)?);
+            written = Some(value.to_string());
         }
     } else {
         launch.env.extend(values.into_iter().filter(|((_, t), _)| *t == Target::Env).map(|((k, _), v)| (k, v)));
     }
-    Ok(launch)
+    Ok(launch.sealed(written.as_deref()))
+}
+
+impl Launch {
+    /// Sets `fingerprint` from what the process gets: account, variables, removed variables
+    /// and the settings file's content (not its path, new each time). Hashed, never kept in clear.
+    fn sealed(mut self, settings: Option<&str>) -> Self {
+        use std::hash::{Hash, Hasher};
+        let mut hasher = std::collections::hash_map::DefaultHasher::new();
+        (&self.account, &self.env, &self.unset, &self.config_dir, settings).hash(&mut hasher);
+        self.fingerprint = hasher.finish();
+        self
+    }
 }
 
 /// Each item with its value, secrets read from the keychain; a secret that is gone is left
@@ -116,7 +150,8 @@ pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, ac
 #[allow(clippy::type_complexity)]
 fn values_of(account: &Account) -> Result<(Vec<((String, Target), String)>, Vec<String>), AppError> {
     let (mut out, mut missing) = (Vec::new(), Vec::new());
-    for item in &account.items {
+    // Saved before a key was blocked: never reaches the agent.
+    for item in account.items.iter().filter(|i| super::blocked_item(i).is_none()) {
         let value = if item.secret { secrets::get(&account.id, &item.key)? } else { item.value.clone() };
         match value {
             Some(value) => out.push(((item.key.clone(), item.target), value)),
@@ -163,7 +198,7 @@ mod tests {
 
     #[test]
     fn launch_default_sets_nothing() {
-        let l = launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, DEFAULT, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, DEFAULT, &ProxyEnv::off(), Some(&tmp())).unwrap();
         assert!(l.env.is_empty() && l.settings.is_none() && l.config_dir.is_none() && !l.fallback);
         assert_eq!(l.account, DEFAULT);
     }
@@ -174,7 +209,7 @@ mod tests {
         let state = AccountsState { accounts: vec![acc(id, AccountKind::Subscription, vec![], Some(ViaGateway { url: "https://cc.example".into(), enabled: true }))], ..Default::default() };
         secrets::set(id, crate::accounts::CC_TOKEN, "tok").unwrap();
         let (root, private) = (tmp(), tmp());
-        let l = launch_in(&state, &root, AgentKind::Claude, id, &ProxyEnv::off(), &private).unwrap();
+        let l = launch_in(&state, &root, AgentKind::Claude, id, &ProxyEnv::off(), Some(&private)).unwrap();
         assert_eq!(l.env, vec![("CLAUDE_CONFIG_DIR".to_string(), root.join(id).to_string_lossy().into_owned())]);
         let file = read(&l);
         assert_eq!(file["env"]["ANTHROPIC_BASE_URL"], "https://cc.example");
@@ -197,7 +232,7 @@ mod tests {
             ConfigItem { key: "model".into(), value: Some("claude-sonnet-4-5".into()), secret: false, target: Target::Settings }];
         let state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, items, None)], ..Default::default() };
         secrets::set(id, "ANTHROPIC_AUTH_TOKEN", "gw-token").unwrap();
-        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
         let file = read(&l);
         assert_eq!(file["env"]["ANTHROPIC_AUTH_TOKEN"], "gw-token");
         assert_eq!(file["env"]["ANTHROPIC_BASE_URL"], "https://gw.example");
@@ -211,17 +246,17 @@ mod tests {
     fn launch_account_unsets_inherited_credentials() {
         let id = "abcdefabcdefabcdefabcdefabcdef01";
         let state = AccountsState { accounts: vec![acc(id, AccountKind::Subscription, vec![], None)], ..Default::default() };
-        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
         for key in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS"] {
             assert!(l.unset.iter().any(|k| k == key), "{key} trong {:?}", l.unset);
         }
         let mut codex = acc(id, AccountKind::Subscription, vec![env_item("OPENAI_BASE_URL", "https://x.example")], None);
         codex.agent = AgentKind::Codex;
         let state = AccountsState { accounts: vec![codex], ..Default::default() };
-        let l = launch_in(&state, &tmp(), AgentKind::Codex, id, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&state, &tmp(), AgentKind::Codex, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
         assert!(l.unset.iter().any(|k| k == "OPENAI_API_KEY"));
         assert!(!l.unset.iter().any(|k| k == "OPENAI_BASE_URL"), "biến tài khoản tự đặt thì giữ");
-        assert!(launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, DEFAULT, &ProxyEnv::off(), &tmp()).unwrap().unset.is_empty());
+        assert!(launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, DEFAULT, &ProxyEnv::off(), Some(&tmp())).unwrap().unset.is_empty());
     }
 
     /// Review: a secret that is gone (keychain cleared) is reported, not silently dropped.
@@ -229,7 +264,7 @@ mod tests {
     fn launch_reports_missing_secret() {
         let id = "abcdefabcdefabcdefabcdefabcdef02";
         let state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, vec![env_item("ANTHROPIC_BASE_URL", "https://gw"), secret_item("ANTHROPIC_AUTH_TOKEN")], None)], ..Default::default() };
-        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
         assert_eq!(l.missing, vec!["ANTHROPIC_AUTH_TOKEN".to_string()]);
     }
 
@@ -244,9 +279,62 @@ mod tests {
         assert!(data.get("account").is_none());
     }
 
+    /// Review: a probe (`agent_options`, `agent_commands`) only needs the environment; it must
+    /// not write the gateway token to a file.
+    #[test]
+    fn env_only_launch_writes_no_settings_file() {
+        let id = "abcdefabcdefabcdefabcdefabcdef04";
+        let state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, vec![env_item("ANTHROPIC_BASE_URL", "https://gw"), secret_item("ANTHROPIC_AUTH_TOKEN")], None)], ..Default::default() };
+        secrets::set(id, "ANTHROPIC_AUTH_TOKEN", "gw-token-4").unwrap();
+        let (root, private) = (tmp(), tmp());
+        let l = launch_in(&state, &root, AgentKind::Claude, id, &ProxyEnv::off(), None).unwrap();
+        assert!(l.settings.is_none());
+        assert_eq!(std::fs::read_dir(&private).unwrap().count(), 0);
+        assert!(l.env.contains(&("CLAUDE_CONFIG_DIR".to_string(), root.join(id).to_string_lossy().into_owned())));
+        assert!(l.env.iter().all(|(_, v)| !v.contains("gw-token-4")));
+        assert!(l.unset.iter().any(|k| k == "ANTHROPIC_API_KEY"));
+        let full = launch_in(&state, &root, AgentKind::Claude, id, &ProxyEnv::off(), Some(&private)).unwrap();
+        assert!(full.settings.is_some());
+        assert_eq!(std::fs::read_dir(&private).unwrap().count(), 1);
+    }
+
+    /// Review: what a launch sets is fingerprinted, so a warm session opened before an edit of
+    /// the account (an item, a secret) or of the proxy is not handed out after it.
+    #[test]
+    fn fingerprint_follows_account_secret_and_proxy() {
+        let id = "abcdefabcdefabcdefabcdefabcdef05";
+        let mut state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, vec![env_item("ANTHROPIC_BASE_URL", "https://gw"), secret_item("ANTHROPIC_AUTH_TOKEN")], None)], ..Default::default() };
+        secrets::set(id, "ANTHROPIC_AUTH_TOKEN", "t1").unwrap();
+        let root = tmp();
+        let fp = |state: &AccountsState, proxy: &ProxyEnv| launch_in(state, &root, AgentKind::Claude, id, proxy, Some(&tmp())).unwrap().fingerprint;
+        let before = fp(&state, &ProxyEnv::off());
+        assert_eq!(before, fp(&state, &ProxyEnv::off()), "cùng cấu hình thì cùng dấu");
+        secrets::set(id, "ANTHROPIC_AUTH_TOKEN", "t2").unwrap();
+        let after_secret = fp(&state, &ProxyEnv::off());
+        assert_ne!(before, after_secret);
+        state.accounts[0].items[0].value = Some("https://gw2".into());
+        let after_item = fp(&state, &ProxyEnv::off());
+        assert_ne!(after_secret, after_item);
+        let proxy = crate::system::proxy::build(&crate::system::proxy::ProxySettings { mode: crate::system::proxy::ProxyMode::Manual, url: "http://p:1".into(), ..Default::default() }, None, None).unwrap();
+        assert_ne!(after_item, fp(&state, &proxy));
+    }
+
+    /// Items saved before a key was blocked never reach the agent.
+    #[test]
+    fn blocked_items_already_saved_are_skipped() {
+        let id = "abcdefabcdefabcdefabcdefabcdef06";
+        let items = vec![env_item("ANTHROPIC_BASE_URL", "https://gw"), env_item("BASH_ENV", "/tmp/x"),
+            ConfigItem { key: "env".into(), value: Some(r#"{"NODE_OPTIONS":"--require x"}"#.into()), secret: false, target: Target::Settings }];
+        let state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, items, None)], ..Default::default() };
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
+        let file = read(&l);
+        assert_eq!(file["env"]["ANTHROPIC_BASE_URL"], "https://gw");
+        assert!(file["env"].get("BASH_ENV").is_none() && file["env"].get("NODE_OPTIONS").is_none(), "{file}");
+    }
+
     #[test]
     fn launch_unknown_account_falls_back_to_default() {
-        let l = launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, "ffffffffffffffffffffffffffffffff", &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, "ffffffffffffffffffffffffffffffff", &ProxyEnv::off(), Some(&tmp())).unwrap();
         assert!(l.fallback && l.env.is_empty() && l.settings.is_none());
         assert_eq!(l.account, DEFAULT);
     }
@@ -258,7 +346,7 @@ mod tests {
         a.agent = AgentKind::Codex;
         let state = AccountsState { accounts: vec![a], ..Default::default() };
         let root = tmp();
-        let l = launch_in(&state, &root, AgentKind::Codex, id, &ProxyEnv::off(), &tmp()).unwrap();
+        let l = launch_in(&state, &root, AgentKind::Codex, id, &ProxyEnv::off(), Some(&tmp())).unwrap();
         assert!(l.settings.is_none());
         assert!(l.env.contains(&("CODEX_HOME".to_string(), root.join(id).to_string_lossy().into_owned())));
         assert!(l.env.contains(&("OPENAI_BASE_URL".to_string(), "https://x.example".to_string())));

@@ -29,12 +29,16 @@ pub struct ProxySettings {
     /// Whether a password is saved (its value never leaves the keychain).
     #[serde(default)]
     pub has_password: bool,
+    /// Whether System mode finds a proxy here: macOS reads its own settings; elsewhere only
+    /// `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` in the app's environment. Set by `get_proxy`.
+    #[serde(default)]
+    pub system_supported: bool,
 }
 
 fn all_agents() -> Vec<AgentKind> { AgentKind::ALL.to_vec() }
 
 impl Default for ProxySettings {
-    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false } }
+    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false, system_supported: false } }
 }
 
 /// The proxy variables for the processes of one spawn.
@@ -132,10 +136,26 @@ pub fn load(store: &Store) -> ProxySettings {
     store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
 }
 
+/// The proxy the usual variables name (`get`: a variable's value), HTTPS first, with `NO_PROXY`.
+pub fn env_proxy(get: impl Fn(&str) -> Option<String>) -> Option<SystemProxy> {
+    let first = |keys: &[&str]| keys.iter().filter_map(|k| get(k)).map(|v| v.trim().to_string()).find(|v| !v.is_empty());
+    let url = first(&["HTTPS_PROXY", "https_proxy", "HTTP_PROXY", "http_proxy", "ALL_PROXY", "all_proxy"])?;
+    let exceptions = first(&["NO_PROXY", "no_proxy"]).map(|list| list.split(',').map(|h| h.trim().to_string()).filter(|h| !h.is_empty()).collect()).unwrap_or_default();
+    Some(SystemProxy { url, exceptions })
+}
+
+/// macOS: `scutil --proxy`. Elsewhere there is no one system setting to read, so the app's
+/// own environment (what a desktop session or a shell exports) stands for it.
 fn system_proxy() -> Option<SystemProxy> {
-    if !cfg!(target_os = "macos") { return None; }
+    if !cfg!(target_os = "macos") { return env_proxy(|k| std::env::var(k).ok()); }
     let out = crate::system::env::std_command("scutil").arg("--proxy").output().ok()?;
     parse_scutil(&String::from_utf8_lossy(&out.stdout))
+}
+
+fn system_supported_with(macos: bool, env: Option<SystemProxy>) -> bool { macos || env.is_some() }
+
+fn system_supported() -> bool {
+    system_supported_with(cfg!(target_os = "macos"), env_proxy(|k| std::env::var(k).ok()))
 }
 
 /// The proxy for the processes started now. A broken setting means no proxy, as when off.
@@ -168,7 +188,7 @@ pub fn parse_models(json: &str) -> Option<Vec<GatewayModel>> {
 }
 
 #[tauri::command(async)]
-pub fn get_proxy(store: tauri::State<'_, Store>) -> ProxySettings { load(&store) }
+pub fn get_proxy(store: tauri::State<'_, Store>) -> ProxySettings { ProxySettings { system_supported: system_supported(), ..load(&store) } }
 
 /// Saves the proxy. `password`: `Some("")` removes the saved one, `None` keeps it.
 #[tauri::command(async)]
@@ -182,7 +202,7 @@ pub fn save_proxy(store: tauri::State<'_, Store>, settings: ProxySettings, passw
     }
     let raw = serde_json::to_string(&settings).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
     store.set_setting(KEY, &raw).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
-    Ok(settings)
+    Ok(ProxySettings { system_supported: system_supported(), ..settings })
 }
 
 /// One request with `curl`, headers in a private config file (never on the command line).
@@ -279,8 +299,13 @@ pub async fn gateway_models(store: tauri::State<'_, Store>, url: String, key: Op
         (token.map(|t| vec![format!("Authorization: Bearer {t}")]).unwrap_or_default(), current(&store).for_agent(AgentKind::Claude))
     };
     let (status, _, body) = curl(&format!("{}/v1/models", url.trim().trim_end_matches('/')), &headers, &env).await?;
+    models_of(status, &body)
+}
+
+/// The models of a gateway's answer, or why there are none.
+fn models_of(status: u16, body: &str) -> Result<Vec<GatewayModel>, AppError> {
     if status != 200 { return Err(app_err!("proxy.gatewayFailed", "Gateway trả mã {status}.", status = status)); }
-    parse_models(&body).ok_or_else(|| app_err!("proxy.gatewayFailed", "Gateway trả mã {status}.", status = "?"))
+    parse_models(body).ok_or_else(|| app_err!("proxy.gatewayNotJson", "Gateway trả lời nhưng không phải JSON danh sách model. Kiểm tra lại địa chỉ gateway."))
 }
 
 #[cfg(test)]
@@ -340,6 +365,32 @@ mod tests {
         assert_eq!(var(&env, "HTTPS_PROXY"), Some("http://10.0.0.5:8080"));
         assert_eq!(var(&env, "NO_PROXY"), Some("*.local,169.254/16,localhost,127.0.0.1,::1"));
         assert!(build(&s, None, None).unwrap().for_agent(AgentKind::Claude).is_empty());
+    }
+
+    /// Review: outside macOS, System mode reads the usual variables instead of doing nothing.
+    #[test]
+    fn env_proxy_is_read_from_standard_variables() {
+        let vars = |pairs: &'static [(&'static str, &'static str)]| move |k: &str| pairs.iter().find(|(n, _)| *n == k).map(|(_, v)| v.to_string());
+        assert_eq!(env_proxy(vars(&[])), None);
+        assert_eq!(env_proxy(vars(&[("HTTPS_PROXY", "  ")])), None);
+        assert_eq!(env_proxy(vars(&[("http_proxy", "http://h:8080"), ("no_proxy", "a.example, .corp")])),
+            Some(SystemProxy { url: "http://h:8080".into(), exceptions: vec!["a.example".into(), ".corp".into()] }));
+        assert_eq!(env_proxy(vars(&[("HTTP_PROXY", "http://h:1"), ("HTTPS_PROXY", "http://s:2")])).unwrap().url, "http://s:2");
+        assert_eq!(env_proxy(vars(&[("ALL_PROXY", "socks5://s:1080")])).unwrap().url, "socks5://s:1080");
+        assert!(system_supported_with(true, None), "macOS đọc proxy của hệ thống");
+        assert!(!system_supported_with(false, None));
+        assert!(system_supported_with(false, env_proxy(vars(&[("HTTPS_PROXY", "http://s:2")]))));
+        let s: ProxySettings = serde_json::from_str(r#"{"mode":"system"}"#).unwrap();
+        assert!(!s.system_supported, "trường cũ thiếu thì mặc định false");
+        assert!(serde_json::to_value(&s).unwrap().get("systemSupported").is_some());
+    }
+
+    /// Review: a 200 that is not a model list says so instead of "Gateway trả mã ?.".
+    #[test]
+    fn gateway_reply_that_is_not_json_is_named() {
+        assert_eq!(models_of(200, "<html>login</html>").unwrap_err().code, "proxy.gatewayNotJson");
+        assert_eq!(models_of(401, "{}").unwrap_err().code, "proxy.gatewayFailed");
+        assert_eq!(models_of(200, r#"{"data":[{"id":"deploy/m"}]}"#).unwrap().len(), 1);
     }
 
     #[test]

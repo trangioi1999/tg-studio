@@ -1,7 +1,9 @@
 import type { errorsSystem as vi } from '../vi/errors-system';
 
 export const errorsSystem: Record<keyof typeof vi, string> = {
+  'err.accounts.acpNoSettings': 'This account needs Claude run directly (`claude -p`); the ACP adapter (TG_CLAUDE_ACP=1) cannot apply its settings. Unset TG_CLAUDE_ACP or pick another account.',
   'err.accounts.dirFailed': 'Could not create the account folder: {detail}',
+  'err.accounts.inUse': 'Account {name} is in use by an agent. Stop that agent, then delete it.',
   'err.accounts.infoFailed': 'Could not read the account details: {detail}',
   'err.accounts.loginFailed': 'Sign-in failed: {detail}',
   'err.accounts.loginUnsupported': '{agent} cannot be signed in from the app yet.',
@@ -17,6 +19,7 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.agents.probeFailed': '{detail}',
   'err.agents.probeTimeout': '{agent} did not answer in time.',
   'err.proxy.gatewayFailed': 'The gateway answered {status}.',
+  'err.proxy.gatewayNotJson': 'The gateway answered, but not with a JSON list of models. Check the gateway address.',
   'err.proxy.invalidUrl': 'Invalid proxy address: {url}',
   'err.proxy.saveFailed': 'Could not save the proxy: {detail}',
   'err.proxy.testFailed': 'Could not check the connection: {detail}',
