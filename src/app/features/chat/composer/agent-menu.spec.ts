@@ -70,6 +70,9 @@ describe('agent menu accounts', () => {
     runs.runs.set([run({ account: null })]);
     fixture.detectChanges();
     expect(el.querySelector('.turn-who .ac-chip')).toBeNull();
+    runs.runs.set([run({ account: 'default' })]);
+    fixture.detectChanges();
+    expect(el.querySelector('.turn-who .ac-chip')).toBeNull();
   });
 
   it('opens a new session with a recap when the account changed', async () => {

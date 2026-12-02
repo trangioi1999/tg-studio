@@ -55,7 +55,7 @@ import { ChatState } from '../chat.state';
       <header class="turn-who">
         <tg-agent-avatar [agent]="tr.agent" [size]="24" />
         <strong>{{ meta[tr.agent].name }}</strong>
-        @if (tr.account) { <span class="ac-chip"><span class="ac-ini xs" aria-hidden="true">{{ chat.accounts.label(tr.agent, tr.account).charAt(0).toUpperCase() }}</span><span class="ac-chip-name">{{ chat.accounts.label(tr.agent, tr.account) }}</span></span> }
+        @if (tr.account && tr.account !== 'default') { <span class="ac-chip"><span class="ac-ini xs" aria-hidden="true">{{ chat.accounts.label(tr.agent, tr.account).charAt(0).toUpperCase() }}</span><span class="ac-chip-name">{{ chat.accounts.label(tr.agent, tr.account) }}</span></span> }
         <span class="dim">{{ tr.model ? '· ' + tr.model + ' ' : '' }}· {{ permLabel(tr) }} · {{ duration(tr) }}@if (tr.credits; as c) { · <span [title]="creditsTitle(tr)">{{ fmtCredits(c.turn) }} credit</span> } @else if (costOf(tr) !== null) { · {{ usd(costOf(tr)) }} }</span>
         <span class="spacer"></span>
         <span class="pill" [attr.data-status]="turnStatus(tr)">

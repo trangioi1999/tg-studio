@@ -3,6 +3,7 @@ import { I18nService } from './services/app/i18n.service';
 import { CheckService } from './services/runs/check.service';
 import { Component, DestroyRef, computed, effect, inject, untracked } from '@angular/core';
 import { AgentsService } from './services/agents/agents.service';
+import { AccountsService } from './services/agents/accounts.service';
 import { BudgetService } from './services/usage/budget.service';
 import { DiagnosticsService } from './services/app/diagnostics.service';
 import { RunsService } from './services/runs/runs.service';
@@ -38,6 +39,8 @@ export class App {
     inject(I18nService);
     // Detect CLIs at startup: the composer needs them whatever screen is open.
     void inject(AgentsService).refresh();
+    // The chat's agent menu lists accounts before Settings is ever opened.
+    void inject(AccountsService).refresh();
     // Loads prices and budgets, and enforces budgets from the start.
     inject(BudgetService);
     // Starts collecting UI errors for the diagnostics report.

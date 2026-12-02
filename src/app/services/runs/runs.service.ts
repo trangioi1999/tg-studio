@@ -168,7 +168,7 @@ export class RunsService {
     const sent = recap ? `${recap}\n\n${prompt}` : prompt;
     const id = await this.backend.start(agent, sent, cwd, thread, resumeFrom, scope, this.agents.prefsFor(agent), account);
     const model = this.agents.modelLabel(agent);
-    this.upsert(id, agent, (r) => ({ ...r, prompt, cwd, thread, project: cwd, scope, model, perm: 'read', account: account ?? r.account }));
+    this.upsert(id, agent, (r) => ({ ...r, prompt, cwd, thread, project: cwd, scope, model, perm: 'read', account: account === 'default' ? null : (account ?? r.account) }));
     this.selectedId.set(id);
   }
 
@@ -183,7 +183,7 @@ export class RunsService {
     const id = await this.backend.startTask(agent, prompt, repo, null, opts.reuse ?? null, opts.singleTurn ?? false, opts.recap ?? null, thread, opts.scope ?? null, this.agents.prefsFor(agent), opts.place ?? null, opts.base ?? null, approval, opts.fresh ?? false, opts.compact ?? false, opts.account ?? null);
     const model = this.agents.modelLabel(agent);
     const perm = approval === 'deny' ? 'read' : approval;
-    this.upsert(id, agent, (r) => ({ ...r, prompt: opts.title ?? prompt, cwd: repo, task: true, thread, project: repo, scope: opts.scope ?? null, model, perm, place, account: opts.account ?? r.account }));
+    this.upsert(id, agent, (r) => ({ ...r, prompt: opts.title ?? prompt, cwd: repo, task: true, thread, project: repo, scope: opts.scope ?? null, model, perm, place, account: opts.account === 'default' ? null : (opts.account ?? r.account) }));
     this.selectedId.set(id);
     return id;
   }
