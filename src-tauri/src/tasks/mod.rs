@@ -135,14 +135,28 @@ pub(crate) struct Cmd {
     pub program: PathBuf,
     pub args: Vec<String>,
     pub env: Vec<(String, String)>,
+    /// Inherited variables removed for this account (`accounts::launch::Launch::unset`).
+    pub unset: Vec<String>,
 }
 impl From<(PathBuf, Vec<String>)> for Cmd {
-    fn from((program, args): (PathBuf, Vec<String>)) -> Self { Cmd { program, args, env: vec![] } }
+    fn from((program, args): (PathBuf, Vec<String>)) -> Self { Cmd { program, args, env: vec![], unset: vec![] } }
+}
+
+/// The `started` event of a run, naming the account the core picked when it is not the default.
+pub(crate) fn started_event(id: &str, agent: AgentKind, line: String, parent: Option<&str>, account: &str) -> AgentEvent {
+    let mut started = AgentEvent::new(id, agent, "started");
+    started.line = Some(line);
+    let mut data = serde_json::Map::new();
+    if let Some(parent) = parent { data.insert("parent".into(), json!(parent)); }
+    if account != crate::accounts::DEFAULT { data.insert("account".into(), json!(account)); }
+    if !data.is_empty() { started.data = Some(serde_json::Value::Object(data)); }
+    started
 }
 
 /// The ACP adapter process (or `claude -p`), with piped stdio, started in `dir`.
 pub(crate) fn spawn_adapter(command: &Cmd, dir: &Path) -> Result<Child, AppError> {
     let mut process = env::command(&command.program);
+    for key in &command.unset { process.env_remove(key); }
     process.args(&command.args).envs(command.env.iter().map(|(k, v)| (k, v))).current_dir(dir)
         .env("PATH", env::login_path()).stdin(Stdio::piped()).stdout(Stdio::piped())
         .stderr(Stdio::piped()).kill_on_drop(true);
@@ -197,7 +211,7 @@ pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_confi
     if let Some(effort) = prefs.effort.as_deref().filter(|e| !e.is_empty() && *e != "default") {
         args.splice(1..1, ["--effort".to_string(), effort.to_string()]);
     }
-    Ok(Cmd { program, args, env: account.env.clone() })
+    Ok(Cmd { program, args, env: account.env.clone(), unset: account.unset.clone() })
 }
 
 /// Whether a new task may take a session opened ahead of time. A warm `claude -p` was opened
@@ -686,6 +700,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     let run_account = previous_run.as_deref().and_then(|p| app.state::<Store>().account_of(p).ok().flatten());
     let account = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref().or(run_account.as_deref()), &private_dir(&app))?;
     if account.fallback { notes.push(app_err!("accounts.noteFallbackDefault", "Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.")); }
+    if !account.missing.is_empty() { notes.push(app_err!("accounts.noteSecretMissing", "Keychain không còn {keys} của tài khoản này. Mở Cài đặt › Tài khoản để nhập lại.", keys = account.missing.join(", "))); }
     // `claude --resume` of a conversation that is not on this machine exits at once; a new
     // session told the recap is what the user gets anyway (as when `session/load` fails).
     let resumed = match resumed {
@@ -697,7 +712,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     };
     // `claude -p` takes its MCP servers, tg-bridge, session and modes on the command line.
     let (command, mut launch) = match acp_command {
-        Some(command) => (Cmd { env: account.env.clone(), ..command.into() }, None),
+        Some(command) => (Cmd { env: account.env.clone(), unset: account.unset.clone(), ..command.into() }, None),
         None => {
             let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store), bridge_enabled(&store)) };
             let hub = app.state::<Arc<BridgeHub>>().inner().clone();
@@ -782,10 +797,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         app.state::<SessionInboxes>().0.lock().unwrap().insert(id.clone(), tx);
         Some(rx)
     };
-    let mut started = AgentEvent::new(&id, agent, "started");
-    started.line = Some(format!("{} · {}", agent.display_name(), wt.path.display()));
-    if let Some((parent, _)) = &parent { started.data = Some(json!({ "parent": parent })); }
-    sink.emit(started);
+    sink.emit(started_event(&id, agent, format!("{} · {}", agent.display_name(), wt.path.display()), parent.as_ref().map(|(p, _)| p.as_str()), &account.account));
     for note in notes { session.note(note); }
     // A warm `claude -p` was opened asking (Hỏi trước); this run may want another mode.
     if opened.is_some() && approval != Approval::Ask {

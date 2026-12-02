@@ -70,10 +70,13 @@ impl Terminals {
 
     /// A terminal running one program (an agent's login), with extra variables.
     #[allow(clippy::too_many_arguments)]
-    pub fn open_program(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String], vars: &[(String, String)],
+    pub fn open_program(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String], vars: &[(String, String)], unset: &[String],
         on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
     ) -> Result<TerminalInfo, AppError> {
-        self.open_with(key, cwd, cols, rows, program, args, vars, on_output, on_exit)
+        let mut all = vars.to_vec();
+        // An empty value stands for "remove": CommandBuilder starts from the app's environment.
+        all.extend(unset.iter().map(|k| (k.clone(), String::new())));
+        self.open_with(key, cwd, cols, rows, program, args, &all, on_output, on_exit)
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -95,7 +98,7 @@ impl Terminals {
         command.cwd(cwd);
         command.env("PATH", env::login_path());
         command.env("TERM", "xterm-256color");
-        for (k, v) in vars { command.env(k, v); }
+        for (k, v) in vars { if v.is_empty() { command.env_remove(k); } else { command.env(k, v); } }
         let mut child = pair.slave.spawn_command(command).map_err(|e| app_err!("system.shellFailed", "Không mở được shell: {detail}", detail = e))?;
         drop(pair.slave);
         let registration = resources::Registration::new(child.process_id(), Owner::Terminal(key.into()));

@@ -9,6 +9,7 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.accounts.keychainFailed': 'Could not use the keychain: {detail}',
   'err.accounts.noteFallbackDefault': 'This conversation’s account is gone. Using the default account.',
   'err.accounts.settingsWriteFailed': 'Could not write the account settings: {detail}',
+  'err.accounts.noteSecretMissing': 'The Keychain no longer has {keys} for this account. Enter it again in Settings › Accounts.',
   'err.accounts.notFound': 'Account not found.',
   'err.accounts.storeFailed': 'Could not save the account list: {detail}',
   'err.agents.adapterMissing': 'Could not find the adapter for {agent}.',

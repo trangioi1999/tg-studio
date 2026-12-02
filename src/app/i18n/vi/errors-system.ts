@@ -7,6 +7,7 @@ export const errorsSystem = {
   'err.accounts.keychainFailed': 'Không dùng được Keychain: {detail}',
   'err.accounts.noteFallbackDefault': 'Tài khoản của cuộc trò chuyện này không còn. Dùng tài khoản mặc định.',
   'err.accounts.settingsWriteFailed': 'Không ghi được cấu hình tài khoản: {detail}',
+  'err.accounts.noteSecretMissing': 'Keychain không còn {keys} của tài khoản này. Mở Cài đặt › Tài khoản để nhập lại.',
   'err.accounts.notFound': 'Không tìm thấy tài khoản.',
   'err.accounts.storeFailed': 'Không lưu được danh sách tài khoản: {detail}',
   'err.agents.adapterMissing': 'Không tìm thấy adapter cho {agent}.',

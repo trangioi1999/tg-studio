@@ -239,6 +239,7 @@ pub async fn start_agent(
         }
     }
     let mut command = env::command(&bin);
+    for key in &account.unset { command.env_remove(key); }
     command.args(&args).current_dir(env::scoped_dir(std::path::Path::new(&cwd), scope.as_deref())?).env("PATH", env::login_path())
         .envs(account.env.iter().map(|(k, v)| (k, v)))
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
@@ -286,9 +287,7 @@ pub async fn start_agent(
 
     if let Some(thread) = &thread { log_store_error(app.state::<Store>().set_run_thread(&run_id, thread, scope.as_deref())); }
     log_store_error(app.state::<Store>().set_run_account(&run_id, &account.account));
-    let mut started = AgentEvent::new(&run_id, agent, "started");
-    started.line = Some(format!("{} · {}", bin.display(), cwd));
-    publish(&app, started);
+    publish(&app, crate::tasks::started_event(&run_id, agent, format!("{} · {}", bin.display(), cwd), None, &account.account));
 
     {
         let app = app.clone();

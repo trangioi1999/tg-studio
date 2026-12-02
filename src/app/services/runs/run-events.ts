@@ -64,6 +64,9 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
     case 'log':
     case 'stderr': {
       const parentId = e.kind === 'started' ? dataOf(e)['parent'] : undefined;
+      // The account the core ran it as, whichever path started it (handoff, parallel, pipeline).
+      const account = e.kind === 'started' ? dataOf(e)['account'] : undefined;
+      if (typeof account === 'string') run = { ...run, account };
       if (typeof parentId === 'string') {
         // A delegated run belongs to its parent's conversation, nested in it.
         // An agent's own subagent (ACP child session) has no draft of its own; a delegated agent does.

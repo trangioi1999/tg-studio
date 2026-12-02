@@ -42,6 +42,21 @@ pub struct Launch {
     pub settings: Option<SettingsFile>,
     /// `CLAUDE_CONFIG_DIR` / `CODEX_HOME`; None: the agent's own default.
     pub config_dir: Option<PathBuf>,
+    /// Variables the app may have inherited (a shell's API key) that this account must not see.
+    pub unset: Vec<String>,
+    /// Secret keys the account expects but the keychain no longer has.
+    pub missing: Vec<String>,
+}
+
+/// What decides who pays and where requests go; an account other than the default sets
+/// its own or none.
+pub(crate) fn credential_vars(agent: AgentKind) -> &'static [&'static str] {
+    match agent {
+        AgentKind::Claude => &["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS",
+            "CLAUDE_CODE_USE_BEDROCK", "CLAUDE_CODE_USE_VERTEX", "CLAUDE_CODE_OAUTH_TOKEN"],
+        AgentKind::Codex => &["OPENAI_API_KEY", "OPENAI_BASE_URL", "CODEX_API_KEY"],
+        _ => &[],
+    }
 }
 
 /// The launch of `account` (its id, or `default`) for `agent`, with the proxy's variables.
@@ -66,7 +81,11 @@ pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, ac
     let dir_var = if agent == AgentKind::Codex { "CODEX_HOME" } else { "CLAUDE_CONFIG_DIR" };
     launch.env.push((dir_var.into(), dir.to_string_lossy().into_owned()));
     launch.config_dir = Some(dir);
-    let values = values_of(found)?;
+    let (values, missing) = values_of(found)?;
+    launch.missing = missing;
+    let own: Vec<&str> = values.iter().filter(|((_, t), _)| *t == Target::Env).map(|((k, _), _)| k.as_str()).collect();
+    // Claude reads the account's own in `--settings`, which wins anyway; Codex keeps what the account sets.
+    launch.unset = credential_vars(agent).iter().filter(|k| agent == AgentKind::Claude || !own.contains(k)).map(|k| k.to_string()).collect();
     if agent == AgentKind::Claude {
         let mut env = Map::new();
         let mut settings = Map::new();
@@ -92,14 +111,20 @@ pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, ac
     Ok(launch)
 }
 
-/// Each item with its value, secrets read from the keychain; a secret that is gone is left out.
-fn values_of(account: &Account) -> Result<Vec<((String, Target), String)>, AppError> {
-    let mut out = Vec::new();
+/// Each item with its value, secrets read from the keychain; a secret that is gone is left
+/// out and named in the second list.
+#[allow(clippy::type_complexity)]
+fn values_of(account: &Account) -> Result<(Vec<((String, Target), String)>, Vec<String>), AppError> {
+    let (mut out, mut missing) = (Vec::new(), Vec::new());
     for item in &account.items {
         let value = if item.secret { secrets::get(&account.id, &item.key)? } else { item.value.clone() };
-        if let Some(value) = value { out.push(((item.key.clone(), item.target), value)); }
+        match value {
+            Some(value) => out.push(((item.key.clone(), item.target), value)),
+            None if item.secret => missing.push(item.key.clone()),
+            None => {}
+        }
     }
-    Ok(out)
+    Ok((out, missing))
 }
 
 /// A pasted settings value keeps its JSON type when it has one (`true`, `3`, `{…}`).
@@ -179,6 +204,44 @@ mod tests {
         assert_eq!(file["model"], "claude-sonnet-4-5");
         assert!(file["env"].get("ANTHROPIC_API_KEY").is_none());
         assert!(l.env.iter().all(|(_, v)| !v.contains("gw-token")));
+    }
+
+    /// Review: a plan account must not bill a key the app inherited from the user's shell.
+    #[test]
+    fn launch_account_unsets_inherited_credentials() {
+        let id = "abcdefabcdefabcdefabcdefabcdef01";
+        let state = AccountsState { accounts: vec![acc(id, AccountKind::Subscription, vec![], None)], ..Default::default() };
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), &tmp()).unwrap();
+        for key in ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "ANTHROPIC_BASE_URL", "ANTHROPIC_CUSTOM_HEADERS"] {
+            assert!(l.unset.iter().any(|k| k == key), "{key} trong {:?}", l.unset);
+        }
+        let mut codex = acc(id, AccountKind::Subscription, vec![env_item("OPENAI_BASE_URL", "https://x.example")], None);
+        codex.agent = AgentKind::Codex;
+        let state = AccountsState { accounts: vec![codex], ..Default::default() };
+        let l = launch_in(&state, &tmp(), AgentKind::Codex, id, &ProxyEnv::off(), &tmp()).unwrap();
+        assert!(l.unset.iter().any(|k| k == "OPENAI_API_KEY"));
+        assert!(!l.unset.iter().any(|k| k == "OPENAI_BASE_URL"), "biến tài khoản tự đặt thì giữ");
+        assert!(launch_in(&AccountsState::default(), &tmp(), AgentKind::Claude, DEFAULT, &ProxyEnv::off(), &tmp()).unwrap().unset.is_empty());
+    }
+
+    /// Review: a secret that is gone (keychain cleared) is reported, not silently dropped.
+    #[test]
+    fn launch_reports_missing_secret() {
+        let id = "abcdefabcdefabcdefabcdefabcdef02";
+        let state = AccountsState { accounts: vec![acc(id, AccountKind::Gateway, vec![env_item("ANTHROPIC_BASE_URL", "https://gw"), secret_item("ANTHROPIC_AUTH_TOKEN")], None)], ..Default::default() };
+        let l = launch_in(&state, &tmp(), AgentKind::Claude, id, &ProxyEnv::off(), &tmp()).unwrap();
+        assert_eq!(l.missing, vec!["ANTHROPIC_AUTH_TOKEN".to_string()]);
+    }
+
+    /// Review: the run learns which account the core picked, even when the UI sent none.
+    #[test]
+    fn started_event_names_the_account() {
+        let ev = crate::tasks::started_event("r1", AgentKind::Claude, "x".into(), None, "abcdefabcdefabcdefabcdefabcdef03");
+        assert_eq!(ev.data.unwrap()["account"], "abcdefabcdefabcdefabcdefabcdef03");
+        let ev = crate::tasks::started_event("r1", AgentKind::Claude, "x".into(), Some("p"), DEFAULT);
+        let data = ev.data.unwrap();
+        assert_eq!(data["parent"], "p");
+        assert!(data.get("account").is_none());
     }
 
     #[test]

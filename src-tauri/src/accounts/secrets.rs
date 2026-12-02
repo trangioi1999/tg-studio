@@ -1,5 +1,6 @@
 //! Secret values of accounts and the proxy, in the OS keychain (macOS Keychain, Windows
-//! Credential Manager, Secret Service). Nothing here is ever written to SQLite or a log.
+//! Credential Manager, Linux keyutils backed by Secret Service so it survives a reboot).
+//! Nothing here is ever written to SQLite or a log.
 use crate::AppError;
 
 const SERVICE: &str = "tg-studio";

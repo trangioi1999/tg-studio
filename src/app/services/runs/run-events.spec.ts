@@ -59,6 +59,13 @@ describe('applyEvent', () => {
     expect(applyEvent(first, ev({ agent: 'kiro', kind: 'usage', usage }), { stopping: false }).run.credits).toEqual({ total: 1, turn: 0.32 });
   });
 
+  it('keeps the account the core picked, so the next message stays in the session (review: handoff, parallel, pipeline)', () => {
+    const { run: r } = applyEvent(run({ id: 'h' }), ev({ runId: 'h', kind: 'started', line: 'x', data: { account: 'acc-1' } }), { parent: undefined, stopping: false });
+    expect(r.account).toBe('acc-1');
+    const { run: d } = applyEvent(run({ id: 'd', account: 'acc-2' }), ev({ runId: 'd', kind: 'started', line: 'x' }), { parent: undefined, stopping: false });
+    expect(d.account).toBe('acc-2');
+  });
+
   it('joins a delegated run to its parent\'s conversation', () => {
     const parent = run({ id: 'p', thread: 'tp', project: '/repo', scope: 'src', perm: 'auto' });
     const { run: child } = applyEvent(run({ id: 'c', thread: 'c', project: '' }), ev({ runId: 'c', kind: 'started', line: 'x', data: { parent: 'p' } }), { parent, stopping: false });

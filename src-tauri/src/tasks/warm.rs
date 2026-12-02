@@ -166,7 +166,7 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
     } else { None };
     let command = match &launch {
         Some(launch) => crate::tasks::native_command(Approval::Ask, None, launch.file.as_ref().map(|f| f.path()), &Default::default(), &account)?,
-        None => crate::tasks::Cmd { env: account.env.clone(), ..key.agent.acp_command(env::which).ok_or("Không tìm thấy adapter.")?.into() },
+        None => crate::tasks::Cmd { env: account.env.clone(), unset: account.unset.clone(), ..key.agent.acp_command(env::which).ok_or("Không tìm thấy adapter.")?.into() },
     };
     let timeout = setup_timeout(&command.program);
     let mut child = crate::tasks::spawn_adapter(&command, &key.cwd)?;

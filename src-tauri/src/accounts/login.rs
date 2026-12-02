@@ -60,6 +60,24 @@ fn account_of(store: &Store, id: &str) -> Result<(AgentKind, Option<std::path::P
     Ok((agent, super::dir_of(id), state.find(id).cloned()))
 }
 
+/// What a sign-in or status command of an account runs with: its folder, the proxy, and
+/// without inherited credentials (`launch::credential_vars`) when it is not the default.
+pub(crate) fn login_vars(agent: AgentKind, dir: Option<&std::path::Path>, proxy: &crate::system::proxy::ProxyEnv) -> (Vec<(String, String)>, Vec<String>) {
+    let mut vars = proxy.for_agent(agent);
+    let mut unset = Vec::new();
+    if let Some(dir) = dir {
+        let key = if agent == AgentKind::Codex { "CODEX_HOME" } else { "CLAUDE_CONFIG_DIR" };
+        vars.push((key.into(), dir.to_string_lossy().into_owned()));
+        unset = super::launch::credential_vars(agent).iter().map(|k| k.to_string()).collect();
+    }
+    (vars, unset)
+}
+
+fn apply(cmd: &mut tokio::process::Command, (vars, unset): &(Vec<(String, String)>, Vec<String>)) {
+    for key in unset { cmd.env_remove(key); }
+    cmd.envs(vars.iter().map(|(k, v)| (k, v)));
+}
+
 fn quiet_dir() -> std::path::PathBuf {
     // Never the home folder: Claude looks around its working folder and macOS would ask
     // for Desktop, Documents… on behalf of TG Studio.
@@ -72,13 +90,14 @@ fn quiet_dir() -> std::path::PathBuf {
 #[tauri::command]
 pub async fn account_info(store: tauri::State<'_, Store>, id: String) -> Result<AccountInfo, AppError> {
     let (agent, dir, _) = account_of(&store, &id)?;
+    let env = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
     match agent {
         AgentKind::Claude => {
             let Some(claude) = crate::system::env::which("claude") else { return Ok(AccountInfo::default()) };
             let mut cmd = crate::system::env::command(claude);
             cmd.args(["auth", "status", "--json"]).env("PATH", crate::system::env::login_path()).current_dir(quiet_dir())
                 .stdin(std::process::Stdio::null()).kill_on_drop(true);
-            if let Some(dir) = &dir { cmd.env("CLAUDE_CONFIG_DIR", dir); }
+            apply(&mut cmd, &env);
             let out = tokio::time::timeout(std::time::Duration::from_secs(15), cmd.output()).await
                 .map_err(|_| app_err!("accounts.infoFailed", "Không đọc được thông tin tài khoản: {detail}", detail = "quá 15 giây"))?
                 .map_err(|e| app_err!("accounts.infoFailed", "Không đọc được thông tin tài khoản: {detail}", detail = e))?;
@@ -101,6 +120,7 @@ pub async fn account_usage(store: tauri::State<'_, Store>, id: String) -> Result
     static LAST: Mutex<Option<HashMap<String, (std::time::Instant, Option<Vec<crate::usage::LimitWindow>>)>>> = Mutex::new(None);
     let (agent, dir, account) = account_of(&store, &id)?;
     if account.as_ref().is_some_and(|a| a.kind != super::AccountKind::Subscription) { return Ok(None); }
+    let env = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
     match agent {
         AgentKind::Codex => {
             let home = dir.or_else(|| std::env::var_os("HOME").map(|h| std::path::PathBuf::from(h).join(".codex")));
@@ -114,7 +134,7 @@ pub async fn account_usage(store: tauri::State<'_, Store>, id: String) -> Result
             let mut cmd = crate::system::env::command(claude);
             cmd.args(["-p", "/usage", "--output-format", "json", "--no-session-persistence"])
                 .env("PATH", crate::system::env::login_path()).current_dir(quiet_dir()).stdin(std::process::Stdio::null()).kill_on_drop(true);
-            if let Some(dir) = &dir { cmd.env("CLAUDE_CONFIG_DIR", dir); }
+            apply(&mut cmd, &env);
             let out = tokio::time::timeout(std::time::Duration::from_secs(30), cmd.output()).await.ok().and_then(Result::ok);
             let windows = out.filter(|o| o.status.success())
                 .and_then(|o| crate::usage::claude::parse_usage_output(&String::from_utf8_lossy(&o.stdout), chrono::Local::now()));
@@ -131,23 +151,23 @@ pub fn start_login(app: tauri::AppHandle, store: tauri::State<'_, Store>, termin
     id: String, cols: u16, rows: u16) -> Result<crate::system::terminal::TerminalInfo, AppError> {
     let (agent, dir, account) = account_of(&store, &id)?;
     let console = account.as_ref().is_some_and(|a| a.kind == super::AccountKind::ApiKey);
-    let (program, args, var): (&str, Vec<String>, &str) = match agent {
-        AgentKind::Claude => ("claude", vec!["auth".into(), "login".into(), if console { "--console" } else { "--claudeai" }.into()], "CLAUDE_CONFIG_DIR"),
-        AgentKind::Codex => ("codex", vec!["login".into()], "CODEX_HOME"),
+    let (program, args): (&str, Vec<String>) = match agent {
+        AgentKind::Claude => ("claude", vec!["auth".into(), "login".into(), if console { "--console" } else { "--claudeai" }.into()]),
+        AgentKind::Codex => ("codex", vec!["login".into()]),
         _ => return Err(app_err!("accounts.loginUnsupported", "{agent} chưa đăng nhập được từ app.", agent = agent.display_name())),
     };
-    let vars: Vec<(String, String)> = dir.map(|d| vec![(var.to_string(), d.to_string_lossy().into_owned())]).unwrap_or_default();
-    crate::accounts::login::open_terminal(app, terminals, &format!("login:{id}"), program, &args, &vars, cols, rows)
+    let (vars, unset) = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
+    crate::accounts::login::open_terminal(app, terminals, &format!("login:{id}"), program, &args, &vars, &unset, cols, rows)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn open_terminal(app: tauri::AppHandle, terminals: tauri::State<'_, crate::system::terminal::Terminals>, key: &str, program: &str, args: &[String],
-    vars: &[(String, String)], cols: u16, rows: u16) -> Result<crate::system::terminal::TerminalInfo, AppError> {
+    vars: &[(String, String)], unset: &[String], cols: u16, rows: u16) -> Result<crate::system::terminal::TerminalInfo, AppError> {
     use tauri::Emitter;
     let id = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let (out_id, exit_id, out_app) = (id.clone(), id.clone(), app.clone());
     let mut assigned = id.lock().unwrap_or_else(|e| e.into_inner());
-    let info = terminals.open_program(key, &quiet_dir(), cols, rows, program, args, vars, move |data| {
+    let info = terminals.open_program(key, &quiet_dir(), cols, rows, program, args, vars, unset, move |data| {
         let id = out_id.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let _ = out_app.emit("terminal-output", serde_json::json!({ "id": id, "data": data }));
     }, move |code| {
@@ -167,7 +187,10 @@ pub async fn codex_api_login(store: tauri::State<'_, Store>, id: String, key: St
     let (AgentKind::Codex, Some(dir)) = (agent, dir) else { return Err(app_err!("accounts.notFound", "Không tìm thấy tài khoản.")) };
     let codex = crate::system::env::which("codex").ok_or_else(|| app_err!("task.binaryMissing", "Không tìm thấy `{binary}` trong PATH.", binary = "codex"))?;
     let failed = |e: String| app_err!("accounts.loginFailed", "Đăng nhập không thành công: {detail}", detail = e);
-    let mut child = crate::system::env::command(codex).args(["login", "--with-api-key"]).env("CODEX_HOME", &dir)
+    let env = login_vars(agent, Some(&dir), &crate::system::proxy::current(&store));
+    let mut cmd = crate::system::env::command(codex);
+    apply(&mut cmd, &env);
+    let mut child = cmd.args(["login", "--with-api-key"])
         .env("PATH", crate::system::env::login_path()).current_dir(quiet_dir())
         .stdin(std::process::Stdio::piped()).stdout(std::process::Stdio::null()).stderr(std::process::Stdio::piped()).kill_on_drop(true)
         .spawn().map_err(|e| failed(e.to_string()))?;
@@ -191,6 +214,20 @@ pub fn import_claude_settings() -> Result<String, AppError> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Review: on a network that only lets the proxy out, sign-in and status go through it too.
+    #[test]
+    fn login_vars_add_dir_and_proxy() {
+        let settings = crate::system::proxy::ProxySettings { mode: crate::system::proxy::ProxyMode::Manual, url: "http://p.example:3128".into(), ..Default::default() };
+        let proxy = crate::system::proxy::build(&settings, None, None).unwrap();
+        let dir = std::path::Path::new("/tmp/acc");
+        let (vars, unset) = login_vars(AgentKind::Claude, Some(dir), &proxy);
+        assert!(vars.contains(&("CLAUDE_CONFIG_DIR".to_string(), "/tmp/acc".to_string())));
+        assert!(vars.iter().any(|(k, v)| k == "HTTPS_PROXY" && v == "http://p.example:3128"));
+        assert!(unset.iter().any(|k| k == "ANTHROPIC_API_KEY"));
+        let (vars, unset) = login_vars(AgentKind::Codex, None, &crate::system::proxy::ProxyEnv::off());
+        assert!(vars.is_empty() && unset.is_empty(), "tài khoản mặc định giữ nguyên môi trường");
+    }
 
     #[test]
     fn claude_status_json_is_read() {
