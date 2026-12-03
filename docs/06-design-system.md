@@ -198,6 +198,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Tab Thay đổi của panel phải: thẻ chọn trên cùng (ô chọn ba trạng thái + `N of M selected`, `Select all` / `None`, vạch ngăn, tổng `N files · +a −r`, nút icon Tải lại và Hoàn tác tất cả màu `--fail`); nhóm nhãn CAPS `By the agent · N` / `In the draft · N` và `Your edits · N`; mỗi hàng: ô chọn màu accent, chữ trạng thái mono (A `--done`, M `--wait`, D `--fail`), tên trên thư mục, logo agent 14, `+N` (và `−N` khi có), nút icon hoàn tác 24 px (bấm lần hai mới hoàn tác). Đáy: thẻ commit (nhãn CAPS, ô mono 5 dòng, ghi chú, nút accent `Commit N selected`), thẻ đồng bộ (icon nhánh, tên nhánh, `→ upstream`, `↑a ↓b` mono, Push / Create PR hoặc Open PR chia đôi).
 - Lệch board, giữ hành vi thật: app không có stage/unstage/stash (diff so với tree "đã nhận", commit `--only` các tệp đã chọn) nên không có nhóm Staged/Changes, các nút Stage/Unstage/Stash và thẻ Stashes; không có nút Generate (lời commit gợi ý từ yêu cầu, sửa tự do); không có menu phụ cạnh nút Commit; khung diff bên phải của board là tab tệp/diff của panel (bấm tên tệp để mở), không nằm trong tab Thay đổi; bản nháp có thêm Bỏ bản nháp / Áp vào thư mục trên thẻ đầu và không có ô chọn.
 
+### 6.11 Lớp phủ (T4.1)
+
+- **Mở nhanh ⌘P / Tìm kiếm ⌘K** (board `QuickOpen`, `Search`, `.qo`): bo 14, `--shadow-pop`, đầu có icon kính lúp, ô chữ 15 px con trỏ accent, `esc` (⌘P) hoặc nhóm lọc All / Chats / Files (⌘K). Hàng 32 px đệm 7/10, chọn bằng `--accent-soft`. Tệp: huy hiệu loại 2 chữ mono (TS/JS xanh `--run`, RS đỏ `--fail`, HTML/CSS hổ phách, còn lại trung tính), tên với phần đã gõ in đậm, thư mục mono mờ. ⌘K nhóm nhãn CAPS Chats rồi Files; cuộc trò chuyện có logo 18, tiêu đề + `dự án · giờ`, chấm trạng thái. Chân: phím `↑↓ move`, `⏎ open` (`esc close` ở ⌘K), bên phải `dự án · N files` (⌘P) hoặc phím tắt.
+- Lệch board, giữ hành vi thật: không tìm trong nội dung tin nhắn (nhóm "In messages" và lọc Messages không có), không có nhóm Actions "New chat about …"; không có `⌘⏎ open to the side` (tệp luôn mở trong panel phải); không đánh dấu M/Recent bên phải tệp.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

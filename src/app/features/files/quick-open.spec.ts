@@ -5,6 +5,7 @@ import { Run } from '../../services/runs/run';
 import { RunsService } from '../../services/runs/runs.service';
 import { QuickOpenService } from '../../services/app/quick-open.service';
 import { UiService } from '../../services/app/ui.service';
+import { WorkspaceService } from '../../services/workspace.service';
 import { QuickOpen } from './quick-open';
 
 const run = (id: string, prompt: string, over: Partial<Run> = {}): Run => ({
@@ -67,5 +68,29 @@ describe('QuickOpen', () => {
     fixture.detectChanges();
     expect(openRun).toHaveBeenCalledWith('t2');
     expect(el.querySelector('.qo')).toBeNull();
+  });
+
+  it('groups results, filters to chats or files, and bolds the typed part of a file name (boards Search, QuickOpen)', () => {
+    const { fixture, el } = render();
+    TestBed.inject(RunsService).runs.set([run('t1', 'Sửa auth')]);
+    const ws = TestBed.inject(WorkspaceService);
+    ws.projectFiles.set(['src/app/auth.service.ts', 'src-tauri/src/auth.rs']);
+    press('k');
+    fixture.detectChanges();
+    const input = el.querySelector<HTMLInputElement>('.qo-input')!;
+    input.value = 'auth';
+    input.dispatchEvent(new Event('input'));
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.qo-group')].map((g) => g.textContent)).toEqual(['Cuộc trò chuyện', 'Tệp']);
+    expect(el.querySelector('.qo-row:not(.qo-thread) b')!.textContent).toBe('auth');
+    expect([...el.querySelectorAll('.qo-ext')].map((b) => b.textContent)).toEqual(['TS', 'RS']);
+    const seg = [...el.querySelectorAll<HTMLButtonElement>('.qo-seg button')];
+    seg[1].click();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.qo-row:not(.qo-thread)').length).toBe(0);
+    seg[2].click();
+    fixture.detectChanges();
+    expect(el.querySelector('.qo-thread')).toBeNull();
+    expect(el.querySelectorAll('.qo-row').length).toBe(2);
   });
 });

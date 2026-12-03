@@ -1182,14 +1182,34 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 
 /* Quick open (⌘P) */
 .qo-backdrop { position: fixed; inset: 0; z-index: 40; background: var(--scrim); }
-.qo { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 41; width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--panel); box-shadow: 0 16px 48px var(--shadow-color); overflow: hidden; }
-.qo-input { height: 42px; padding: 0 16px; border: 0; border-bottom: 1px solid var(--line); background: transparent; color: var(--text); font: inherit; font-size: var(--fs-lg); outline: none; }
-.qo-list { max-height: min(420px, 60vh); overflow: auto; padding: 4px; }
-.qo-row { width: 100%; height: 28px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: var(--fs-md); text-align: left; cursor: pointer; }
-.qo-row.active { background: var(--run-bg); color: var(--text); }
-.qo-name { flex: none; }
-.qo-dir { min-width: 0; font-size: var(--fs-sm); }
-.qo-foot { display: flex; gap: 12px; padding: 6px 12px; border-top: 1px solid var(--line); font-size: var(--fs-xs); }
+.qo { position: fixed; top: 64px; left: 50%; transform: translateX(-50%); z-index: 41; width: min(620px, calc(100vw - 32px)); display: flex; flex-direction: column; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-pop); overflow: hidden; }
+.qo-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-bottom: 1px solid var(--line-soft); color: var(--muted); }
+.qo-input { flex: 1; min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text); font: inherit; font-size: var(--fs-xl); outline: none; caret-color: var(--accent); }
+.qo-seg { flex: none; display: flex; gap: 2px; padding: 2px; border-radius: 7px; background: var(--hover); }
+.qo-seg button { padding: 2px 8px; border: 0; border-radius: 5px; background: transparent; color: var(--text-2); font: inherit; font-size: 12px; cursor: pointer; }
+.qo-seg button.on { background: var(--raised); color: var(--text); font-weight: 600; }
+.qo-list { max-height: min(420px, 60vh); overflow: auto; padding: 6px; display: flex; flex-direction: column; gap: 1px; }
+.qo-group { padding: 8px 10px 4px; }
+.qo-group:first-child { padding-top: 4px; }
+.qo-row { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 10px; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); font-size: 13.5px; text-align: left; cursor: pointer; }
+.qo-row.active { background: var(--accent-soft); }
+.qo-name { flex: none; max-width: 60%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.qo-name b { font-weight: 600; }
+.qo-dir { flex: 1; min-width: 0; color: var(--muted); font-size: 11.5px; }
+.qo-two { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.qo-two .qo-name { max-width: none; }
+.qo-sub { color: var(--muted); font-size: 11.5px; }
+.qo-dot { flex: none; width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+.qo-dot[data-status='running'] { background: var(--run); }
+.qo-dot[data-status='needs_you'] { background: var(--wait); }
+.qo-dot[data-status='waiting'] { background: var(--done); }
+.qo-dot[data-status='failed'] { background: var(--fail); }
+.qo-ext { flex: none; width: 26px; padding: 1px 0; border-radius: 4px; background: var(--hover); color: var(--text-2); font-size: 10.5px; text-align: center; }
+.qo-ext:is([data-ext='ts'], [data-ext='tsx'], [data-ext='js'], [data-ext='mjs'], [data-ext='json']) { background: var(--run-bg); color: var(--run); }
+.qo-ext:is([data-ext='rs'], [data-ext='toml']) { background: var(--fail-bg); color: var(--fail); }
+.qo-ext:is([data-ext='html'], [data-ext='scss'], [data-ext='css']) { background: var(--wait-bg); color: var(--accent-text); }
+.qo .kbd { margin: 0; opacity: 1; padding: 1px 6px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 5px; background: var(--raised); color: var(--text-2); font: 11px var(--mono); }
+.qo-foot { display: flex; align-items: center; gap: 14px; padding: 9px 14px; border-top: 1px solid var(--line-soft); background: var(--surface-panel); color: var(--muted); font-size: 12px; }
 
 /* Explorer filter */
 .tree-filter { flex: none; display: flex; align-items: center; gap: 6px; padding: 4px 8px 6px; }

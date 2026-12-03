@@ -26,7 +26,7 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 ## Việc còn lại
 
 - **Đợt 4:**
-  - T4.1 lớp phủ: QuickOpen, Search, ConfirmDelete, GitMenus, ApprovalEdit, Notices.
+  - T4.1 lớp phủ: ConfirmDelete, GitMenus, ApprovalEdit, Notices (QuickOpen + Search xong, `06` §6.11).
   - T4.2 mẫu chuyển động.
 - **Phần sót của các đợt trước:**
   - T1.2: onboarding, trạng thái trống của tab Thay đổi (love), agent bị dừng (oops).
