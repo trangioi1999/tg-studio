@@ -6,6 +6,8 @@ export type Screen = 'chat' | 'mission' | 'settings';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
 export type PanelTab = 'agents' | 'changes' | 'files';
+/** The three views of the top bar (board TopBar): the conversation, the project's code, everything running. */
+export type View = 'chat' | 'code' | 'agents';
 /** The parts of Cài đặt: language, theme, the open project's hooks, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
 export type SettingsTab = 'general' | 'appearance' | 'project' | 'agents' | 'accounts' | 'connections' | 'network' | 'usage' | 'about';
 
@@ -93,6 +95,21 @@ export class UiService {
   /** A choice made in the sidebar drawer closes it. */
   closePeek(): void {
     this.sidebarPeek.set(false);
+  }
+
+  /** Which of the three views the top bar shows as current. Code is the chat screen with the files pane open. */
+  readonly view = computed<View | null>(() => {
+    const screen = this.screen();
+    if (screen === 'mission') return 'agents';
+    if (screen !== 'chat') return null;
+    return this.sideOpen() && this.panelTab() === 'files' ? 'code' : 'chat';
+  });
+
+  setView(view: View): void {
+    if (view === 'agents') { this.screen.set('mission'); return; }
+    this.screen.set('chat');
+    if (view === 'code') { this.panelTab.set('files'); this.sideOpen.set(true); }
+    else if (this.panelTab() === 'files') this.sideOpen.set(false);
   }
 
   openSettings(tab: SettingsTab = 'general'): void {

@@ -49,4 +49,20 @@ describe('UiService sidebar', () => {
     ui.filesOpen.set(true);
     expect(ui.filesShown()).toBe(true);
   });
+
+  it('maps the three top-bar views onto screens and the side panel', () => {
+    const ui = setup();
+    expect(ui.view()).toBe('chat');
+    ui.setView('code');
+    expect([ui.screen(), ui.sideOpen(), ui.panelTab(), ui.view()]).toEqual(['chat', true, 'files', 'code']);
+    ui.setView('agents');
+    expect([ui.screen(), ui.view()]).toEqual(['mission', 'agents']);
+    ui.setView('chat');
+    expect([ui.screen(), ui.sideOpen(), ui.view()]).toEqual(['chat', false, 'chat']);
+    ui.panelTab.set('changes'); ui.sideOpen.set(true);
+    ui.setView('chat');
+    expect(ui.sideOpen()).toBe(true);
+    ui.openSettings();
+    expect(ui.view()).toBeNull();
+  });
 });

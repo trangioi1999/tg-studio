@@ -10,6 +10,8 @@ import { WorkspaceService } from '../services/workspace.service';
 import { ThreadsService } from '../services/runs/threads.service';
 import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
+import { ResourceMeter } from './resource-meter';
+import { View } from '../services/app/ui.service';
 
 /**
  * The app's own title bar: project, branch and conversation on the left; on the right the cost,
@@ -18,6 +20,7 @@ import { t } from '../i18n/translate';
  */
 @Component({
   selector: 'tg-title-bar',
+  imports: [ResourceMeter],
   template: `
     <header class="titlebar" data-tauri-drag-region [class.mac]="isMac">
       <span class="brand-mark" aria-hidden="true" data-tauri-drag-region>TG</span>
@@ -53,6 +56,13 @@ import { t } from '../i18n/translate';
       @if (workspace.folderError(); as e) { <span class="error-text ellipsis" role="alert" [title]="e">{{ e }}</span> }
       @if (mock) { <span class="tb-chip" [title]="t('shell.mockTitle')">{{ t('shell.mock') }}</span> }
       <span class="spacer" data-tauri-drag-region></span>
+      <div class="tb-views" role="tablist" [attr.aria-label]="t('shell.views')">
+        @for (v of views; track v.id) {
+          <button role="tab" type="button" [attr.aria-selected]="ui.view() === v.id" [class.on]="ui.view() === v.id" (click)="ui.setView(v.id)">{{ t(v.label) }}</button>
+        }
+      </div>
+      <span class="spacer" data-tauri-drag-region></span>
+      <tg-resource-meter class="tb-perf" />
       @if (cost(); as c) { <span class="tb-cost mono" [title]="t('shell.chatCost')">{{ c }}</span> }
       @if (threadId(); as id) {
         <div class="tb-more">
@@ -98,6 +108,9 @@ export class TitleBar {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   protected readonly isMac = IS_MAC;
+  protected readonly views: { id: View; label: 'shell.viewChat' | 'shell.viewCode' | 'shell.viewAgents' }[] = [
+    { id: 'chat', label: 'shell.viewChat' }, { id: 'code', label: 'shell.viewCode' }, { id: 'agents', label: 'shell.viewAgents' },
+  ];
   protected readonly mock = this.backend.mode === 'mock';
   protected readonly keys = KEYS;
   protected readonly t = t;

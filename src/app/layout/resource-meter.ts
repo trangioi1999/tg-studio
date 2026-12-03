@@ -8,8 +8,8 @@ import { RunsService } from '../services/runs/runs.service';
 import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
 
-/** Every 3 s while the window is visible, every 15 s while it is hidden. */
-const VISIBLE_MS = 3_000;
+/** Every 5 s while the window is visible, every 15 s while it is hidden. */
+const VISIBLE_MS = 5_000;
 const HIDDEN_MS = 15_000;
 
 /** Status bar: memory and CPU of the app and its agents, with a breakdown to free memory. */
