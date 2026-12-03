@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Skills</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-nav="settings" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:28px 32px;max-width:1080px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:22px;font-weight:600">Settings</h1><p style="margin:0;color:#5e584f;font-size:14px">Agents, accounts, network and diagnostics.</p></div>
+      <div role="tablist" style="display:flex;gap:4px;border-bottom:1px solid #ebe6de;flex-wrap:wrap">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="9"><a href="{{t.href}}" role="tab" style="padding:8px 12px;font-size:14px;text-decoration:none;border-bottom:2px solid {{t.b}};color:{{t.c}};font-weight:{{t.w}}">{{t.n}}</a></sc-for>
+      </div>
+      <div style="display:flex;gap:10px;align-items:center"><div role="tablist" aria-label="Connections" style="display:flex;gap:2px;background:#f1ede6;padding:3px;border-radius:9px">
+        <a href="Connections.dc.html" role="tab" style="padding:5px 14px;font-size:13px;color:#5e584f;text-decoration:none;border-radius:7px">MCP servers · 5</a>
+        <span role="tab" aria-selected="true" style="padding:5px 14px;font-size:13px;border-radius:7px;background:#ffffff;font-weight:600">Skills · 14</span>
+      </div><span style="margin-left:auto;display:flex;gap:8px"><button class="btn">Import folder</button><button class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">+ New skill</button></span></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <sc-for list="{{agents}}" as="a" hint-placeholder-count="3"><span style="display:inline-flex;gap:8px;align-items:center;padding:6px 12px;border-radius:9px;font-size:13px;border:1px solid {{a.b}};background:{{a.bg}};font-weight:{{a.w}}"><img src="{{a.logo}}" alt="" width="16" height="16">{{a.n}}<span style="color:#6e675c;font-weight:400">{{a.c}}</span></span></sc-for>
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center;border:1px solid #ebe6de;border-radius:9px;padding:6px 10px;background:#ffffff;color:#6e675c;font-size:13px;min-width:220px"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>Filter skills</span>
+      </div>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <div style="display:flex;flex-direction:column;gap:8px">
+          <div style="display:flex;gap:8px;align-items:baseline"><span class="lbl">{{g.t}}</span><span class="mono" style="font-size:11.5px;color:#6e675c">{{g.path}}</span></div>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px">
+            <sc-for list="{{g.items}}" as="s" hint-placeholder-count="3">
+              <div style="border:1px solid #ebe6de;border-radius:12px;background:#ffffff;padding:12px;display:flex;flex-direction:column;gap:6px">
+                <span style="display:flex;gap:8px;align-items:center"><b class="mono" style="font-size:13px;font-weight:500">/{{s.n}}</b><span style="margin-left:auto;font-size:11px;padding:1px 7px;border-radius:6px;background:#f1ede6;color:#5e584f">{{s.tag}}</span></span>
+                <span style="font-size:12.5px;color:#5e584f;line-height:1.45">{{s.d}}</span>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [['Agents','Settings.dc.html'],['Accounts','SettingsAccounts.dc.html'],['Proxies','SettingsProxies.dc.html'],['Connections','Connections.dc.html'],['Network','SettingsNetwork.dc.html'],['Budget & pricing','SettingsBudget.dc.html'],['General','SettingsGeneral.dc.html'],['Diagnostics','SettingsDiagnostics.dc.html'],['About','SettingsAbout.dc.html']];
+    const tabs = T.map(([n,href]) => ({n,href,b: href==='Connections.dc.html' ? '#c2891c' : 'transparent',c: href==='Connections.dc.html' ? '#24211d' : '#5e584f',w: href==='Connections.dc.html' ? 600 : 500}));
+    const L = {claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const a = (n,k,c,on) => ({n,logo:L[k],c,b: on ? '#c2891c' : '#ebe6de',bg: on ? '#fbf1dc' : '#ffffff',w: on ? 600 : 500});
+    const s = (n,d,tag) => ({n,d,tag});
+    return { tabs,
+      agents:[a('Claude','claude','8',true),a('Codex','codex','3'),a('Kiro','kiro','3')],
+      groups:[
+        {t:'This project',path:'.claude/skills',items:[
+          s('release','Bump version, write the changelog, tag and build.','project'),
+          s('i18n-check','Find Vietnamese strings outside t() and missing keys.','project'),
+          s('live-test','Run the live ACP tests for one agent.','project')]},
+        {t:'Your skills',path:'~/.claude/skills',items:[
+          s('review','Review the current diff for bugs before commit.','user'),
+          s('pr-description','Write a PR body from the commits on this branch.','user'),
+          s('explain','Explain a file or function for a newcomer.','user')]},
+        {t:'From plugins',path:'superpowers',items:[
+          s('brainstorming','Turn an idea into a design before coding.','plugin'),
+          s('systematic-debugging','Find the root cause before proposing a fix.','plugin')]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

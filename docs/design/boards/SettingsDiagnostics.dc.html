@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings diagnostics</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11.5px;padding:2px 7px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:6px;background:#ffffff;color:#24211d}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-nav="settings" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:28px 32px;max-width:1080px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:22px;font-weight:600">Settings</h1><p style="margin:0;color:#5e584f;font-size:14px">Agents, accounts, network and diagnostics.</p></div>
+      <div role="tablist" style="display:flex;gap:4px;border-bottom:1px solid #ebe6de;flex-wrap:wrap">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="9"><a href="{{t.href}}" role="tab" style="padding:8px 12px;font-size:14px;text-decoration:none;border-bottom:2px solid {{t.b}};color:{{t.c}};font-weight:{{t.w}}">{{t.n}}</a></sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:1.3fr 1fr;gap:18px">
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff">
+            <div style="display:flex;align-items:center;gap:10px;padding:12px 16px;border-bottom:1px solid #ebe6de"><b style="font-size:14px">Agents found</b><span style="font-size:12.5px;color:#5e584f">Detected at launch, 1.8 s</span><button class="btn" style="margin-left:auto">Detect again</button></div>
+            <sc-for list="{{agents}}" as="a" hint-placeholder-count="4">
+              <div style="display:grid;grid-template-columns:22px 90px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 16px;border-bottom:1px solid #f1ede6;font-size:13px"><img src="{{a.logo}}" alt="" width="18" height="18"><b style="font-weight:600">{{a.n}}</b><span class="mono" style="font-size:11.5px;color:#5e584f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.p}}</span><span class="mono" style="font-size:12px;color:{{a.c}}">{{a.v}}</span></div>
+            </sc-for>
+          </div>
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px 16px;display:flex;flex-direction:column;gap:8px">
+            <div style="display:flex;align-items:center"><b style="font-size:14px">PATH</b><span style="margin-left:auto;font-size:12px;color:#6e675c">Merged from login shells + known folders</span></div>
+            <sc-for list="{{path}}" as="p" hint-placeholder-count="6"><div style="display:flex;gap:10px;font-size:12px"><span class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{p.d}}</span><span style="padding:0 7px;border-radius:6px;background:#f1ede6;color:#5e584f;font-size:11px">{{p.s}}</span></div></sc-for>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:16px;display:flex;flex-direction:column;gap:10px">
+            <b style="font-size:14px">Support bundle</b>
+            <span style="font-size:13px;color:#5e584f;line-height:1.5">A zip with versions, PATH, detection log and the last 200 lines of each run. Tokens, keys and file contents are removed.</span>
+            <div style="display:flex;flex-direction:column;gap:6px;font-size:13px"><sc-for list="{{inc}}" as="x" hint-placeholder-count="5"><span style="display:flex;gap:8px;align-items:center"><span style="width:16px;height:16px;border-radius:4px;background:{{x.bg}};border:1px solid {{x.br}};color:#ffffff;font-size:11px;display:grid;place-items:center">{{x.m}}</span>{{x.n}}</span></sc-for></div>
+            <div style="display:flex;gap:8px"><button class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">Save bundle…</button><button class="btn">Copy summary</button></div>
+          </div>
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#1f1d1a;padding:12px 14px;display:flex;flex-direction:column;gap:3px">
+            <span class="lbl" style="color:#a69d8f;margin-bottom:4px">Detection log</span>
+            <sc-for list="{{log}}" as="l" hint-placeholder-count="7"><span class="mono" style="font-size:11.5px;color:{{l.c}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{l.t}}</span></sc-for>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [['Agents','Settings.dc.html'],['Accounts','SettingsAccounts.dc.html'],['Proxies','SettingsProxies.dc.html'],['Connections','Connections.dc.html'],['Network','SettingsNetwork.dc.html'],['Budget & pricing','SettingsBudget.dc.html'],['General','SettingsGeneral.dc.html'],['Diagnostics','SettingsDiagnostics.dc.html'],['About','SettingsAbout.dc.html']];
+    const tabs = T.map(([n,href]) => ({n,href,b: href==='SettingsDiagnostics.dc.html' ? '#c2891c' : 'transparent',c: href==='SettingsDiagnostics.dc.html' ? '#24211d' : '#5e584f',w: href==='SettingsDiagnostics.dc.html' ? 600 : 500}));
+    const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const ok='#23824f';
+    const ck=(n,on)=>({n,m: on ? '✓' : '',bg: on ? '#c2891c' : '#ffffff',br: on ? '#c2891c' : '#d6cfc4'});
+    return { tabs,
+      agents:[
+        {n:'Claude',logo:L.claude,p:'~/.local/bin/claude',v:'2.1.4',c:ok},
+        {n:'Codex',logo:L.codex,p:'~/.nvm/versions/node/v22.11.0/bin/codex',v:'0.64.0',c:ok},
+        {n:'Gemini',logo:L.gemini,p:'/opt/homebrew/bin/gemini',v:'0.18.2',c:ok},
+        {n:'Kiro',logo:L.kiro,p:'not found on PATH',v:'Install guide →',c:'#b06a00'}
+      ],
+      path:[{d:'/opt/homebrew/bin',s:'zsh -il'},{d:'~/.nvm/versions/node/v22.11.0/bin',s:'bash -il'},{d:'~/.local/bin',s:'known'},{d:'/usr/local/bin',s:'zsh -il'},{d:'~/.bun/bin',s:'known'},{d:'/usr/bin:/bin:/usr/sbin:/sbin',s:'system'}],
+      inc:[ck('App and agent versions',true),ck('PATH and shell sources',true),ck('Detection log',true),ck('Recent run logs (redacted)',true),ck('Project paths',false)],
+      log:[
+        {t:'12:04:01 login_path: zsh -ilc → 9 dirs (2.3 s)',c:'#cfc8bc'},
+        {t:'12:04:01 login_path: bash -ilc → 7 dirs (1.1 s)',c:'#cfc8bc'},
+        {t:'12:04:02 which claude → ~/.local/bin/claude',c:'#7fc99b'},
+        {t:'12:04:02 which codex → ~/.nvm/…/bin/codex',c:'#7fc99b'},
+        {t:'12:04:02 which gemini → /opt/homebrew/bin/gemini',c:'#7fc99b'},
+        {t:'12:04:02 which kiro-cli → not found',c:'#e8a95b'},
+        {t:'12:04:03 acp probe claude: initialize ok, 4 config options',c:'#cfc8bc'}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

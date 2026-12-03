@@ -1,0 +1,122 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TG Studio Components</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#24211d}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:7px 13px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d}
+.chip{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:8px;border:1px solid #ebe6de;background:#ffffff;color:#5e584f;display:inline-flex;gap:6px;align-items:center}
+.ag{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:6px;font-size:10px;font-weight:700;color:#ffffff}
+</style>
+</helmet>
+<div style="width:1440px;height:1160px;box-sizing:border-box;background:#fbfaf8;padding:56px 64px;display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:36px 40px;align-content:start">
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <span class="lbl">Buttons</span>
+    <div style="display:flex;gap:10px;flex-wrap:wrap;align-items:center">
+      <button class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">Allow once</button>
+      <button class="btn" style="background:#c2891c;color:#ffffff;border-color:#c2891c">Commit 4 files</button>
+      <button class="btn">Review</button>
+      <button class="btn" style="border-color:transparent;background:transparent;color:#5e584f">Cancel</button>
+      <button class="btn" style="color:#a3362a">Discard</button>
+    </div>
+    <span class="lbl" style="margin-top:10px">View switch · top bar</span>
+    <div style="display:flex;align-self:flex-start;background:#f1ede6;border:1px solid #ebe6de;border-radius:12px;padding:3px">
+      <button class="btn" style="border:0;border-radius:9px;padding:6px 22px;font-weight:600;box-shadow:0 1px 2px rgba(0,0,0,.08)">Chat</button>
+      <button class="btn" style="border:0;background:transparent;color:#5e584f;padding:6px 22px;display:flex;gap:7px;align-items:center">Agents <span style="font-size:11px;background:#b06a00;color:#ffffff;border-radius:9px;padding:0 6px">1</span></button>
+      <button class="btn" style="border:0;background:transparent;color:#5e584f;padding:6px 22px">Code</button>
+    </div>
+    <span class="lbl" style="margin-top:10px">Status pills</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap">
+      <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#2f6fd0;background:#e6eefa">● Running 2:14</span>
+      <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#b06a00;background:#fbefdc">● Needs you</span>
+      <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#23824f;background:#e3f2ea">● Done</span>
+      <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#c2402f;background:#fae5e1">● Failed</span>
+      <span style="padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:#5e584f;background:#f1ede6">● Idle</span>
+    </div>
+    <span class="lbl" style="margin-top:10px">Conversation row · sidebar</span>
+    <div style="display:flex;flex-direction:column;gap:2px;background:#f6f4f0;border-radius:12px;padding:8px">
+      <div style="padding:8px 12px;border-radius:8px;background:#f7ecd9"><div style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:13.5px"><span style="width:8px;height:8px;border-radius:50%;background:#b06a00"></span>Add an Expand button for sub-agents</div><div style="font-size:12.5px;color:#5e584f;padding-left:16px">Claude needs approval · npm test</div></div>
+      <div style="padding:8px 12px;border-radius:8px"><div style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:13.5px"><span style="width:8px;height:8px;border-radius:50%;background:#2f6fd0"></span>Fix Kiro quota parsing</div><div style="font-size:12.5px;color:#5e584f;padding-left:16px">Codex · editing usage/kiro.rs</div></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <span class="lbl">Composer</span>
+    <div style="border:1px solid #e2dcd2;border-radius:16px;background:#ffffff;box-shadow:0 10px 30px -18px rgba(60,40,10,.45)">
+      <div style="padding:14px 16px 8px;color:#6e675c;font-size:14px">Ask for a change, or type / for commands and skills…</div>
+      <div style="display:flex;gap:6px;align-items:center;padding:6px 8px 8px;flex-wrap:wrap">
+        <img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="20" height="20" style="flex:none;border-radius:4px">Claude · Opus</span>
+        <span class="chip">Ask first</span>
+        <span class="chip">In place</span>
+        <span class="chip" style="border-color:transparent">Attach</span>
+        <button aria-label="Send" style="margin-left:auto;width:32px;height:32px;border-radius:10px;border:0;background:#24211d;color:#fbfaf8;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      </div>
+    </div>
+    <span class="lbl" style="margin-top:10px">Permission &amp; workspace · menus in the composer</span>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px">
+      <div style="border:1px solid #ebe6de;border-radius:12px;background:#ffffff;padding:6px">
+        <div style="padding:8px 10px;border-radius:8px;background:#f1ede6"><b style="font-size:13px">Ask first</b><div style="font-size:12px;color:#5e584f">Approve each edit and command</div></div>
+        <div style="padding:8px 10px"><b style="font-size:13px">Auto</b><div style="font-size:12px;color:#5e584f">Run safe actions on its own</div></div>
+        <div style="padding:8px 10px"><b style="font-size:13px">Read only</b><div style="font-size:12px;color:#5e584f">Answer questions, never write</div></div>
+      </div>
+      <div style="border:1px solid #ebe6de;border-radius:12px;background:#ffffff;padding:6px">
+        <div style="padding:8px 10px;border-radius:8px;background:#f1ede6"><b style="font-size:13px">In place</b><div style="font-size:12px;color:#5e584f">Edit your working folder</div></div>
+        <div style="padding:8px 10px"><b style="font-size:13px">Draft</b><div style="font-size:12px;color:#5e584f">Separate worktree from a branch</div></div>
+        <div style="padding:8px 10px"><b style="font-size:13px">Compare</b><div style="font-size:12px;color:#5e584f">Run 2–3 agents, keep one</div></div>
+      </div>
+    </div>
+    <span class="lbl" style="margin-top:10px">Approval card</span>
+    <div style="border:1px solid #ecc98f;background:#fdf6ea;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:8px;align-items:center;font-weight:600;font-size:14px"><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="20" height="20" style="flex:none;border-radius:4px">Claude wants to run a command</div>
+      <div class="mono" style="font-size:12.5px;background:#ffffff;border:1px solid #ebe6de;border-radius:8px;padding:8px 10px">npm test -- --watch=false</div>
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">Allow once</button><button class="btn">Always allow</button><button class="btn">Deny</button></div>
+    </div>
+  </div>
+
+  <div style="display:flex;flex-direction:column;gap:14px">
+    <span class="lbl">Work log · collapsed tool calls</span>
+    <div style="border:1px solid #ebe6de;border-radius:10px;background:#fdfcfa">
+      <div style="padding:9px 12px;font-size:13px;color:#5e584f;display:flex;gap:8px">▸ Worked for 2m 14s · 7 steps · 5 files</div>
+      <div class="mono" style="padding:0 12px 10px 30px;font-size:12px;line-height:1.85;color:#5e584f">Read features/chat/delegations.ts<br>Edit ui.service.ts <span style="color:#1f6e40">+18</span><br>Create agent-window.ts <span style="color:#1f6e40">+42</span><br>Run npm run build <span style="color:#23824f">✓</span></div>
+    </div>
+    <span class="lbl" style="margin-top:10px">Delegation block · sub-agent inline</span>
+    <div style="border:1px solid #ebe6de;border-radius:10px;overflow:hidden">
+      <div style="display:flex;gap:10px;align-items:center;padding:9px 12px;background:#fdfcfa">
+        <img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="20" height="20" style="flex:none;border-radius:4px"><b style="font-size:13px">Handed to Codex</b><span style="font-size:12.5px;color:#5e584f;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Write agent-window.spec.ts</span>
+        <span style="padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:#2f6fd0;background:#e6eefa">0:48</span>
+        <button aria-label="Expand" class="btn" style="padding:3px 8px">⤢</button>
+      </div>
+      <div class="mono" style="background:#1b1916;color:#d9d2c6;font-size:12px;line-height:1.7;padding:10px 14px">› Create agent-window.spec.ts<br><span style="color:#e8c06a">› vitest --include agent-window.spec.ts</span><br><span style="color:#8fd19e">  ✓ 12 / 14 tests</span></div>
+    </div>
+    <span class="lbl" style="margin-top:10px">Changed file row</span>
+    <div style="display:flex;flex-direction:column;gap:2px;border:1px solid #ebe6de;border-radius:10px;padding:6px;background:#ffffff">
+      <div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;background:#f1ede6;font-size:13px"><span class="mono" style="color:#b06a00;font-weight:600;font-size:11px">M</span><span style="flex:1">ui.service.ts <span style="color:#6e675c">src/app/services/app</span></span><span class="mono" style="font-size:11.5px;color:#1f6e40">+18</span></div>
+      <div style="display:flex;gap:8px;align-items:center;padding:6px 8px;font-size:13px"><span class="mono" style="color:#23824f;font-weight:600;font-size:11px">A</span><span style="flex:1">agent-window.ts <span style="color:#6e675c">src/app/features/chat</span></span><span class="mono" style="font-size:11.5px;color:#1f6e40">+42</span></div>
+      <div style="display:flex;gap:8px;align-items:center;padding:6px 8px;font-size:13px"><span class="mono" style="color:#b06a00;font-weight:600;font-size:11px">M</span><span style="flex:1">styles.scss <span style="color:#6e675c">src</span></span><span class="mono" style="font-size:11.5px"><span style="color:#1f6e40">+3</span> <span style="color:#a3362a">−9</span></span></div>
+    </div>
+    <span class="lbl" style="margin-top:10px">Editor tab · agent is editing</span>
+    <div style="display:flex;border-bottom:1px solid #ebe6de">
+      <span style="padding:10px 14px;border-bottom:2px solid #c2891c;font-weight:600;font-size:13.5px;display:flex;gap:7px;align-items:center">ui.service.ts <span style="width:6px;height:6px;border-radius:50%;background:#d97757"></span></span>
+      <span style="padding:10px 14px;color:#5e584f;font-size:13.5px;font-style:italic">app.html</span>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

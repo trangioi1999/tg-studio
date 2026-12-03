@@ -1,0 +1,163 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TG Studio Foundations</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;font-family:Figtree,system-ui,sans-serif;color:#24211d}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+</style>
+</helmet>
+<div style="width:1440px;height:1160px;box-sizing:border-box;background:#fbfaf8;padding:56px 64px;display:flex;flex-direction:column;gap:36px">
+  <div style="display:flex;align-items:flex-end;justify-content:space-between;gap:24px">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span class="lbl">TG Studio · Design system v2 · English first</span>
+      <h1 style="margin:0;font-size:44px;font-weight:700;letter-spacing:-.02em">Warm paper, quiet chrome, loud status</h1>
+      <p style="margin:0;font-size:16px;color:#5e584f;max-width:760px;line-height:1.5">One window, three views: Chat for the conversation, Code for the project, Agents for everything running. Neutrals carry a slight amber bias; color is reserved for run status and agent identity.</p>
+    </div>
+    <div style="display:flex;gap:10px">
+      <span style="padding:6px 12px;border-radius:999px;background:#fbf1dc;color:#8a5d08;font-weight:600;font-size:13px">Light · default</span>
+      <span style="padding:6px 12px;border-radius:999px;background:#1a1816;color:#ece7df;font-weight:600;font-size:13px">Dark</span>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:40px">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <span class="lbl">Surface &amp; ink · light</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <sc-for list="{{light}}" as="c" hint-placeholder-count="8">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="height:64px;border-radius:10px;border:1px solid #e2dcd2;background:{{c.hex}}"></div>
+            <b style="font-size:13px">{{c.name}}</b>
+            <span class="mono" style="font-size:11.5px;color:#6e675c">{{c.hex}} · {{c.use}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span class="lbl" style="margin-top:8px">Surface &amp; ink · dark</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <sc-for list="{{dark}}" as="c" hint-placeholder-count="8">
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="height:44px;border-radius:10px;border:1px solid #36322c;background:{{c.hex}}"></div>
+            <span class="mono" style="font-size:11.5px;color:#6e675c">{{c.name}} {{c.hex}}</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <span class="lbl">Run status · the only loud colors</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <sc-for list="{{status}}" as="s" hint-placeholder-count="4">
+          <div style="display:flex;flex-direction:column;gap:8px;padding:12px;border:1px solid #ebe6de;border-radius:12px;background:#ffffff">
+            <span style="align-self:flex-start;display:inline-flex;gap:6px;align-items:center;padding:3px 10px;border-radius:999px;font-size:12px;font-weight:600;color:{{s.hex}};background:{{s.soft}}"><span style="width:7px;height:7px;border-radius:50%;background:{{s.hex}}"></span>{{s.name}}</span>
+            <span class="mono" style="font-size:11.5px;color:#6e675c">{{s.token}} {{s.hex}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <span class="lbl" style="margin-top:8px">Agent logos · official marks + chart color</span>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px">
+        <sc-for list="{{agents}}" as="a" hint-placeholder-count="4">
+          <div style="display:flex;gap:10px;align-items:center;padding:10px;border:1px solid #ebe6de;border-radius:12px;background:#ffffff">
+            <img src="{{a.logo}}" alt="" width="32" height="32" style="flex:none;border-radius:7px">
+            <div style="display:flex;flex-direction:column"><b style="font-size:13px">{{a.name}}</b><span class="mono" style="font-size:11px;color:#6e675c">{{a.hex}}</span></div>
+          </div>
+        </sc-for>
+      </div>
+      <span class="lbl" style="margin-top:8px">Accent &amp; diff</span>
+      <div style="display:flex;gap:10px;flex-wrap:wrap">
+        <span style="padding:8px 14px;border-radius:10px;background:#c2891c;color:#ffffff;font-weight:600;font-size:13px">Accent #C2891C</span>
+        <span style="padding:8px 14px;border-radius:10px;background:#fbf1dc;color:#8a5d08;font-weight:600;font-size:13px">Accent soft #FBF1DC</span>
+        <span class="mono" style="padding:8px 14px;border-radius:10px;background:#e3f4e8;color:#1f6e40;font-size:13px">+ added #E3F4E8</span>
+        <span class="mono" style="padding:8px 14px;border-radius:10px;background:#fbe6e2;color:#a3362a;font-size:13px">− removed #FBE6E2</span>
+      </div>
+    </div>
+  </div>
+
+  <div style="display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:40px;border-top:1px solid #ebe6de;padding-top:28px">
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Type · Figtree (UI) + JetBrains Mono (code, numbers)</span>
+      <sc-for list="{{type}}" as="t" hint-placeholder-count="6">
+        <div style="display:grid;grid-template-columns:130px 1fr;align-items:baseline;gap:16px">
+          <span class="mono" style="font-size:11.5px;color:#6e675c">{{t.spec}}</span>
+          <span style="font-size:{{t.size}};font-weight:{{t.w}};font-family:{{t.f}};letter-spacing:{{t.ls}}">{{t.sample}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Spacing · 4 px base</span>
+      <sc-for list="{{space}}" as="s" hint-placeholder-count="7">
+        <div style="display:flex;align-items:center;gap:12px">
+          <span class="mono" style="width:36px;font-size:12px;color:#6e675c">{{s.v}}</span>
+          <span style="height:12px;border-radius:3px;background:#e8c98c;width:{{s.px}}"></span>
+          <span style="font-size:12.5px;color:#5e584f">{{s.use}}</span>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <span class="lbl">Radius &amp; elevation</span>
+      <div style="display:flex;gap:12px;flex-wrap:wrap">
+        <sc-for list="{{radii}}" as="r" hint-placeholder-count="5">
+          <div style="display:flex;flex-direction:column;align-items:center;gap:6px">
+            <div style="width:56px;height:56px;border:1.5px solid #c2891c;background:#fbf1dc;border-radius:{{r.px}}"></div>
+            <span class="mono" style="font-size:11px;color:#6e675c">{{r.name}} {{r.px}}</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:flex;gap:16px;margin-top:8px">
+        <div style="flex:1;height:64px;border-radius:12px;background:#ffffff;border:1px solid #ebe6de;display:grid;place-items:center;font-size:12px;color:#5e584f">Flat · border</div>
+        <div style="flex:1;height:64px;border-radius:12px;background:#ffffff;box-shadow:0 10px 30px -14px rgba(60,40,10,.45);display:grid;place-items:center;font-size:12px;color:#5e584f">Raised · composer</div>
+        <div style="flex:1;height:64px;border-radius:12px;background:#ffffff;box-shadow:0 30px 60px -20px rgba(60,40,10,.55);display:grid;place-items:center;font-size:12px;color:#5e584f">Overlay · modal</div>
+      </div>
+      <p style="margin:4px 0 0;font-size:12.5px;color:#5e584f;line-height:1.5">Icons: 16 px, 1.7 px stroke, round caps. Focus ring: 2 px accent, 1 px offset. Touch targets ≥ 32 px desktop.</p>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1160}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return {
+      light: [
+        {name:'ground',hex:'#E9E7E3',use:'behind window'},{name:'window',hex:'#FBFAF8',use:'main surface'},
+        {name:'sidebar',hex:'#F6F4F0',use:'nav, tree'},{name:'hover',hex:'#F1EDE6',use:'hover, user msg'},
+        {name:'selected',hex:'#F7ECD9',use:'active row'},{name:'line',hex:'#EBE6DE',use:'dividers'},
+        {name:'ink',hex:'#24211D',use:'text'},{name:'ink-2',hex:'#5E584F',use:'secondary'}
+      ],
+      dark: [
+        {name:'window',hex:'#1A1816'},{name:'sidebar',hex:'#1E1C19'},{name:'line',hex:'#2C2925'},{name:'ink',hex:'#ECE7DF'}
+      ],
+      status: [
+        {name:'Running',token:'--run',hex:'#2F6FD0',soft:'#e6eefa'},{name:'Needs you',token:'--wait',hex:'#B06A00',soft:'#fbefdc'},
+        {name:'Done',token:'--done',hex:'#23824F',soft:'#e3f2ea'},{name:'Failed',token:'--fail',hex:'#C2402F',soft:'#fae5e1'}
+      ],
+      agents: [
+        {logo:'/_blob/7c09f382935a27690f107dc6077706af',name:'Claude',k:'C',hex:'#D97757',ink:'#ffffff'},{logo:'/_blob/80fa9357fd40044ffbc5da18039deed7',name:'Codex',k:'X',hex:'#2B2B2B',ink:'#ffffff'},
+        {logo:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',name:'Gemini',k:'G',hex:'#4B7BEC',ink:'#ffffff'},{logo:'/_blob/2493bb2c775b85a66291eb2c17e1c49f',name:'Kiro',k:'K',hex:'#7C5CDB',ink:'#ffffff'}
+      ],
+      type: [
+        {spec:'Display 44/700',size:'34px',w:700,f:'Figtree',ls:'-.02em',sample:'Hand work to agents'},
+        {spec:'Title 22/600',size:'22px',w:600,f:'Figtree',ls:'-.01em',sample:'Add an Expand button'},
+        {spec:'Heading 15/600',size:'15px',w:600,f:'Figtree',ls:'0',sample:'Changes · 4 files'},
+        {spec:'Body 14/400 · 1.5',size:'14px',w:400,f:'Figtree',ls:'0',sample:'Claude wants to run a command in your project.'},
+        {spec:'Label 11/700 caps',size:'11px',w:700,f:'Figtree',ls:'.09em',sample:'RECENT CONVERSATIONS'},
+        {spec:'Code 13.5/1.75',size:'13.5px',w:400,f:'JetBrains Mono',ls:'0',sample:'openAgentWindow(runId, from)'}
+      ],
+      space: [
+        {v:'4',px:'4px',use:'icon gap'},{v:'8',px:'8px',use:'chip padding'},{v:'12',px:'12px',use:'row padding'},
+        {v:'16',px:'16px',use:'card padding'},{v:'24',px:'24px',use:'feed gutter'},{v:'32',px:'32px',use:'page gutter'},{v:'56',px:'56px',use:'page top'}
+      ],
+      radii: [{name:'xs',px:'6px'},{name:'sm',px:'8px'},{name:'md',px:'10px'},{name:'lg',px:'14px'},{name:'win',px:'18px'}]
+    };
+  }
+}
+</script>
+</body>
+</html>

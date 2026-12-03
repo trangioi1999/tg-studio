@@ -1,82 +1,183 @@
-# 06 · Design system
+# 06 · Design system v2
 
-Mockup tham chiếu: canvas **"Multi-Agent Coding App"** trên claude.ai (artboard *IDE · Editor + Agent panel* và *IDE · Mission control*). Hàng "Glass" trong canvas là hướng cũ, **không dùng** cho IDE.
+Nguồn thiết kế: bộ board trong `docs/design/boards/` (xuất từ canvas "TG Studio · Design system v2"). Mỗi board là một tệp `.dc.html`; danh sách và cách đọc ở `docs/design/README.md`. Kế hoạch đưa vào app: `docs/superpowers/plans/2026-12-03-design-v2.md`. Skill cho agent: `.claude/skills/tg-design/SKILL.md`.
+
+Khi board và tài liệu này lệch nhau, **tài liệu này thắng** (board là ảnh chụp một thời điểm). Khi code và tài liệu lệch nhau, sửa code theo tài liệu, hoặc sửa tài liệu trong cùng commit nếu quyết định đổi.
 
 ## 1. Nguyên tắc
 
-1. **Cuộc trò chuyện là trung tâm, khung giao diện lùi lại.** Nền gần đen, viền 1px, không gradient, không bóng đổ lớn.
-2. **Màu = danh tính agent.** Khung UI trung tính; màu rực chỉ dùng cho agent và trạng thái.
-3. **Mật độ cao, chữ nhỏ nhưng đủ tương phản.** 12–13px cho UI, 12.5px mono cho code.
-4. **Mọi thao tác chính có phím tắt** và hiện phím tắt cạnh nút.
-5. **Trạng thái không chỉ dựa vào màu** — luôn kèm chữ (Running / Needs you / Done).
+1. **Giấy ấm, khung lặng, trạng thái rõ.** Nền trung tính hơi ngả hổ phách. Màu rực chỉ dành cho trạng thái run và danh tính agent.
+2. **Một cửa sổ, ba view:** Chat (cuộc trò chuyện), Code (dự án), Agents (mọi thứ đang chạy). Cài đặt là màn riêng.
+3. **Sáng là mặc định, tối là bản đầy đủ.** Mọi màn phải có cả hai; không màn nào chỉ thiết kế cho một theme.
+4. **Trạng thái không chỉ dựa vào màu:** luôn kèm chữ hoặc biểu tượng (Running / Needs you / Done / Failed).
+5. **App nói thì Tegi nói; agent nói thì Tegi im.** Linh vật chỉ xuất hiện ở chỗ app tự lên tiếng (mục 7).
+6. **Mọi thao tác chính có phím tắt** và nhãn phím lấy từ `shared/utils/keys.ts`.
 
-## 2. Token màu (nguồn: `src/styles.scss`)
+## 2. Màu
 
-| Token | Giá trị | Dùng cho |
+### 2.1 Bề mặt và chữ
+
+| Token v2 | Sáng | Tối | Dùng cho |
+|---|---|---|---|
+| ground | `#E9E7E3` | `#141210` | Sau cửa sổ (khung ngoài) |
+| window (`--bg`) | `#FBFAF8` | `#1A1816` | Bề mặt chính |
+| sidebar (`--panel`) | `#F6F4F0` | `#1E1C19` | Thanh bên, cây tệp |
+| raised (`--raised`) | `#FFFFFF` | `#211F1C` | Composer, thẻ nổi |
+| hover (`--hover`) | `#F1EDE6` | `#25221E` | Hover, tin của người dùng |
+| selected (`--active`) | `#F7ECD9` | `#2A2117` | Hàng đang chọn |
+| line (`--line`) | `#EBE6DE` | `#2C2925` | Viền, phân cách |
+| line-strong | `#DDD6CB` | `#36322C` | Viền ô nhập, nút viền |
+| ink (`--text`) | `#24211D` | `#ECE7DF` | Chữ chính |
+| ink-2 (`--text-2`) | `#5E584F` | `#D9D2C6` | Chữ phụ |
+| muted (`--muted`) | `#8A8378` | `#A59E93` | Nhãn, metadata |
+
+### 2.2 Nhấn (accent)
+
+| Token | Sáng | Tối |
 |---|---|---|
-| `--bg` | `#0a0a0b` | Nền app, terminal |
-| `--panel` | `#0e0e10` | Sidebar, title bar, status bar |
-| `--raised` | `#131316` | Thẻ, composer |
-| `--hover` | `#17171b` | Hover hàng |
-| `--line` / `--line-soft` | `#1e1e22` / `#17171a` | Viền, phân cách |
-| `--text` / `--text-2` | `#e4e4e7` / `#c4c4ca` | Chữ chính / phụ |
-| `--muted` | `#8a8a93` | Nhãn, metadata (đạt ≥ 4.5:1 trên `--panel`) |
-| `--focus` | `#8ab4ff` | Focus ring, trạng thái running |
-| `--ok` / `--warn` / `--err` | `#6fd3a8` / `#e8b672` / `#f29b8b` | Xong / cần duyệt / lỗi |
+| `--accent` | `#C2891C` | `#F0B453` |
+| accent-text (chữ trên nền sáng) | `#8A5D08` | `#F0C06A` |
+| accent-soft (nền) | `#FBF1DC` | `#3A2C14` |
 
-**Màu agent** (`AGENT_META` trong `protocol.ts`):
+Accent dùng cho: nút chính, focus ring (2 px, offset 1 px), hàng đang chọn, Tegi. Không dùng accent để báo trạng thái.
 
-| Agent | Màu | Viết tắt |
+### 2.3 Trạng thái (màu "to" duy nhất)
+
+| Trạng thái | Token | Sáng | Nền nhạt | Tối |
+|---|---|---|---|---|
+| Running | `--run` | `#2F6FD0` | `#E6EEFA` | `#7FB0F5` |
+| Needs you | `--wait` | `#B06A00` | `#FBEFDC` | `#F0B453` |
+| Done | `--done` | `#23824F` | `#E3F2EA` | `#8FD19E` |
+| Failed | `--fail` | `#C2402F` | `#FAE5E1` | `#F29B8B` |
+
+Diff: thêm `#E3F4E8`, xoá `#FBE6E2` (tối: trộn 14 % màu trạng thái với `--bg`).
+
+### 2.4 Agent
+
+Agent nhận diện bằng **logo** (`public/agents/*.svg`, `tg-agent-avatar`), không bằng màu khung. Màu chỉ có hai việc:
+
+| Agent | Biểu đồ (`AGENT_META[a].chart`) | Vạch editor/diff (`AGENT_META[a].color`) |
 |---|---|---|
-| Claude Code | `#E07B53` | CL |
-| Codex | `#3FB68B` | CX |
-| Gemini CLI | `#6E9BF5` | GM |
-| Kiro CLI | `#A78BFA` | KR |
+| Claude | `#D97757` | `#D97757` |
+| Codex | `#1F9E89` | `#1F9E89` |
+| Gemini | `#4B7BEC` | `#4B7BEC` |
+| Kiro | `#B75CC2` | `#B75CC2` |
 
-Thêm agent mới: chọn màu khác biệt cả về **độ sáng**, không chỉ sắc độ; chữ trên avatar dùng `#0a0a0b`.
+Bảng màu biểu đồ đã qua bộ kiểm của skill dataviz (khác biệt sắc độ và độ sáng, đọc được trên cả hai nền). Codex không dùng xám (trượt chroma), Kiro không dùng tím `#9B84E6` (quá gần Gemini). Thêm agent: chạy lại bộ kiểm trước khi chọn màu.
 
-**Syntax (editor):** keyword `#C4A7FF` · function `#7CC4FF` · string `#A5D6FF` · type `#F2CC8F` · comment `#7D8590` · punctuation `#A1A1AA`.
-**Diff:** thêm nền `rgba(63,182,139,0.09)` + vạch màu agent; xóa nền `rgba(248,81,73,0.09)` + vạch `#F85149`.
+### 2.5 Ngưỡng hạn mức
+
+Thanh hạn mức và con số cùng đổi màu: < 60 % mực thường, ≥ 60 % `--wait`, ≥ 80 % `--fail`.
 
 ## 3. Chữ
 
-| Vai trò | Font | Cỡ / độ đậm |
+| Vai trò | Font | Cỡ / độ đậm | Ghi chú |
+|---|---|---|---|
+| Display | Figtree | 34–44 / 700, `-0.02em` | Màn trống, onboarding |
+| Title | Figtree | 22 / 600, `-0.01em` | Tiêu đề màn (`tg-page` H1) |
+| Heading | Figtree | 15 / 600 | Tiêu đề khối |
+| Body | Figtree | 14 / 400, line-height 1.5 | Tin nhắn, mô tả |
+| UI | Figtree | 13 / 500 | Nút, hàng, tab |
+| Label | Figtree | 11 / 700, CAPS, `.09em` | Nhãn nhóm |
+| Code | JetBrains Mono | 13.5, line-height 1.75 | Editor, terminal, diff |
+| Số | JetBrains Mono, `tabular-nums` | theo ngữ cảnh | Chi phí, token, thời lượng |
+
+Font phải **đóng gói cùng app** (CSP không cho tải từ mạng): dùng gói `@fontsource-variable/figtree` và `@fontsource-variable/jetbrains-mono`, khai báo trong `angular.json` `styles`. Không thêm `<link>` tới Google Fonts.
+
+## 4. Khoảng cách, bo góc, độ nổi
+
+- Lưới 4 px: 4 (khe icon) · 8 (đệm chip) · 12 (đệm hàng) · 16 (đệm thẻ) · 24 (lề luồng chat) · 32 (lề trang) · 56 (đỉnh trang).
+- Bo góc: xs 6 · sm 8 · md 10 · lg 14 · win 18.
+- Ba mức nổi: **phẳng** (viền 1 px), **nổi** (composer: viền + bóng mềm), **lớp phủ** (modal, popover: `--shadow-pop`).
+- Icon 16 px, nét 1.7 px, đầu tròn. Vùng bấm ≥ 32 px.
+
+## 5. Chuyển động
+
+| Token | Thời lượng | Dùng cho |
 |---|---|---|
-| UI | Inter → `-apple-system` → `Segoe UI` | 13px / 400–600 |
-| Nhãn nhóm (EXPLORER, USAGE…) | UI | 11px / 600, letter-spacing 0.06em, in hoa |
-| Tiêu đề task | UI | 14–18px / 600, letter-spacing −0.01em |
-| Code, log, path, số token | JetBrains Mono → `ui-monospace` | 12–12.5px |
+| `--t-instant` | 80 ms | Nhấn nút, đổi checkbox |
+| `--t-quick` | 140 ms | Hover, tooltip, chip |
+| `--t-base` | 220 ms | Popover, panel, tab |
+| `--t-slow` | 360 ms | Modal, toast, chuyển màn |
+| loop | 1.2–4 s | Chấm "đang nghĩ", spinner, Tegi thở |
 
-Đóng gói font sau bằng `@fontsource/inter` và `@fontsource/jetbrains-mono` để app chạy offline.
+| Easing | Giá trị | Dùng cho |
+|---|---|---|
+| `--ease-standard` | `cubic-bezier(.4,0,.2,1)` | Đổi trạng thái tại chỗ |
+| `--ease-decel` | `cubic-bezier(.2,.8,.2,1)` | Thứ đi vào màn hình |
+| `--ease-accel` | `cubic-bezier(.4,0,1,1)` | Thứ rời màn hình |
+| `--ease-spring` | `cubic-bezier(.3,1.6,.5,1)` | Thành công, tim, Tegi nhảy |
 
-## 4. Khoảng cách & kích thước
+Quy tắc:
+- Chuyển động phải nói điều gì đó (trạng thái đổi, có thứ mới đến). Không trang trí.
+- Chỉ animate `transform` và `opacity`.
+- Tôn trọng `prefers-reduced-motion` **và** `[data-motion='light']` (cài đặt của app): vòng lặp dừng, chuyển cảnh còn fade ≤ 140 ms.
+- Board `Motion.dc.html` có 12 mẫu (Trạng thái / Nội dung / Phản hồi & điều hướng) và một lượt chạy dàn dựng 12 s làm chuẩn.
 
-- Lưới 4px. Padding panel 12px; thẻ 10–12px; khoảng giữa nhóm 14px.
-- Bo góc: 4px (avatar, tag) · 6px (nút, input) · 8–10px (thẻ, console).
-- Chiều cao: title bar 40 · tab 36 · hàng cây 24 · nút 28–30 (sm 24) · status bar 24.
-- Bố cục desktop: sidebar 260 · cột chat tối đa 760 · panel phải (cây tệp 220 + editor) co giãn, thành lớp phủ dưới 1200px.
-- macOS: title bar dùng `titleBarStyle: Overlay`, chừa 84px bên trái cho nút cửa sổ.
+## 6. Thành phần chính
 
-## 5. Component
+Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 
-| Component | Ghi chú |
+| Thành phần | Board |
 |---|---|
-| `AgentAvatar` | Ô vuông bo 4px, màu agent, 2 chữ viết tắt. Cỡ 14/16/18/24/26 |
-| Chip trạng thái | Nền màu trạng thái 14–16% alpha + chữ cùng tông |
-| Nút | `primary` (nền chữ sáng), `ghost` (viền), `sm` |
-| Segmented control | Nền `#151518`, mục chọn `#222226` |
-| Thẻ xin duyệt | Nền `#19150F`, viền `#4A3820`, nút chính màu `--warn`, phím tắt ⌘↵ |
-| ~~Thanh hunk~~ | Đã bỏ (2026-11-12): giữ/bỏ theo tệp ở tab Thay đổi |
-| Khung usage | Grid: avatar · tên + nhãn nguồn + in/cache/out · thanh ctx · cost |
-| Console | Mono, tone: text / tool (`#a9c6ff`) / muted / error / ok |
+| Nút, chip, pill trạng thái, ô nhập, switch, segmented | `Components` |
+| Thanh bên (dự án → cuộc trò chuyện, dòng trạng thái Tegi) | `Sidebar` |
+| Thanh trên (Chat / Code / Agents, chip hiệu năng, chi phí) | `TopBar`, `ContextPerf` |
+| Composer (model, quyền, nơi làm việc, `/`, vòng context) | `ComposerMenus`, `SlashCommands` |
+| Thẻ duyệt (lệnh, sửa tệp, tool MCP) | `Chat`, `ApprovalEdit`, `ChatDark` |
+| Chờ token đầu | `ChatWaiting` |
+| Terminal và Log | `Terminal`, `Code` |
+| Usage & cost | `Usage` |
+| Phiên đang chạy, đóng CLI rảnh | `Sessions` |
+| Trạng thái trống / tải / lỗi | `States` |
+| Toast và thông báo hệ điều hành | `Notices` |
 
-## 6. Trợ năng
+### 6.1 Terminal (khung dưới của Code)
 
-- Tương phản chữ ≥ 4.5:1 (kể cả chữ 11px xám).
-- Phần tử bấm được là `<button>`/`<a>` thật; nút chỉ có icon phải có `aria-label`.
-- Focus ring `--focus` 2px luôn hiện khi điều hướng bằng bàn phím.
-- Tôn trọng "Reduce motion" và "Increase contrast" của hệ điều hành.
+- Luôn tối, kể cả theme sáng: `--t-bg #1B1916`, `--t-bar #211F1C`, `--t-line #2E2A25`, `--t-ink #E9E3D9`, `--t-dim #9A9286`, `--t-mut #6F685E`.
+- Thanh: tab Terminal | Log (Log có badge số lỗi), chip shell theo cuộc trò chuyện hoặc dự án, `+`, rồi Xoá / Phóng to / Thu gọn.
+- Khối lệnh: vạch trạng thái bên trái, ✓ hoặc mã thoát + thời lượng, hover hiện Copy / Chạy lại. Khối hỏng có chip **Nhờ <agent> sửa**. Khối đang chạy có spinner và **Dừng ⌃C**.
+- Khối lệnh cần shell integration (chuỗi OSC kiểu 633 của VS Code) để biết lệnh bắt đầu, kết thúc và mã thoát. Chưa có thì terminal hiện như hiện nay (xterm thuần).
+- Log: chip lọc (Mọi run / theo agent / Chỉ lỗi), ô lọc chữ, công tắc Theo dõi, Chép tất cả. Mỗi dòng: giờ · logo · agent·loại · nội dung. Lọc không đổi `selectedId`.
+- Phím: ⌘J bật/tắt khung, ⌘K xoá, ⌃C dừng, ⌘⇧L sang Log, ⌘T shell mới.
 
-## 7. Theme sáng (sau 1.0)
+### 6.2 Usage & cost
 
-Giữ nguyên cấu trúc token; chỉ đổi giá trị trong `:root[data-theme='light']`. Màu agent giữ nguyên sắc độ, giảm độ sáng để đạt tương phản trên nền trắng.
+- Đầu trang: khoảng thời gian (Hôm nay / 7 ngày / 14 ngày / Tháng), tài khoản, Xuất CSV.
+- Ô lớn: tổng chi + badge so với kỳ trước + thanh ngân sách hôm nay. Ba ô nhỏ: Token / Lượt chạy / Trung bình mỗi lượt.
+- Biểu đồ cột chồng theo ngày, màu `chart` của agent, khe 2 px, bo đỉnh 4 px, lưới đô la có nhãn; hôm nay có viền và nhãn số. Hover hiện tooltip. Chú giải kèm tổng.
+- "Theo agent": thanh xếp hạng. Hạn mức gói theo tài khoản (ngưỡng mục 2.5). Bảng "Cuộc trò chuyện tốn nhất": logo, In / Out / Cache, thanh chi phí.
+
+## 7. Linh vật Tegi
+
+**Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):
+
+| Tệp | Cảm xúc | Dùng khi |
+|---|---|---|
+| `hero.webp` | Vui, đứng thẳng | Màn trống, cuộc trò chuyện mới |
+| `wave.webp` | Chào | Lần đầu mở, quay lại sau lâu |
+| `cheer.webp` | Hào hứng | Onboarding, xong việc lớn |
+| `love.webp` | Hài lòng | Không còn thay đổi nào, mọi thứ đã nhận |
+| `think.webp` | Suy nghĩ, nhíu mày | Chờ token đầu, thiếu Git, agent chưa cài |
+| `oops.webp` | Lo, mặt buồn | Lỗi, agent bị dừng |
+| `sleep.webp` | Ngủ | Phiên rảnh, thư mục không tìm thấy |
+| `head.webp` | Đầu tròn 192 px | Avatar nhỏ, thông báo hệ điều hành, dòng trạng thái |
+
+Quy tắc:
+1. **Mặt phải khớp trạng thái.** Không dùng mặt cười cho lỗi, không dùng mặt buồn cho thành công.
+2. Tegi xuất hiện ở chỗ **app** nói: màn trống, chờ token đầu, thẻ duyệt, toast, onboarding, thanh bên, thông báo. **Không bao giờ** ở trong tin nhắn của agent, không thay tên hay logo agent.
+3. **Tối đa một Tegi chuyển động** trên một màn.
+4. Kích thước: ≥ 96 px dùng cả thân; 32–95 px dùng `head.webp`; < 32 px chỉ là chấm trạng thái.
+5. Chờ token đầu: chỉ hiện sau 1 s, rời đi khi token đầu tiên đến, không lưu vào lịch sử.
+6. Có `alt`/`aria-label` qua `t()`; tôn trọng reduced motion (đứng yên).
+7. `think.webp` và `oops.webp` là bản sửa mặt từ `hero.webp`; khi có bản 3D vẽ lại cùng tư thế thì thay đúng tên tệp.
+8. Trước khi phát hành, chủ repo xác nhận quyền dùng ảnh gốc.
+
+`tg-mascot` hiện tại dùng sprite 8 khung (`public/mascot/sprite/`). Kế hoạch v2 chuyển sang ảnh tĩnh Tegi + chuyển động CSS (mục Tegi trong plan).
+
+## 8. Theme trong code
+
+- `ThemeService.resolved` chọn `data-theme`: `bisque` (sáng) / `kiln` (tối). V2 giữ hai tên này để không vỡ Monaco và test, chỉ đổi giá trị token theo mục 2.
+- Mọi màu trong CSS đi qua biến; không viết hex trong component hay trong `styles.scss` ngoài khối theme.
+- Accent người dùng chọn (`data-accent`) vẫn hoạt động; giá trị mặc định là hổ phách ở mục 2.2.
+- Nền ảnh (`BackdropService`) vẫn dùng `--surface-bg`/`--surface-panel`.

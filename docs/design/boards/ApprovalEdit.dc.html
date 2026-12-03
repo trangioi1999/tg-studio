@@ -1,0 +1,75 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approval cards</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Approvals · file edit, MCP tool, blocked command</span>
+  <div style="display:grid;grid-template-columns:1.35fr 1fr;gap:12px;margin-top:18px;align-items:start">
+    <div class="pop" style="border-color:#ecc98f;overflow:hidden;display:flex;flex-direction:column">
+      <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:#fbefdc;font-size:13px"><img src="{{claude}}" alt="" width="16" height="16"><b>Claude wants to edit a file</b><span style="margin-left:auto;font-size:11.5px;color:#8a5d08">Step 5 of the plan</span></div>
+      <div style="padding:8px 12px;display:flex;gap:8px;align-items:center;font-size:12.5px;border-bottom:1px solid #f1ede6"><span class="mono">src/app/services/auth.service.ts</span><span class="mono" style="margin-left:auto;color:#1f6e40">+4</span><span class="mono" style="color:#a3362a">−2</span></div>
+      <div class="mono" style="font-size:11.5px;line-height:1.7">
+        <sc-for list="{{diff}}" as="d" hint-placeholder-count="7"><div style="display:flex;background:{{d.bg}};color:{{d.c}}"><span style="width:30px;text-align:right;padding-right:8px;color:#a69d8f">{{d.n}}</span><span style="width:12px">{{d.s}}</span><span style="white-space:pre">{{d.t}}</span></div></sc-for>
+      </div>
+      <div style="display:flex;gap:6px;padding:10px 12px;border-top:1px solid #f1ede6;flex-wrap:wrap"><button class="btn pri">Allow once <span class="kbd" style="background:transparent;color:#cfc8bc;border-color:#5e584f">⌘⏎</span></button><button class="btn">Allow edits to this file</button><button class="btn" style="margin-left:auto;color:#a3362a">Deny</button></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="pop" style="border-color:#ecc98f;overflow:hidden">
+        <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:#fbefdc;font-size:13px"><img src="{{codex}}" alt="" width="16" height="16"><b>Codex wants to use a tool</b></div>
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12.5px">
+          <span><span class="mono" style="padding:1px 6px;border-radius:5px;background:#f1ede6">github</span> · <b class="mono" style="font-weight:500">create_pull_request</b></span>
+          <div class="mono" style="font-size:11px;background:#fdfcfa;border:1px solid #ebe6de;border-radius:7px;padding:7px 9px;line-height:1.6;color:#5e584f">title: "Fix login redirect loop"<br>head: fix-login → base: main<br>draft: true</div>
+          <div style="display:flex;gap:6px"><button class="btn pri" style="font-size:12px;padding:4px 10px">Allow once</button><button class="btn" style="font-size:12px;padding:4px 10px">Always for this tool</button><button class="btn" style="font-size:12px;padding:4px 10px;margin-left:auto;color:#a3362a">Deny</button></div>
+        </div>
+      </div>
+      <div class="pop" style="border-color:#efc3bb;overflow:hidden">
+        <div style="display:flex;gap:8px;align-items:center;padding:10px 12px;background:#fbe6e2;font-size:13px;color:#a3362a"><b>Blocked command</b></div>
+        <div style="padding:10px 12px;display:flex;flex-direction:column;gap:6px;font-size:12.5px">
+          <span class="mono" style="font-size:11.5px">rm -rf ~/ --no-preserve-root</span>
+          <span style="color:#5e584f">On the blocked list. Not run, even in Do it mode. The agent was told why.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const a=(n,t)=>({n,s:'',t,bg:'transparent',c:'#24211d'}),ad=(n,t)=>({n,s:'+',t,bg:'#e3f4e8',c:'#1f6e40'}),dl=(n,t)=>({n,s:'−',t,bg:'#fbe6e2',c:'#a3362a'});
+    return { claude:L.claude, codex:L.codex, diff:[
+      a('41','  refresh(): Observable<Session> {'),
+      dl('42','    return this.http.post(url, {});'),
+      dl('43','  }'),
+      ad('42','    if (this.inflight) return this.inflight;'),
+      ad('43','    this.inflight = this.http.post(url, {})'),
+      ad('44','      .pipe(finalize(() => this.inflight = null), share());'),
+      ad('45','    return this.inflight;'),
+      a('46','  }')
+    ]};
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,681 @@
+{
+  "v": 3,
+  "attachments": {},
+  "boards": {
+    "AddAccount.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Dialog · add account",
+      "w": 720,
+      "x": 0,
+      "y": 680
+    },
+    "AgentWindow.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Sub-agent window (modal)",
+      "w": 1440,
+      "x": 3040,
+      "y": 1400
+    },
+    "Agents.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Agents · board",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "ApprovalEdit.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Approval · file edit & MCP tool",
+      "w": 720,
+      "x": 2400,
+      "y": 680
+    },
+    "AskOnly.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Chat · read-only → do it now",
+      "w": 1440,
+      "x": 3040,
+      "y": 5500
+    },
+    "Chat.dc.html": {
+      "expand": "fill",
+      "h": 1040,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Chat · session in progress",
+      "w": 1440,
+      "x": 31,
+      "y": 0
+    },
+    "ChatDark.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "page": "screens",
+      "title": "Chat · dark theme",
+      "w": 1440,
+      "x": 3040,
+      "y": 2700
+    },
+    "Code.dc.html": {
+      "expand": "fill",
+      "h": 1180,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Code · project files",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Compare.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Compare · parallel agents",
+      "w": 1440,
+      "x": 0,
+      "y": 4200
+    },
+    "Components.dc.html": {
+      "h": 1160,
+      "page": "foundations",
+      "title": "Components",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "ComposerMenus.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Composer · model, permission, workspace",
+      "w": 720,
+      "x": 2400,
+      "y": 0
+    },
+    "ConfirmDelete.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Dialog · delete & discard",
+      "w": 720,
+      "x": 800,
+      "y": 680
+    },
+    "Connections.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Connections · MCP servers",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Flows.dc.html": {
+      "h": 1260,
+      "page": "flows",
+      "title": "Core workflows",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "GitMenus.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Git · branch, stash, push",
+      "w": 720,
+      "x": 1600,
+      "y": 680
+    },
+    "Inventory.dc.html": {
+      "h": 1260,
+      "page": "flows",
+      "title": "Screen inventory",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "Main.dc.html": {
+      "h": 1160,
+      "page": "foundations",
+      "title": "Foundations · color, type, space",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "NewChat.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "New chat · empty state",
+      "w": 1440,
+      "x": 0,
+      "y": 1400
+    },
+    "Notices.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Toasts & notices",
+      "w": 720,
+      "x": 0,
+      "y": 1360
+    },
+    "Onboarding.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "First run · detect agents",
+      "w": 1440,
+      "x": 3040,
+      "y": 4200
+    },
+    "Pipeline.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Pipeline · plan → build → review",
+      "w": 1440,
+      "x": 1520,
+      "y": 4200
+    },
+    "ProjectSettings.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Project settings · hooks & checks",
+      "w": 1440,
+      "x": 0,
+      "y": 5500
+    },
+    "QuickOpen.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Quick open · ⌘P",
+      "w": 720,
+      "x": 0,
+      "y": 0
+    },
+    "ResumeChat.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Chat · resume & hand off",
+      "w": 1440,
+      "x": 1520,
+      "y": 5500
+    },
+    "Review.dc.html": {
+      "expand": "fill",
+      "h": 980,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Code · review changes",
+      "w": 1440,
+      "x": 1520,
+      "y": 1400
+    },
+    "Search.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Search · ⌘K",
+      "w": 720,
+      "x": 800,
+      "y": 0
+    },
+    "Settings.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Settings · Agents tab",
+      "w": 1440,
+      "x": 1520,
+      "y": 2700
+    },
+    "SettingsAbout.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · About & updates",
+      "w": 1440,
+      "x": 1520,
+      "y": 2600
+    },
+    "SettingsAccounts.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · Accounts",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "SettingsBudget.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · Budget & pricing",
+      "w": 1440,
+      "x": 1520,
+      "y": 1300
+    },
+    "SettingsDiagnostics.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · Diagnostics",
+      "w": 1440,
+      "x": 0,
+      "y": 2600
+    },
+    "SettingsGeneral.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · General & appearance",
+      "w": 1440,
+      "x": 3040,
+      "y": 1300
+    },
+    "SettingsNetwork.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · Network & proxy",
+      "w": 1440,
+      "x": 0,
+      "y": 1300
+    },
+    "Sidebar.dc.html": {
+      "h": 900,
+      "page": "foundations",
+      "title": "Shell · Sidebar",
+      "w": 260,
+      "x": 0,
+      "y": 1460
+    },
+    "Skills.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Connections · Skills",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "SlashCommands.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Composer · / commands & skills",
+      "w": 720,
+      "x": 1600,
+      "y": 0
+    },
+    "States.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Empty, loading & error states",
+      "w": 720,
+      "x": 800,
+      "y": 1360
+    },
+    "TopBar.dc.html": {
+      "h": 56,
+      "page": "foundations",
+      "title": "Shell · Top bar with view switch",
+      "w": 1180,
+      "x": 340,
+      "y": 1460
+    },
+    "Usage.dc.html": {
+      "expand": "fill",
+      "h": 1180,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Usage & cost",
+      "w": 1440,
+      "x": 0,
+      "y": 2700
+    },
+    "ContextPerf.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Popovers · context & performance",
+      "w": 720,
+      "x": 1600,
+      "y": 1360
+    },
+    "AddAccountScreen.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Proxies · add gateway from env",
+      "w": 1440,
+      "x": 0,
+      "y": 6800
+    },
+    "QuickSwitch.dc.html": {
+      "h": 560,
+      "page": "overlays",
+      "title": "Quick switch · account & proxy",
+      "w": 720,
+      "x": 2400,
+      "y": 1360,
+      "is_interactive": true
+    },
+    "SettingsProxies.dc.html": {
+      "expand": "fill",
+      "h": 900,
+      "is_interactive": true,
+      "page": "settings",
+      "title": "Settings · Proxies & gateways",
+      "w": 1440,
+      "x": 0,
+      "y": 3900
+    },
+    "Mascot.dc.html": {
+      "h": 1300,
+      "page": "mascot",
+      "title": "Mascot · Tegi",
+      "w": 1440,
+      "x": 0,
+      "y": 0
+    },
+    "Motion.dc.html": {
+      "h": 1880,
+      "page": "mascot",
+      "title": "Motion · tokens & live patterns",
+      "w": 1440,
+      "x": 1520,
+      "y": 0
+    },
+    "MascotInContext.dc.html": {
+      "h": 940,
+      "page": "mascot",
+      "title": "Mascot in context",
+      "w": 1440,
+      "x": 3040,
+      "y": 0
+    },
+    "Sessions.dc.html": {
+      "expand": "fill",
+      "h": 1040,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Running sessions · see and close CLIs",
+      "w": 1440,
+      "x": 3040,
+      "y": 6800
+    },
+    "ChatWaiting.dc.html": {
+      "expand": "fill",
+      "h": 1040,
+      "is_interactive": true,
+      "page": "screens",
+      "title": "Chat · waiting for the first token (Tegi)",
+      "w": 1440,
+      "x": 1520,
+      "y": 6800
+    },
+    "Terminal.dc.html": {
+      "h": 1000,
+      "page": "screens",
+      "title": "Code · terminal & log",
+      "w": 1440,
+      "x": 4560,
+      "y": 1400
+    }
+  },
+  "createdOnFiles": {
+    "at": "2026-12-03T10:00:00Z",
+    "v": 1
+  },
+  "designSystems": [],
+  "launch": {
+    "page": "foundations",
+    "view": "canvas"
+  },
+  "noteOrder": [
+    "fTitle",
+    "sTitle1",
+    "sTitle2",
+    "sTitle3",
+    "flTitle",
+    "sNote",
+    "shellTitle",
+    "sTitle4",
+    "sTitle5",
+    "stTitle",
+    "ovTitle",
+    "sTitle6",
+    "sNote2",
+    "mTitle"
+  ],
+  "notes": {
+    "fTitle": {
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "foundations",
+      "text": "Foundations & components",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "flTitle": {
+      "kind": "title1",
+      "maxW": 2960,
+      "page": "flows",
+      "text": "Workflows & inventory",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "ovTitle": {
+      "kind": "title1",
+      "maxW": 3120,
+      "page": "overlays",
+      "text": "Dialogs, menus & states",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "sNote": {
+      "fill": "orange",
+      "page": "screens",
+      "text": "Click the Chat / Code / Agents switch in the top bar of any screen in Play mode to move between views. Sidebar items open Usage and Settings.",
+      "w": 320,
+      "x": 4560,
+      "y": 0
+    },
+    "sTitle1": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Primary views · Chat / Code / Agents",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "sTitle2": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Supporting views",
+      "w": 240,
+      "x": 0,
+      "y": 1110
+    },
+    "sTitle3": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Account, settings, dark theme",
+      "w": 240,
+      "x": 0,
+      "y": 2410
+    },
+    "sTitle4": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Parallel work & first run",
+      "w": 240,
+      "x": 0,
+      "y": 3910
+    },
+    "sTitle5": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Chat states",
+      "w": 240,
+      "x": 0,
+      "y": 5210
+    },
+    "shellTitle": {
+      "kind": "title1",
+      "maxW": 1520,
+      "page": "foundations",
+      "text": "Shell components",
+      "w": 240,
+      "x": 0,
+      "y": 1200
+    },
+    "stTitle": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "settings",
+      "text": "Settings & connections",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    },
+    "sTitle6": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "screens",
+      "text": "Accounts & network",
+      "w": 240,
+      "x": 0,
+      "y": 6510
+    },
+    "sNote2": {
+      "fill": "orange",
+      "page": "screens",
+      "text": "All Settings tabs (Agents, Accounts, Proxies, Connections, Network, Budget, General, Diagnostics, About) are on the “Settings & connections” page. Tegi the mascot appears in New chat, the first-token wait, Agents, Sessions, Onboarding and the sidebar.",
+      "w": 320,
+      "x": 4560,
+      "y": 6800
+    },
+    "mTitle": {
+      "kind": "title1",
+      "maxW": 4480,
+      "page": "mascot",
+      "text": "Mascot & motion",
+      "w": 240,
+      "x": 0,
+      "y": -300
+    }
+  },
+  "order": [
+    "Main.dc.html",
+    "Components.dc.html",
+    "Sidebar.dc.html",
+    "TopBar.dc.html",
+    "Mascot.dc.html",
+    "Motion.dc.html",
+    "MascotInContext.dc.html",
+    "Flows.dc.html",
+    "Chat.dc.html",
+    "ChatWaiting.dc.html",
+    "Code.dc.html",
+    "Terminal.dc.html",
+    "Agents.dc.html",
+    "NewChat.dc.html",
+    "Review.dc.html",
+    "AgentWindow.dc.html",
+    "Usage.dc.html",
+    "Settings.dc.html",
+    "ChatDark.dc.html",
+    "Compare.dc.html",
+    "Pipeline.dc.html",
+    "Onboarding.dc.html",
+    "ProjectSettings.dc.html",
+    "ResumeChat.dc.html",
+    "AskOnly.dc.html",
+    "AddAccountScreen.dc.html",
+    "Sessions.dc.html",
+    "Connections.dc.html",
+    "Skills.dc.html",
+    "SettingsAccounts.dc.html",
+    "SettingsProxies.dc.html",
+    "SettingsNetwork.dc.html",
+    "SettingsBudget.dc.html",
+    "SettingsGeneral.dc.html",
+    "SettingsDiagnostics.dc.html",
+    "SettingsAbout.dc.html",
+    "QuickOpen.dc.html",
+    "Search.dc.html",
+    "SlashCommands.dc.html",
+    "ComposerMenus.dc.html",
+    "AddAccount.dc.html",
+    "ConfirmDelete.dc.html",
+    "GitMenus.dc.html",
+    "ApprovalEdit.dc.html",
+    "Notices.dc.html",
+    "States.dc.html",
+    "ContextPerf.dc.html",
+    "QuickSwitch.dc.html",
+    "Inventory.dc.html"
+  ],
+  "pages": [
+    {
+      "id": "foundations",
+      "name": "Foundations"
+    },
+    {
+      "id": "mascot",
+      "name": "Mascot & motion"
+    },
+    {
+      "id": "screens",
+      "name": "Screens"
+    },
+    {
+      "id": "settings",
+      "name": "Settings & connections"
+    },
+    {
+      "id": "overlays",
+      "name": "Dialogs, menus & states"
+    },
+    {
+      "id": "flows",
+      "name": "Flows & inventory"
+    }
+  ],
+  "title": "TG Studio Design Board"
+}

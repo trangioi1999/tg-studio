@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings network</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-nav="settings" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:28px 32px;max-width:1080px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:22px;font-weight:600">Settings</h1><p style="margin:0;color:#5e584f;font-size:14px">Agents, accounts, network and diagnostics.</p></div>
+      <div role="tablist" style="display:flex;gap:4px;border-bottom:1px solid #ebe6de;flex-wrap:wrap">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="9"><a href="{{t.href}}" role="tab" style="padding:8px 12px;font-size:14px;text-decoration:none;border-bottom:2px solid {{t.b}};color:{{t.c}};font-weight:{{t.w}}">{{t.n}}</a></sc-for>
+      </div>
+      <span style="font-size:14px;color:#5e584f">How agents and MCP servers reach the internet. Proxies are set up in <a href="SettingsProxies.dc.html" style="font-weight:600;text-decoration:none">Proxies</a>.</span>
+      <div style="display:grid;grid-template-columns:1.1fr 1fr;gap:18px;align-items:start">
+        <div role="radiogroup" aria-label="Connection" style="display:flex;flex-direction:column;gap:10px">
+          <div role="radio" aria-checked="false" style="border:1px solid #ebe6de;background:#ffffff;border-radius:14px;padding:14px;display:flex;gap:12px;align-items:flex-start">
+            <span style="width:18px;height:18px;border-radius:50%;border:2px solid #d6cfc4;flex:none;margin-top:1px;box-sizing:border-box"></span>
+            <span style="display:flex;flex-direction:column;gap:3px"><span style="display:flex;gap:8px;align-items:center"><b style="font-size:14.5px">Direct</b><span style="padding:1px 8px;border-radius:999px;font-size:11px;font-weight:600;color:#5e584f;background:#f1ede6">Default</span></span><span style="font-size:12.5px;color:#5e584f">No proxy. Agents connect straight to their providers.</span></span>
+          </div>
+          <div role="radio" aria-checked="true" style="border:1px solid #c2891c;background:#fffaf0;border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:12px">
+            <div style="display:flex;gap:12px;align-items:flex-start">
+              <span style="width:18px;height:18px;border-radius:50%;border:2px solid #c2891c;display:grid;place-items:center;flex:none;margin-top:1px;box-sizing:border-box"><span style="width:8px;height:8px;border-radius:50%;background:#c2891c"></span></span>
+              <span style="display:flex;flex-direction:column;gap:3px"><b style="font-size:14.5px">Through a proxy</b><span style="font-size:12.5px;color:#5e584f">Pick one you set up in Proxies.</span></span>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:6px;padding-left:30px">
+              <sc-for list="{{proxies}}" as="p" hint-placeholder-count="4">
+                <div style="display:flex;gap:10px;align-items:center;padding:9px 11px;border-radius:10px;border:1px solid {{p.br}};background:{{p.bg}}">
+                  <span style="width:15px;height:15px;border-radius:50%;border:2px solid {{p.rc}};display:grid;place-items:center;flex:none;box-sizing:border-box"><span style="width:6px;height:6px;border-radius:50%;background:{{p.dot}}"></span></span>
+                  <span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:13.5px;font-weight:600">{{p.n}}</b><span class="mono" style="font-size:11.5px;color:#5e584f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.url}}</span></span>
+                  <span style="font-size:11px;padding:1px 7px;border-radius:6px;background:#f1ede6;color:#5e584f;white-space:nowrap">{{p.kind}}</span>
+                </div>
+              </sc-for>
+              <a href="SettingsProxies.dc.html" style="font-size:12.5px;font-weight:600;text-decoration:none;padding:4px 2px">Manage proxies →</a>
+            </div>
+          </div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:14px">
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px 16px;display:flex;flex-direction:column;gap:9px">
+            <b style="font-size:14px">Test through cc-gateway</b>
+            <sc-for list="{{tests}}" as="t" hint-placeholder-count="4">
+              <div style="display:flex;gap:10px;align-items:center;font-size:13px"><img src="{{t.logo}}" alt="" width="18" height="18" style="border-radius:4px"><span style="flex:1;min-width:0"><span>{{t.n}}</span> <span class="mono" style="font-size:11.5px;color:#6e675c">{{t.host}}</span></span><span class="mono" style="font-size:12px;color:{{t.c}}">{{t.r}}</span></div>
+            </sc-for>
+            <button class="btn" style="align-self:flex-start">Test again</button>
+          </div>
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px 16px;display:flex;flex-direction:column;gap:6px;font-size:13px">
+            <b style="font-size:14px">Applies to</b>
+            <span style="color:#5e584f;line-height:1.5">A gateway only changes Claude. Other agents stay direct. An HTTP or SOCKS proxy applies to every agent and MCP server.</span>
+            <span style="color:#5e584f">Quick switch: click your name at the bottom of the sidebar.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [['Agents','Settings.dc.html'],['Accounts','SettingsAccounts.dc.html'],['Proxies','SettingsProxies.dc.html'],['Connections','Connections.dc.html'],['Network','SettingsNetwork.dc.html'],['Budget & pricing','SettingsBudget.dc.html'],['General','SettingsGeneral.dc.html'],['Diagnostics','SettingsDiagnostics.dc.html'],['About','SettingsAbout.dc.html']];
+    const tabs = T.map(([n,href]) => ({n,href,b: href==='SettingsNetwork.dc.html' ? '#c2891c' : 'transparent',c: href==='SettingsNetwork.dc.html' ? '#24211d' : '#5e584f',w: href==='SettingsNetwork.dc.html' ? 600 : 500}));
+    const px=(n,url,kind,on)=>({n,url,kind,br: on ? '#c2891c' : '#ebe6de',bg: on ? '#fbf1dc' : '#ffffff',rc: on ? '#c2891c' : '#d6cfc4',dot: on ? '#c2891c' : 'transparent'});
+    return { tabs,
+      proxies:[
+        px('cc-gateway','https://cc-gateway.acme.dev','Gateway · Claude',true),
+        px('cc-gateway EU','https://eu.cc-gateway.acme.dev','Gateway · Claude',false),
+        px('Office proxy','http://proxy.corp.local:3128','HTTP · all agents',false),
+        px('Home SOCKS','socks5://127.0.0.1:1080','SOCKS5 · all agents',false)
+      ],
+      tests: [
+      {n:'Claude',host:'cc-gateway.acme.dev',logo:'/_blob/7c09f382935a27690f107dc6077706af',r:'✓ 182 ms',c:'#23824f'},
+      {n:'Codex',host:'direct',logo:'/_blob/80fa9357fd40044ffbc5da18039deed7',r:'not routed',c:'#6e675c'},
+      {n:'Gemini',host:'direct',logo:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',r:'not routed',c:'#6e675c'},
+      {n:'Kiro',host:'direct',logo:'/_blob/2493bb2c775b85a66291eb2c17e1c49f',r:'not routed',c:'#6e675c'}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

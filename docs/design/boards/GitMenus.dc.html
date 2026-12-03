@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Git menus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Git · branch switcher, stash, push and PR</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:12px;margin-top:18px;align-items:start">
+    <div class="pop" style="padding:6px;display:flex;flex-direction:column;gap:1px">
+      <div style="padding:6px 8px"><input class="in" style="padding:6px 8px;font-size:12.5px" value="" placeholder="Switch branch…" aria-label="Filter branches"></div>
+      <span class="lbl" style="padding:4px 8px 2px">Local</span>
+      <sc-for list="{{branches}}" as="b" hint-placeholder-count="4"><div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;font-size:12.5px;background:{{b.bg}}"><span style="width:12px;color:#8a5d08">{{b.ck}}</span><span class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis">{{b.n}}</span><span class="mono" style="font-size:11px;color:#6e675c">{{b.s}}</span></div></sc-for>
+      <div style="border-top:1px solid #f1ede6;margin-top:4px;padding:6px 8px;font-size:12.5px;display:flex;flex-direction:column;gap:6px"><span>+ New branch from main</span><span style="color:#5e584f">Fetch from origin</span></div>
+    </div>
+    <div class="pop" role="dialog" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <b style="font-size:14.5px">Stash changes</b>
+      <div style="display:flex;flex-direction:column;gap:4px"><label for="sm" class="lbl">Message</label><input id="sm" class="in" value="WIP before Kiro fix"></div>
+      <sc-for list="{{opts}}" as="o" hint-placeholder-count="3"><label style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:16px;height:16px;border-radius:4px;background:{{o.bg}};border:1px solid {{o.br}};color:#ffffff;font-size:11px;display:grid;place-items:center">{{o.m}}</span>{{o.n}}</label></sc-for>
+      <span style="font-size:12px;color:#6e675c">5 files · agents running here will see the clean tree.</span>
+      <div style="display:flex;gap:8px"><button class="btn" style="margin-left:auto">Cancel</button><button class="btn pri">Stash 5 files</button></div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:12px">
+      <div class="pop" style="padding:6px;display:flex;flex-direction:column">
+        <sc-for list="{{push}}" as="p" hint-placeholder-count="4"><div style="display:flex;gap:9px;align-items:center;padding:7px 8px;border-radius:7px;font-size:12.5px;background:{{p.bg}};color:{{p.c}}"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="{{p.d}}"></path></svg><span style="flex:1">{{p.n}}</span><span class="mono" style="font-size:11px;color:#6e675c">{{p.s}}</span></div></sc-for>
+      </div>
+      <div class="pop" style="padding:12px;display:flex;flex-direction:column;gap:8px">
+        <b style="font-size:13.5px">Open pull request</b>
+        <input class="in" style="font-size:12.5px;padding:6px 8px" value="Fix login redirect loop" aria-label="PR title">
+        <span style="font-size:11.5px;color:#5e584f;line-height:1.45">Body drafted by Claude from 2 commits. Opens on GitHub to finish.</span>
+        <div style="display:flex;gap:6px"><span class="mono" style="font-size:11px;padding:2px 7px;border-radius:6px;background:#f1ede6">fix-login → main</span><button class="btn pri" style="margin-left:auto;padding:4px 10px;font-size:12px">Open PR</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const ck=(n,on)=>({n,m: on ? '✓' : '',bg: on ? '#c2891c' : '#ffffff',br: on ? '#c2891c' : '#d6cfc4'});
+    const sel=(on)=> on ? '#f7ecd9' : 'transparent';
+    return {
+      branches:[{n:'fix-login',s:'↑2',ck:'✓',bg:sel(1)},{n:'main',s:'',ck:'',bg:sel(0)},{n:'feat/usage-v2',s:'↓5',ck:'',bg:sel(0)},{n:'tg/codex-retry',s:'draft',ck:'',bg:sel(0)}],
+      opts:[ck('Include untracked files',true),ck('Keep staged changes in place',false),ck('Pop automatically after the agent finishes',false)],
+      push:[
+        {n:'Push to origin/fix-login',s:'↑2',d:'M12 19V5M5 12l7-7 7 7',bg:sel(1),c:'#24211d'},
+        {n:'Pull with rebase',s:'↓0',d:'M12 5v14M5 12l7 7 7-7',bg:sel(0),c:'#24211d'},
+        {n:'Open pull request…',s:'',d:'M6 3v12M6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 15V8a3 3 0 0 0-3-3h-4',bg:sel(0),c:'#24211d'},
+        {n:'Force push is never offered',s:'',d:'M5 12h14',bg:sel(0),c:'#6e675c'}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

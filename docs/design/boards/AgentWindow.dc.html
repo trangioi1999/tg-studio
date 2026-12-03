@@ -1,0 +1,85 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sub-agent window</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap;position:relative">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-thread="t1" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="chat" hint-size="100%,56px"></dc-import>
+    <div style="flex:1"></div>
+  </main>
+  <div style="position:absolute;inset:0;background:rgba(36,33,29,.38);display:flex;align-items:center;justify-content:center;padding:48px 24px;box-sizing:border-box">
+    <div role="dialog" aria-modal="true" aria-label="Codex sub-agent" style="width:100%;max-width:1040px;max-height:100%;background:#fbfaf8;border-radius:18px;box-shadow:0 40px 80px -30px rgba(30,20,5,.6);display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;gap:12px;align-items:center;padding:14px 18px;border-bottom:1px solid #ebe6de;flex-wrap:wrap">
+        <img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="30" height="30" style="flex:none;border-radius:6px">
+        <div style="display:flex;flex-direction:column;min-width:0">
+          <b style="font-size:15px">Codex · sub-agent of Claude</b>
+          <span style="font-size:12.5px;color:#5e584f">Write agent-window.spec.ts: Esc, Tab, focus return · draft of “Add an Expand button”</span>
+        </div>
+        <span style="padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:#2f6fd0;background:#e6eefa;margin-left:8px">● Running 0:48</span>
+        <span style="margin-left:auto;display:flex;gap:8px">
+          <button class="btn">Pin to log</button><button class="btn" style="color:#a3362a">Stop</button>
+          <a href="Chat.dc.html" class="btn" aria-label="Close window">Esc ✕</a>
+        </span>
+      </div>
+      <div style="display:flex;flex-wrap:wrap;min-height:0;flex:1">
+        <div class="mono" style="flex:999 1 520px;min-width:0;background:#1b1916;color:#d9d2c6;font-size:12.5px;line-height:1.8;padding:16px 20px;min-height:460px">
+          <sc-for list="{{log}}" as="l" hint-placeholder-count="16">
+            <div style="color:{{l.c}};white-space:pre-wrap">{{l.t}}</div>
+          </sc-for>
+        </div>
+        <aside style="flex:1 1 240px;min-width:0;padding:16px;display:flex;flex-direction:column;gap:14px;border-left:1px solid #ebe6de">
+          <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Task</span><span style="font-size:13px;line-height:1.5">Cover Esc closing the window before stopping the agent, Tab staying inside, and focus returning to the opener.</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Files</span>
+            <span style="font-size:13px;display:flex;gap:8px"><span class="mono" style="color:#23824f;font-weight:600;font-size:11px">A</span>agent-window.spec.ts <span class="mono" style="margin-left:auto;color:#1f6e40;font-size:11.5px">+96</span></span>
+          </div>
+          <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Usage</span><span class="mono" style="font-size:12.5px;color:#5e584f">18.2k in · 3.1k out · $0.05</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">When done</span><span style="font-size:13px;line-height:1.5;color:#5e584f">Changes merge back into Claude’s draft. Conflicts stay in this draft and are reported in chat.</span></div>
+        </aside>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const D='#d9d2c6',M='#8c857a',Y='#e8c06a',G='#8fd19e',R='#f0a090';
+    const log = [
+      [M,'$ codex · snapshot of Claude’s draft · read & write'],
+      [D,'› Read src/app/features/chat/agent-window.ts'],
+      [D,'› Read src/app/services/app/ui.service.ts'],
+      [D,'› Create src/app/features/chat/agent-window.spec.ts'],
+      [M,'  describe(\'AgentWindow\') — 14 cases'],
+      [Y,'› npx vitest run --include agent-window.spec.ts'],
+      [G,'  ✓ opens for the requested run'],
+      [G,'  ✓ Esc closes the window, agent keeps running'],
+      [G,'  ✓ Tab wraps inside the dialog'],
+      [R,'  ✗ returns focus to the collapsed toggle'],
+      [R,'  ✗ falls back to the chat input'],
+      [G,'  12 passed · 2 failed'],
+      [D,'› Edit agent-window.spec.ts: wait for toggle to re-render'],
+      [Y,'› npx vitest run --include agent-window.spec.ts'],
+      [M,'  running…']
+    ].map(([c,t]) => ({c,t}));
+    return { log };
+  }
+}
+</script>
+</body>
+</html>

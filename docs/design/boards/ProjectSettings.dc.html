@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Project settings</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.fld{font:12.5px/1.6 "JetBrains Mono",monospace;border:1px solid #ebe6de;border-radius:8px;padding:8px 10px;background:#fdfcfa;color:#24211d;width:100%;box-sizing:border-box;resize:none}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:28px 32px;max-width:1000px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:20px">
+      <div style="display:flex;gap:14px;align-items:center">
+        <span style="width:40px;height:40px;border-radius:10px;background:#f1ede6;display:grid;place-items:center"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#5e584f" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg></span>
+        <div style="display:flex;flex-direction:column"><h1 style="margin:0;font-size:22px;font-weight:600">tg-studio</h1><span class="mono" style="font-size:12px;color:#5e584f">~/code/tg-studio · main · Git repo</span></div>
+        <span style="margin-left:auto;display:flex;gap:8px"><button class="btn">Reveal in Finder</button><button class="btn" style="color:#a3362a">Remove from list</button></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px">
+        <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center"><b style="font-size:14px">Prepare script</b><span style="font-size:12px;color:#5e584f">runs once in each new draft</span></div>
+          <label for="prep" class="lbl">Command</label>
+          <textarea id="prep" rows="3" class="fld">npm ci --prefer-offline
+cp .env.example .env</textarea>
+          <span style="font-size:12.5px;color:#5e584f">If it fails, the agent does not start and the error shows in chat.</span>
+          <span class="mono" style="font-size:11.5px;color:#23824f">✓ Last run 38s · Dec 2, 4:12 PM</span>
+        </div>
+        <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:16px;display:flex;flex-direction:column;gap:10px">
+          <div style="display:flex;gap:8px;align-items:center"><b style="font-size:14px">Check after each turn</b><span style="margin-left:auto;width:36px;height:20px;border-radius:20px;background:#23824f;position:relative" role="img" aria-label="On"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff"></span></span></div>
+          <label for="chk" class="lbl">Command</label>
+          <textarea id="chk" rows="3" class="fld">npm run build &amp;&amp; npm test -- --watch=false</textarea>
+          <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="width:15px;height:15px;border-radius:4px;background:#c2891c" aria-hidden="true"></span>Ask the agent to fix failures, up to <b>2</b> times</div>
+          <span class="mono" style="font-size:11.5px;color:#c2402f">✗ Last check failed · 1 test · fix sent to Claude</span>
+        </div>
+      </div>
+      <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff">
+        <div style="padding:12px 16px;border-bottom:1px solid #f1ede6;display:flex;gap:8px;align-items:center"><b style="font-size:14px">Defaults for this project</b><span style="font-size:12.5px;color:#5e584f">override the global settings</span></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="4">
+          <div style="display:flex;gap:12px;align-items:center;padding:12px 16px;border-bottom:1px solid #f1ede6;flex-wrap:wrap"><span style="flex:1;display:flex;flex-direction:column"><span style="font-size:14px">{{r.t}}</span><span style="font-size:12.5px;color:#5e584f">{{r.d}}</span></span><span class="btn">{{r.v}} ▾</span></div>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    return { rows: [
+      {t:'Agent',d:'Used for new chats in this folder',v:'Claude · Opus 4.5'},
+      {t:'Workspace',d:'In place edits your folder, Draft makes a worktree',v:'In place'},
+      {t:'Draft base branch',d:'Where new drafts start from',v:'main'},
+      {t:'MCP servers',d:'Turned on for every chat here',v:'github, figma'}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

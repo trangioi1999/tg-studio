@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Confirm dialogs</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Confirm · delete chat, discard changes</span>
+  <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin-top:18px">
+    <sc-for list="{{dlgs}}" as="d" hint-placeholder-count="2">
+      <div class="pop" role="dialog" style="padding:18px;display:flex;flex-direction:column;gap:12px">
+        <span style="width:36px;height:36px;border-radius:10px;background:#fbe6e2;display:grid;place-items:center"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#c2402f" stroke-width="1.8" aria-hidden="true"><path d="{{d.ic}}"></path></svg></span>
+        <b style="font-size:16px">{{d.t}}</b>
+        <span style="font-size:13px;color:#5e584f;line-height:1.5">{{d.s}}</span>
+        <div style="border:1px solid #ebe6de;border-radius:9px;background:#fdfcfa;padding:8px 10px;display:flex;flex-direction:column;gap:4px">
+          <sc-for list="{{d.items}}" as="i" hint-placeholder-count="3"><span style="display:flex;gap:8px;font-size:12.5px"><span class="mono" style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">{{i.n}}</span><span class="mono" style="color:{{i.c}}">{{i.v}}</span></span></sc-for>
+        </div>
+        <span style="font-size:12px;color:#6e675c">{{d.note}}</span>
+        <div style="display:flex;gap:8px"><button class="btn" style="margin-left:auto">Cancel</button><button class="btn dng">{{d.cta}}</button></div>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const tr='M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3';
+    const un='M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3';
+    return { dlgs:[
+      {t:'Delete “Fix login redirect loop”?',s:'Removes the chat, its 3 runs and their logs. Cost stays in Usage.',ic:tr,
+       items:[{n:'Claude · 4 turns',v:'$1.37',c:'#5e584f'},{n:'Codex · delegated',v:'$0.42',c:'#5e584f'},{n:'Draft worktree',v:'removed',c:'#a3362a'}],
+       note:'Files in your folder are not touched.',cta:'Delete chat'},
+      {t:'Discard changes in 2 files?',s:'Puts these files back to how they were when you last accepted or committed.',ic:un,
+       items:[{n:'src/app/services/auth.service.ts',v:'+24 −6',c:'#1f6e40'},{n:'src/app/core/auth-guard.ts',v:'+3 −1',c:'#1f6e40'}],
+       note:'Your own unstaged edits in other files stay.',cta:'Discard 2 files'}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

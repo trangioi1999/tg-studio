@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Main" style="font-family:Figtree,system-ui,sans-serif;color:{{c.ink}};background:{{c.side}};border-right:1px solid {{c.line}};width:100%;height:100%;min-height:900px;box-sizing:border-box;padding:14px 12px 12px;display:flex;flex-direction:column;gap:2px">
+  <div style="display:flex;gap:8px;padding:4px 8px 18px" aria-hidden="true"><span style="width:12px;height:12px;border-radius:50%;background:#ec6a5e"></span><span style="width:12px;height:12px;border-radius:50%;background:#f4bf4f"></span><span style="width:12px;height:12px;border-radius:50%;background:#61c554"></span></div>
+  <sc-for list="{{top}}" as="n" hint-placeholder-count="2">
+    <a href="{{n.href}}" style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;font-weight:600;font-size:14px;color:{{c.ink}};text-decoration:none"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}<span style="margin-left:auto;font:11px 'JetBrains Mono',monospace;color:{{c.ink3}}">{{n.kbd}}</span></a>
+  </sc-for>
+  <div style="height:1px;background:{{c.line}};margin:10px 6px"></div>
+  <sc-for list="{{nav}}" as="n" hint-placeholder-count="3">
+    <a href="{{n.href}}" style="display:flex;align-items:center;gap:12px;padding:8px 10px;border-radius:8px;font-size:14px;text-decoration:none;color:{{c.ink}};background:{{n.bg}};font-weight:{{n.w}}"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="{{c.ink2}}" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{n.d}}"></path></svg>{{n.label}}</a>
+  </sc-for>
+  <div style="height:1px;background:{{c.line}};margin:10px 6px"></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:{{c.ink3}};padding:6px 10px">Projects<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-label="Open folder" role="img"><path d="M12 5v14M5 12h14"></path></svg></div>
+  <div style="flex:1;display:flex;flex-direction:column;gap:2px;min-height:0;overflow:hidden">
+    <sc-for list="{{projects}}" as="p" hint-placeholder-count="2">
+      <div style="display:flex;flex-direction:column;gap:2px">
+        <div style="display:flex;gap:8px;align-items:center;padding:6px 10px;font-weight:600;font-size:13px;color:{{c.ink2}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"></path></svg>{{p.name}}<span style="margin-left:auto;font:11px 'JetBrains Mono',monospace;color:{{c.ink3}}">{{p.branch}}</span></div>
+        <sc-for list="{{p.threads}}" as="t" hint-placeholder-count="3">
+          <a href="Chat.dc.html" style="display:grid;grid-template-columns:20px minmax(0,1fr) 8px;gap:4px 10px;align-items:center;padding:7px 10px;border-radius:8px;text-decoration:none;color:{{c.ink}};background:{{t.bg}}">
+            <img src="{{t.logo}}" alt="{{t.agent}}" width="18" height="18" style="width:18px;height:18px;border-radius:4px">
+            <span style="font-weight:600;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{t.title}}</span>
+            <span style="width:8px;height:8px;border-radius:50%;background:{{t.dot}}"></span>
+            <span></span>
+            <span style="font-size:12.5px;color:{{c.ink2}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis;grid-column:2 / 4">{{t.sub}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+  <a href="Sessions.dc.html" style="display:flex;align-items:center;gap:10px;padding:8px 8px;margin:6px 0 4px;border-radius:10px;text-decoration:none;color:{{c.ink2}};font-size:12.5px;background:{{c.hover}}">
+    <span style="position:relative;width:28px;height:28px;flex:none"><img src="mascot/head.webp" alt="Tegi" width="28" height="28" style="display:block;border-radius:50%"><span style="position:absolute;right:-1px;bottom:-1px;width:8px;height:8px;border-radius:50%;background:#b06a00;border:2px solid {{c.side}}"></span></span>
+    <span style="flex:1;min-width:0;line-height:1.3"><b style="color:{{c.ink}};font-weight:600">3 working · 1 needs you</b><br>5 idle sessions</span>
+  </a>
+  <div style="display:flex;align-items:center;gap:10px;padding:12px 6px 2px;border-top:1px solid {{c.line}}">
+    <span style="width:34px;height:34px;border-radius:50%;background:{{c.ink}};color:{{c.side}};display:grid;place-items:center;font-weight:700">G</span>
+    <a href="QuickSwitch.dc.html" style="flex:1;min-width:0;display:flex;align-items:center;gap:6px;text-decoration:none;color:{{c.ink}}"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:14px">Gioi</b><span style="font-size:12px;color:{{c.ink2}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Personal · Direct</span></span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="{{c.ink2}}" stroke-width="2" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"></path></svg></a>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"dark":{"editor":"boolean","default":false},"activeNav":{"editor":"enum","options":["","usage","connect","settings"],"default":""},"activeThread":{"editor":"text","default":"t1"},"$preview":{"width":260,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark === true || this.props.dark === 'true';
+    const c = dark
+      ? {side:'#1e1c19',line:'#2c2925',ink:'#ece7df',ink2:'#a59e93',ink3:'#8c857a',sel:'#33291a',hover:'#25221e'}
+      : {side:'#f6f4f0',line:'#ebe6de',ink:'#24211d',ink2:'#5e584f',ink3:'#6e675c',sel:'#f7ecd9',hover:'#f1ede6'};
+    const L = {claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const nav0 = this.props.activeNav ?? '';
+    const act = this.props.activeThread ?? 't1';
+    const dots = {running:'#2f6fd0',waiting:'#b06a00',done:'#23824f',failed:'#c2402f',idle:'#a39c91'};
+    const top = [
+      {label:'New chat',kbd:'⌘N',href:'NewChat.dc.html',d:'M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'},
+      {label:'Search',kbd:'⌘K',href:'#',d:'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-3.5-3.5'}
+    ];
+    const nav = [
+      ['usage','Usage & cost','Usage.dc.html','M4 20V10M10 20V4M16 20v-7M22 20H2'],
+      ['settings','Settings','Settings.dc.html','M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0-1.2-2.8H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 2.8-1.2V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1.1z']
+    ].map(([id,label,href,d]) => ({label,href,d,bg: id===nav0 ? c.hover : 'transparent',w: id===nav0 ? 600 : 500}));
+    const mk = (id,agent,title,sub,s) => ({agent,logo:L[agent],title,sub,dot:dots[s],bg: id===act ? c.sel : 'transparent'});
+    return {
+      c, top, nav,
+      projects: [
+        {name:'tg-studio',branch:'main',threads:[
+          mk('t1','claude','Add an Expand button for sub-agents','Needs approval · npm test','waiting'),
+          mk('t2','codex','Fix Kiro quota parsing','Editing usage/kiro.rs','running'),
+          mk('t3','gemini','Compare: speed up WarmPool','3 agents · you kept Gemini','done'),
+          mk('t4','claude','Explain drive_session','Read only · 4 turns','idle')]},
+        {name:'landing-site',branch:'feat/hero',threads:[
+          mk('t5','kiro','macOS download page','astro build failed','failed'),
+          mk('t6','claude','Rewrite hero for new brand','6 files committed','done')]}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

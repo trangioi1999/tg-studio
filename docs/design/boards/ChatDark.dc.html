@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Chat view dark</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#1a1816}
+a{color:#e2a63b}a:hover{color:#f0c06a}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:7px 13px;border-radius:8px;border:1px solid #36322c;background:#211f1c;color:#ece7df}
+.chip{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:8px;border:1px solid #36322c;background:#211f1c;color:#a59e93;display:inline-flex;gap:6px;align-items:center}
+.tgd-ring{position:absolute;inset:-4px;border-radius:50%;border:2px solid #f0b453;animation:tgdRing 1.6s ease-out infinite}
+@keyframes tgdRing{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tgd-ring{animation:none}}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#ece7df;background:#1a1816;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" dark="{{ true }}" active-thread="t1" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column;background-image:radial-gradient(600px 420px at 100% 100%,#2a2017,transparent)">
+    <dc-import name="TopBar" view="chat" dark="{{ true }}" hint-size="100%,56px"></dc-import>
+    <div style="display:flex;align-items:center;gap:10px;padding:12px 24px;border-bottom:1px solid #2c2925;flex-wrap:wrap">
+      <span style="color:#a59e93;font-size:13px">tg-studio ›</span>
+      <h1 style="margin:0;font-size:15px;font-weight:600">Add an Expand button for sub-agents</h1>
+      <span style="padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:#f0b453;background:#3a2c14">● Needs you</span>
+    </div>
+    <div style="flex:1;padding:24px;display:flex;flex-direction:column;gap:18px;max-width:760px;width:100%;box-sizing:border-box;margin:0 auto">
+      <div style="align-self:flex-end;max-width:80%;background:#25221e;border:1px solid #2c2925;padding:10px 14px;border-radius:14px 14px 4px 14px;font-size:14px;line-height:1.5">Add an <b>Expand</b> button to the sub-agent terminal in chat that opens it as a modal window.</div>
+      <div style="display:grid;grid-template-columns:28px minmax(0,1fr);gap:12px">
+        <img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="28" height="28" style="flex:none;border-radius:5px">
+        <div style="display:flex;flex-direction:column;gap:8px;min-width:0">
+          <div style="font-weight:600;font-size:13px">Claude <span class="mono" style="font-weight:400;font-size:11.5px;color:#a59e93">Opus · 2m 14s · $0.41</span></div>
+          <div style="font-size:14px;line-height:1.55">I'll add <code class="mono" style="font-size:12.5px;background:#25221e;padding:1px 5px;border-radius:4px">openAgentWindow(runId, from)</code> and mount <code class="mono" style="font-size:12.5px;background:#25221e;padding:1px 5px;border-radius:4px">tg-agent-window</code> once in the app root.</div>
+          <div style="border:1px solid #2c2925;border-radius:10px;background:#1e1c19;padding:9px 12px;font-size:13px;color:#a59e93">▸ Worked for 2m 14s · 7 steps · 5 files</div>
+          <div style="border:1px solid #2c2925;border-radius:10px;overflow:hidden">
+            <div style="display:flex;gap:10px;align-items:center;padding:9px 12px;background:#1e1c19"><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="20" height="20" style="flex:none;border-radius:4px"><b style="font-size:13px">Handed to Codex</b><span style="font-size:12.5px;color:#a59e93;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Write agent-window.spec.ts</span><span style="padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:#7fb0f5;background:#1c2a40">0:48</span></div>
+            <div class="mono" style="background:#121110;color:#d9d2c6;font-size:12px;line-height:1.7;padding:10px 14px">› Create agent-window.spec.ts<br><span style="color:#e8c06a">› vitest --include agent-window.spec.ts</span><br><span style="color:#8fd19e">  ✓ 12 / 14 tests</span></div>
+          </div>
+        </div>
+      </div>
+      <div style="border:1px solid #6b4c1c;background:#2a2117;border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:12px;align-items:center"><span style="position:relative;width:36px;height:36px;flex:none;border-radius:50%;box-shadow:0 0 0 4px rgba(240,180,83,.10),0 0 18px rgba(240,160,80,.28)"><span class="tgd-ring"></span><img src="mascot/head.webp" alt="Tegi" width="36" height="36" style="display:block;border-radius:50%"><span style="position:absolute;right:-1px;bottom:-1px;width:10px;height:10px;border-radius:50%;background:#f0b453;border:2px solid #2a2117"></span></span><span style="display:flex;flex-direction:column;gap:1px"><b style="font-size:14px">Claude wants to run a command</b><span style="font-size:12px;color:#a59e93">Tegi is holding the run until you choose</span></span></div>
+        <div class="mono" style="font-size:12.5px;background:#1a1816;border:1px solid #36322c;border-radius:8px;padding:8px 10px">npm test -- --watch=false</div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="btn" style="background:#ece7df;color:#1a1816;border-color:#ece7df">Allow once</button><button class="btn">Always allow</button><button class="btn">Deny</button></div>
+      </div>
+    </div>
+    <div style="padding:8px 24px 18px">
+      <div style="max-width:760px;margin:0 auto;border:1px solid #36322c;border-radius:16px;background:#211f1c">
+        <div style="padding:14px 16px 8px;color:#8c857a;font-size:14px">Reply, or type / for commands and skills…</div>
+        <div style="display:flex;gap:6px;align-items:center;padding:6px 8px 8px;flex-wrap:wrap">
+          <span class="chip">Claude · Opus</span><span class="chip">Ask first</span><span class="chip">In place</span>
+          <button aria-label="Send" style="margin-left:auto;width:32px;height:32px;border-radius:10px;border:0;background:#ece7df;color:#1a1816;display:grid;place-items:center;font-weight:700">↑</button>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

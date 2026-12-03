@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add proxy</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:100%;min-height:900px;position:relative">
+  <dc-import name="SettingsProxies" hint-size="100%,900px"></dc-import>
+  <div style="position:absolute;inset:0;background:rgba(36,33,29,.34);display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box">
+    <div role="dialog" aria-label="Add proxy" style="width:100%;max-width:620px;background:#ffffff;border-radius:16px;box-shadow:0 24px 60px rgba(36,33,29,.3);display:flex;flex-direction:column;overflow:hidden">
+      <div style="display:flex;gap:10px;align-items:center;padding:14px 18px;border-bottom:1px solid #ebe6de">
+        <b style="font-size:14px">Add proxy</b><span style="display:flex;gap:2px;background:#f1ede6;padding:2px;border-radius:8px;font-size:12.5px;margin-left:12px"><span style="padding:3px 11px;background:#ffffff;border-radius:6px;font-weight:600">Gateway (env)</span><span style="padding:3px 11px;color:#5e584f">HTTP</span><span style="padding:3px 11px;color:#5e584f">SOCKS5</span></span>
+        <a href="SettingsProxies.dc.html" aria-label="Close" style="margin-left:auto;color:#6e675c;text-decoration:none;font-size:18px">×</a>
+      </div>
+      <div style="padding:16px 18px;display:flex;flex-direction:column;gap:12px">
+        <div style="display:flex;gap:10px;align-items:center"><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="" width="22" height="22"><b style="font-size:17px">Connect a gateway</b><span style="font-size:12.5px;color:#5e584f">cc-gateway, LiteLLM, any Anthropic-compatible URL</span></div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <div style="display:flex;gap:2px;background:#f1ede6;padding:2px;border-radius:8px;font-size:12.5px"><span style="padding:4px 12px;background:#ffffff;border-radius:6px;font-weight:600">Env variables</span><span style="padding:4px 12px;color:#5e584f">Paste JSON</span></div>
+          <span style="font-size:12px;color:#6e675c">Same keys as the <span class="mono">"env"</span> block in settings.json</span>
+        </div>
+        <div style="border:1px solid #ebe6de;border-radius:10px;overflow:hidden">
+          <sc-for list="{{env}}" as="e" hint-placeholder-count="10">
+            <div style="display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr) 108px 22px;gap:10px;align-items:center;padding:6px 10px;border-bottom:1px solid #f1ede6;background:{{e.bg}}">
+              <span class="mono" style="font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{e.k}}</span>
+              <span class="mono" style="font-size:11.5px;padding:3px 7px;border:1px solid #ebe6de;border-radius:6px;background:#ffffff;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:{{e.vc}}">{{e.v}}</span>
+              <span style="font-size:11px;color:{{e.tc}};display:flex;gap:4px;align-items:center;white-space:nowrap">{{e.tag}}</span>
+              <span style="color:#a69d8f;font-size:14px;text-align:center" aria-label="Remove">×</span>
+            </div>
+          </sc-for>
+          <div style="display:flex;gap:12px;align-items:center;padding:7px 10px;font-size:12.5px;background:#fdfcfa"><span style="color:#8a5d08;font-weight:600">+ Add variable</span><span style="color:#6e675c">Secrets go to Keychain. The rest is written to this account’s settings file, which wins over your own settings.json.</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:4px"><label for="pxn" class="lbl">Name</label><input id="pxn" class="in" value="cc-gateway"></div>
+        <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;padding:8px 12px;border-radius:10px;background:#f2faf5;border:1px solid #cfe6d8;color:#1f6e40"><b>✓ Connected</b><span class="mono" style="font-size:11.5px">200 · 312 ms · opus, sonnet, haiku answer</span><button class="btn" style="margin-left:auto;font-size:12px;padding:3px 9px">Test again</button></div>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;padding:12px 18px;border-top:1px solid #ebe6de;background:#fdfcfa">
+        <a href="SettingsProxies.dc.html" class="btn">Cancel</a><label style="display:flex;gap:7px;align-items:center;font-size:12.5px"><span style="width:16px;height:16px;border-radius:4px;background:#c2891c;color:#ffffff;font-size:11px;display:grid;place-items:center">✓</span>Use it now in Network</label>
+        <button class="btn" style="margin-left:auto;background:#24211d;color:#fbfaf8;border-color:#24211d">Save proxy</button>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const st=(n,state)=>({n,m: state==='done' ? '✓' : state==='now' ? '2' : '3',bg: state==='done' ? '#23824f' : state==='now' ? '#24211d' : '#f1ede6',fc: state==='todo' ? '#6e675c' : '#ffffff',c: state==='todo' ? '#6e675c' : '#24211d',w: state==='now' ? 600 : 500});
+    const e=(k,v,tag,kind)=>({k,v,tag,vc: kind==='x' ? '#a69d8f' : '#24211d',tc: kind==='s' ? '#23824f' : kind==='x' ? '#a3362a' : '#6e675c',bg: kind==='x' ? '#fdf3f1' : 'transparent'});
+    return {
+      steps:[st('Choose','done'),st('Connect','now'),st('Name','todo')],
+      env:[
+        e('ANTHROPIC_BASE_URL','https://cc-gateway.acme.dev','Gateway URL'),
+        e('ANTHROPIC_AUTH_TOKEN','••••••••••••','🔒 Keychain','s'),
+        e('ANTHROPIC_CUSTOM_HEADERS','X-Proxy-Token: ••••••','🔒 Keychain','s'),
+        e('ANTHROPIC_MODEL','claude-opus-5-5','Default model'),
+        e('ANTHROPIC_DEFAULT_OPUS_MODEL','claude-opus-5-5','Opus →'),
+        e('ANTHROPIC_DEFAULT_SONNET_MODEL','claude-sonnet-5-5','Sonnet →'),
+        e('ANTHROPIC_DEFAULT_HAIKU_MODEL','claude-sonnet-5-5','Haiku →'),
+        e('DISABLE_NON_ESSENTIAL_MODEL_CALLS','1','Option'),
+        e('CLAUDE_AUTOCOMPACT_PCT_OVERRIDE','60','Option'),
+        e('CLAUDE_CONFIG_DIR','~/my-claude','Ignored · set by app','x')
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

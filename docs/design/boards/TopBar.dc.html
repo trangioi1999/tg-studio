@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Top bar</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>body{margin:0}</style>
+</helmet>
+<header style="font-family:Figtree,system-ui,sans-serif;color:{{c.ink}};height:56px;box-sizing:border-box;padding:10px 16px;display:flex;align-items:center;gap:6px;border-bottom:1px solid {{c.line}};width:100%">
+  <button aria-label="Toggle sidebar" style="width:32px;height:32px;border:0;background:transparent;color:{{c.ink2}};border-radius:8px;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M9 4v16"/></svg></button>
+  <button aria-label="Back" style="width:32px;height:32px;border:0;background:transparent;color:{{c.ink2}};border-radius:8px;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></button>
+  <button aria-label="Forward" style="width:32px;height:32px;border:0;background:transparent;color:{{c.ink2}};border-radius:8px;display:grid;place-items:center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="m9 18 6-6-6-6"/></svg></button>
+  <div style="flex:1"></div>
+  <div role="tablist" aria-label="View" style="display:flex;background:{{c.hover}};border:1px solid {{c.line}};border-radius:12px;padding:3px">
+    <sc-for list="{{tabs}}" as="t" hint-placeholder-count="3">
+      <a href="{{t.href}}" role="tab" style="padding:6px 18px;border-radius:9px;text-decoration:none;font-size:14px;display:flex;gap:7px;align-items:center;color:{{t.color}};background:{{t.bg}};font-weight:{{t.w}};box-shadow:{{t.shadow}}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="{{t.d}}"></path></svg>{{t.label}}<sc-if value="{{t.badge}}" hint-placeholder-val="{{ false }}"><span style="font-size:11px;background:#b06a00;color:#ffffff;border-radius:9px;padding:0 6px;line-height:16px">1</span></sc-if></a>
+    </sc-for>
+  </div>
+  <div style="flex:1"></div>
+  <a href="Sessions.dc.html" aria-label="App performance: CPU 38%, memory 2.1 GB" style="display:flex;gap:8px;align-items:center;font:12px 'JetBrains Mono',monospace;color:{{c.ink2}};padding:4px 10px;border:1px solid {{c.line}};border-radius:8px;text-decoration:none">
+    <svg width="44" height="16" viewBox="0 0 44 16" fill="none" aria-hidden="true"><polyline points="0,12 5,11 9,13 13,8 17,9 21,5 25,7 29,6 33,10 37,7 44,8" stroke="{{c.acc}}" stroke-width="1.5" stroke-linejoin="round"></polyline></svg>
+    <span>CPU <b style="color:{{c.ink}};font-weight:500">38%</b></span><span style="width:1px;height:12px;background:{{c.line}}"></span><span>RAM <b style="color:{{c.ink}};font-weight:500">2.1 GB</b></span>
+  </a>
+  <button aria-label="Toggle theme" style="width:32px;height:32px;border:0;background:{{c.hover}};color:{{c.ink2}};border-radius:9px;display:grid;place-items:center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></svg></button>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"view":{"editor":"enum","options":["chat","agents","code",""],"default":"chat"},"dark":{"editor":"boolean","default":false},"$preview":{"width":1180,"height":56}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const dark = this.props.dark === true || this.props.dark === 'true';
+    const c = dark
+      ? {line:'#2c2925',ink:'#ece7df',ink2:'#a59e93',hover:'#25221e',on:'#1a1816',acc:'#e0a84a'}
+      : {line:'#ebe6de',ink:'#24211d',ink2:'#5e584f',hover:'#f1ede6',on:'#fbfaf8',acc:'#c2891c'};
+    const v = this.props.view ?? 'chat';
+    const tabs = [['chat','Chat','Chat.dc.html',false,'M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.6A8 8 0 1 1 21 12z'],['agents','Agents','Agents.dc.html',true,'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z'],['code','Code','Code.dc.html',false,'M8 6l-6 6 6 6M16 6l6 6-6 6']]
+      .map(([id,label,href,badge,d]) => ({label,href,badge,d,
+        color: id===v ? c.ink : c.ink2, bg: id===v ? c.on : 'transparent', w: id===v ? 600 : 500,
+        shadow: id===v ? '0 1px 2px rgba(0,0,0,.1)' : 'none'}));
+    return { c, tabs };
+  }
+}
+</script>
+</body>
+</html>

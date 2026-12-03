@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Terminal</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.card{border:1px solid #ebe6de;border-radius:16px;background:#ffffff}
+
+.tp{--t-bg:#1b1916;--t-bar:#211f1c;--t-line:#2e2a25;--t-ink:#e9e3d9;--t-dim:#9a9286;--t-mut:#6f685e;background:var(--t-bg);color:var(--t-ink);display:flex;flex-direction:column;min-height:0;border-top:1px solid #ebe6de;position:relative}
+.tp-grip{position:absolute;top:-4px;left:0;right:0;height:8px;cursor:row-resize;display:grid;place-items:center}
+.tp-grip::after{content:"";width:36px;height:3px;border-radius:3px;background:#3a352f}
+.tp-bar{display:flex;align-items:center;gap:6px;height:38px;padding:0 8px 0 10px;background:var(--t-bar);border-bottom:1px solid var(--t-line);font-family:Figtree,system-ui,sans-serif}
+.tp-tab{white-space:nowrap;flex:none;display:inline-flex;gap:6px;align-items:center;padding:5px 10px;border-radius:7px;font-size:12.5px;color:var(--t-dim);font-weight:500}
+.tp-tab.on{background:#2e2a25;color:var(--t-ink);font-weight:600}
+.tp-badge{font:600 10.5px/16px "JetBrains Mono",monospace;padding:0 5px;border-radius:5px;background:#4a1f19;color:#f29b8c}
+.tp-sh{white-space:nowrap;flex:none;display:inline-flex;gap:6px;align-items:center;padding:4px 9px;border-radius:7px;border:1px solid var(--t-line);font-size:12px;color:var(--t-ink)}
+.tp-ib{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;color:var(--t-dim);font-size:14px}
+.tp-ib:hover{background:#2e2a25;color:var(--t-ink)}
+.tp-body{flex:1;overflow:hidden;padding:8px 0 6px;font:12.5px/1.65 "JetBrains Mono",ui-monospace,monospace}
+.blk{display:grid;grid-template-columns:3px minmax(0,1fr);margin:0 10px 6px;border-radius:8px}
+.blk>.rail{border-radius:3px}
+.blk>.in{padding:4px 10px 6px}
+.blk:hover{background:#221f1b}
+.blk.fail{background:#24190f00}
+.bh{display:flex;gap:8px;align-items:center;white-space:nowrap}
+.bh .cmd{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis}
+.pr{color:#e0a64a}.br{color:#7fb0f5}
+.meta{white-space:nowrap;flex:none;margin-left:auto;display:flex;gap:10px;align-items:center;font-family:Figtree,system-ui,sans-serif;font-size:11.5px;color:var(--t-mut)}
+.ok{color:#7fcf98}.bad{color:#f29b8c}.dim{color:var(--t-dim)}
+.ax{display:none;gap:4px}.blk:hover .ax{display:inline-flex}
+.ax span{padding:1px 7px;border-radius:5px;border:1px solid var(--t-line);color:var(--t-dim)}
+.fix{white-space:nowrap;display:inline-flex;gap:6px;align-items:center;margin-top:6px;padding:4px 10px;border-radius:7px;background:#3a2c14;color:#f0c06a;font-family:Figtree,system-ui,sans-serif;font-size:12px;font-weight:600}
+.cur{display:inline-block;width:8px;height:15px;background:#e9e3d9;vertical-align:-3px;animation:tpBlink 1.1s steps(1) infinite}
+@keyframes tpBlink{50%{opacity:0}}
+.spin{display:inline-block;width:10px;height:10px;border-radius:50%;border:2px solid #2c4a72;border-top-color:#7fb0f5;animation:tpSpin .9s linear infinite}
+@keyframes tpSpin{to{transform:rotate(360deg)}}
+.lg{display:grid;grid-template-columns:62px 18px 92px minmax(0,1fr);gap:8px;align-items:center;padding:2px 14px}
+.lg:hover{background:#221f1b}
+.fchip{white-space:nowrap;flex:none;display:inline-flex;gap:6px;align-items:center;padding:3px 9px;border-radius:999px;border:1px solid var(--t-line);font-size:12px;color:var(--t-dim);font-family:Figtree,system-ui,sans-serif}
+.fchip.on{background:#2e2a25;color:var(--t-ink);border-color:#3a352f}
+@media (prefers-reduced-motion:reduce){.cur,.spin{animation:none}}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:1000px;box-sizing:border-box;padding:40px 48px;display:flex;flex-direction:column;gap:24px">
+  <div style="display:flex;flex-direction:column;gap:6px"><span class="lbl">Code · bottom panel</span><h1 style="margin:0;font-size:30px;font-weight:700;letter-spacing:-.02em">Terminal &amp; log</h1><p style="margin:0;font-size:14.5px;color:#5e584f;max-width:760px">Your own shell next to the code, and a log of what the agents did. Dark in both themes so output reads the same as the agent terminals in chat.</p></div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px">
+    <div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:14.5px">Terminal</b><span style="font-size:12.5px;color:#5e584f">Blocks with status, a failed test, a dev server running</span></div><div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -22px rgba(60,40,10,.5)"><div class="tp" style="height:380px"><span class="tp-grip" title="Drag to resize · double-click to reset"></span><div class="tp-bar" role="tablist" aria-label="Bottom panel">
+  <span class="tp-tab on" role="tab">›_ Terminal</span><span class="tp-tab " role="tab">Log <span class="tp-badge">2</span></span>
+  <span style="width:1px;height:18px;background:var(--t-line);margin:0 4px"></span>
+  <span class="tp-sh">● <span style="color:#e9e3d9">zsh</span><span style="color:#9a9286">· Expand button chat</span> ▾</span><span class="tp-sh" style="color:#9a9286">project shell</span><span class="tp-ib" title="New shell">+</span>
+  <span style="margin-left:auto;display:flex;gap:2px;align-items:center">
+    <span class="tp-ib" title="Clear">⌫</span><span class="tp-ib" title="Maximize">⤢</span><span class="tp-ib" title="Collapse ⌘J">⌄</span>
+  </span></div><div class="tp-body" role="log" aria-label="Terminal output">
+  <div class="blk"><span class="rail" style="background:#3b6b4a"></span><div class="in">
+    <div class="bh"><span class="pr">~/tg-studio</span><span class="br">main*</span><span class="pr">❯</span><span class="cmd">git status --short</span><span class="meta"><span class="ax"><span>Copy</span><span>Rerun</span></span><span class="ok">✓</span>0.1 s</span></div>
+    <div class="dim"> M src/app/services/app/ui.service.ts<br> M src/app/features/chat/agent-window.ts</div></div></div>
+  <div class="blk"><span class="rail" style="background:#c2402f"></span><div class="in" style="background:#241a16;border-radius:0 8px 8px 0">
+    <div class="bh"><span class="pr">~/tg-studio</span><span class="br">main*</span><span class="pr">❯</span><span class="cmd">npm test -- --watch=false --include src/app/features/chat</span><span class="meta"><span class="bad">✗ exit 1</span>6.4 s</span></div>
+    <div><span class="ok">✓</span> delegations.spec.ts <span class="dim">(9 tests) 188ms</span><br><span class="bad">✗</span> agent-window.spec.ts <span class="dim">(14 tests | 2 failed)</span><br><span class="bad">  → Esc closes the window before stopping the agent</span><br><span class="dim">    expected "stopped" to be "running" · agent-window.spec.ts:88</span></div>
+    <span class="fix"><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="" width="14" height="14">Ask Claude to fix · sends the failing output to this chat</span></div></div>
+  <div class="blk"><span class="rail" style="background:#2f6fd0"></span><div class="in">
+    <div class="bh"><span class="pr">~/tg-studio</span><span class="br">main*</span><span class="pr">❯</span><span class="cmd">npm run dev</span><span class="meta"><span class="spin" aria-hidden="true"></span>running · 2 m 10 s<span class="ax"><span>Stop ⌃C</span></span></span></div>
+    <div class="dim">  ➜  Local:   <span style="color:#7fb0f5;text-decoration:underline">http://localhost:4200/</span><br>  ✔ Compiled · watching for changes</div></div></div>
+  <div style="padding:2px 23px"><span class="pr">~/tg-studio</span> <span class="br">main*</span> <span class="pr">❯</span> <span class="cur"></span></div>
+</div></div></div></div>
+    <div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:14.5px">Log</b><span style="font-size:12.5px;color:#5e584f">What the agents did in this chat</span></div><div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -22px rgba(60,40,10,.5)"><div class="tp" style="height:380px"><div class="tp-bar" role="tablist" aria-label="Bottom panel">
+  <span class="tp-tab " role="tab">›_ Terminal</span><span class="tp-tab on" role="tab">Log <span class="tp-badge">2</span></span>
+  <span style="width:1px;height:18px;background:var(--t-line);margin:0 4px"></span>
+  
+  <span style="margin-left:auto;display:flex;gap:2px;align-items:center">
+    <span class="tp-ib" title="Clear">⌫</span><span class="tp-ib" title="Maximize">⤢</span><span class="tp-ib" title="Collapse ⌘J">⌄</span>
+  </span></div>
+<div style="display:flex;gap:8px;align-items:center;padding:6px 14px;border-bottom:1px solid var(--t-line);font-family:Figtree,sans-serif;font-size:12px;color:#9a9286;white-space:nowrap"><span class="fchip on">All runs</span><span class="fchip"><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="" width="13" height="13">Claude</span><span class="fchip"><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="" width="13" height="13">Codex · sub-agent</span><span class="fchip">Errors only · 2</span><span style="flex:1;min-width:80px;display:flex;gap:6px;align-items:center;padding:4px 10px;border-radius:7px;background:#14120f;border:1px solid var(--t-line)">⌕ Filter log…</span><span>Follow</span><span style="width:28px;height:16px;border-radius:9px;background:#e0a64a;position:relative"><span style="position:absolute;right:2px;top:2px;width:12px;height:12px;border-radius:50%;background:#1b1916"></span></span><span>Copy all</span></div>
+<div class="tp-body" style="padding-top:6px"><div class="lg"><span style="color:#6f685e">14:02:11</span><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Claude · tool</span><span style="color:#9a9286;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Read src/app/services/app/ui.service.ts</span></div><div class="lg"><span style="color:#6f685e">14:02:14</span><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Claude · edit</span><span style="color:#e9e3d9;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Edit ui.service.ts · +18 −2</span></div><div class="lg"><span style="color:#6f685e">14:02:31</span><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Codex · start</span><span style="color:#7fb0f5;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Started sub-agent · Write agent-window.spec.ts</span></div><div class="lg"><span style="color:#6f685e">14:03:02</span><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Codex · run</span><span style="color:#9a9286;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">vitest --include agent-window.spec.ts</span></div><div class="lg"><span style="color:#6f685e">14:03:09</span><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="Codex" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Codex · error</span><span style="color:#f29b8c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">2 tests failed · agent-window.spec.ts:88</span></div><div class="lg"><span style="color:#6f685e">14:03:20</span><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Claude · ask</span><span style="color:#f0c06a;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Wants to run npm test -- --watch=false</span></div><div class="lg"><span style="color:#6f685e">14:03:41</span><img src="/_blob/2493bb2c775b85a66291eb2c17e1c49f" alt="Kiro" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Kiro · error</span><span style="color:#f29b8c;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">astro build: SITE_URL is missing</span></div><div class="lg"><span style="color:#6f685e">14:03:58</span><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="Claude" width="16" height="16" style="border-radius:3px"><span style="color:#9a9286;font-family:Figtree,sans-serif;font-size:12px">Claude · usage</span><span style="color:#9a9286;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">Turn used 41k in · 3.2k out · $0.12</span></div></div></div></div></div>
+  </div>
+  <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:22px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:14px">
+      <div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:14.5px">Collapsed · idle</b><span style="font-size:12.5px;color:#5e584f"></span></div><div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -22px rgba(60,40,10,.5)"><div class="tp" style="height:38px"><div class="tp-bar" style="border-bottom:0"><span class="tp-tab on">›_ Terminal</span><span class="tp-tab">Log <span class="tp-badge">2</span></span><span style="width:1px;height:18px;background:#2e2a25;margin:0 6px"></span><span style="display:flex;gap:8px;align-items:center;font:12px 'JetBrains Mono',monospace"><span style="color:#9a9286">zsh · ~/tg-studio · idle</span></span><span class="tp-ib" style="margin-left:auto">⌃</span></div></div></div></div>
+      <div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:14.5px">Collapsed · running</b><span style="font-size:12.5px;color:#5e584f">Spinner and timer stay visible</span></div><div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -22px rgba(60,40,10,.5)"><div class="tp" style="height:38px"><div class="tp-bar" style="border-bottom:0"><span class="tp-tab on">›_ Terminal</span><span class="tp-tab">Log <span class="tp-badge">2</span></span><span style="width:1px;height:18px;background:#2e2a25;margin:0 6px"></span><span style="display:flex;gap:8px;align-items:center;font:12px 'JetBrains Mono',monospace"><span class="spin"></span><span>npm run dev</span><span style="color:#9a9286">running · 2 m 10 s</span></span><span class="tp-ib" style="margin-left:auto">⌃</span></div></div></div></div>
+      <div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:14.5px">Collapsed · failed</b><span style="font-size:12.5px;color:#5e584f">The fix action is one click away</span></div><div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#fff;box-shadow:0 10px 30px -22px rgba(60,40,10,.5)"><div class="tp" style="height:38px"><div class="tp-bar" style="border-bottom:0"><span class="tp-tab on">›_ Terminal</span><span class="tp-tab">Log <span class="tp-badge">2</span></span><span style="width:1px;height:18px;background:#2e2a25;margin:0 6px"></span><span style="display:flex;gap:8px;align-items:center;font:12px 'JetBrains Mono',monospace"><span style="color:#f29b8c">✗</span><span>npm test</span><span style="color:#f29b8c">exit 1 · 2 failed</span><span class="fix" style="margin:0 0 0 6px;padding:2px 8px">Ask Claude to fix</span></span><span class="tp-ib" style="margin-left:auto">⌃</span></div></div></div></div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px"><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">One shell per chat</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">The shell follows the chat you are in and opens in its folder (the draft, or the project plus scope). A second “project shell” stays on the project root.</span></div><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">Commands are blocks</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">Each command keeps its exit status, time and output together. Hover for Copy and Rerun. Failed blocks get a red rail.</span></div><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">Failures go back to chat</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">“Ask Claude to fix” sends the command and the failing lines to the current chat as a message, never on its own.</span></div><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">Log is the agents’ diary</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">Every tool call, edit, sub-agent and error from this chat, newest at the bottom. Filter by run or show only errors. Filtering never changes the selected chat.</span></div><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">Collapse, don’t hide</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">⌘J collapses to one line that still shows what is running or what failed. Drag the top edge to resize; double-click it to reset.</span></div><div style="display:flex;flex-direction:column;gap:4px;padding:14px;border:1px solid #ebe6de;border-radius:12px;background:#fff"><b style="font-size:13.5px">Keyboard</b><span style="font-size:12.5px;color:#5e584f;line-height:1.5">⌘J toggle · ⌘K clear · ⌃C stop · ⌘⇧L switch to Log · ⌘T new shell</span></div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

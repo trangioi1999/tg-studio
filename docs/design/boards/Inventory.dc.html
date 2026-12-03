@@ -1,0 +1,89 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Screen inventory</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#24211d;text-decoration:none}a:hover{color:#8a5d08}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:1440px;height:1260px;box-sizing:border-box;background:#fbfaf8;padding:48px 56px;display:flex;flex-direction:column;gap:26px">
+  <div style="display:flex;align-items:flex-end;gap:24px">
+    <div style="display:flex;flex-direction:column;gap:6px">
+      <span class="lbl">Every screen, panel, dialog and state in TG Studio</span>
+      <h1 style="margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em">Screen inventory</h1>
+    </div>
+    <span style="margin-left:auto;font-size:13px;color:#5e584f">{{total}} artboards · click one to open it</span>
+  </div>
+  <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:20px;align-items:start">
+    <sc-for list="{{groups}}" as="g" hint-placeholder-count="8">
+      <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px;display:flex;flex-direction:column;gap:4px">
+        <div style="display:flex;gap:8px;align-items:center;padding-bottom:6px"><span style="width:8px;height:8px;border-radius:50%;background:{{g.c}}"></span><b style="font-size:14px">{{g.name}}</b><span style="margin-left:auto;font-size:12px;color:#6e675c">{{g.page}}</span></div>
+        <sc-for list="{{g.items}}" as="it" hint-placeholder-count="4">
+          <a href="{{it.href}}" style="display:flex;flex-direction:column;padding:6px 8px;border-radius:8px;background:#fdfcfa">
+            <span style="font-size:13px;font-weight:600">{{it.t}}</span>
+            <span style="font-size:12px;color:#5e584f;line-height:1.4">{{it.d}}</span>
+          </a>
+        </sc-for>
+      </div>
+    </sc-for>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const it = (href,t,d) => ({href,t,d});
+    const groups = [
+      {name:'Chat',page:'Screens',c:'#c2891c',items:[
+        it('NewChat.dc.html','New chat','Folder, agent, permission, starters'),
+        it('Chat.dc.html','Session in progress','Plan, sub-agent, approval, Progress panel'),
+        it('ResumeChat.dc.html','Resume & hand off','Continue · fresh · compact, handoff cards'),
+        it('AskOnly.dc.html','Read-only → Do it now','Plan proposal turns into a task'),
+        it('AgentWindow.dc.html','Sub-agent window','Modal terminal, Esc closes first'),
+        it('ChatDark.dc.html','Dark theme','Same session, dark tokens')]},
+      {name:'Code',page:'Screens',c:'#2f6fd0',items:[
+        it('Code.dc.html','Project files','Tree, tabs, editor, agent cursor, terminal'),
+        it('Review.dc.html','Review changes','Select all, stage, stash, revert, generate commit, push')]},
+      {name:'Agents',page:'Screens',c:'#6b4fc8',items:[
+        it('Agents.dc.html','Agents board','Running · Needs you · Done · Failed'),
+        it('Compare.dc.html','Compare','2–3 agents, pick one version'),
+        it('Pipeline.dc.html','Pipeline','Plan → build → review in one draft')]},
+      {name:'Setup',page:'Screens',c:'#23824f',items:[
+        it('Onboarding.dc.html','First run','Detect CLIs, sign in, open a folder'),
+        it('ProjectSettings.dc.html','Project settings','Prepare script, check command, auto-fix')]},
+      {name:'Connections',page:'Settings',c:'#5e584f',items:[
+        it('Connections.dc.html','MCP servers','Add, test, enable per project'),
+        it('Skills.dc.html','Skills','Per agent, install & import')]},
+      {name:'Settings',page:'Settings',c:'#5e584f',items:[
+        it('Settings.dc.html','Agents','Installed CLIs, defaults'),
+        it('SettingsAccounts.dc.html','Accounts','Plans, gateways, sign-in'),
+        it('SettingsNetwork.dc.html','Network & proxy','Proxy, test connection'),
+        it('SettingsBudget.dc.html','Budget & pricing','Daily cap, price table'),
+        it('SettingsGeneral.dc.html','General','Language, theme, backdrop, shortcuts'),
+        it('SettingsDiagnostics.dc.html','Diagnostics','PATH, logs, support bundle'),
+        it('SettingsAbout.dc.html','About','Version, updates, resources')]},
+      {name:'Usage',page:'Screens',c:'#d97757',items:[
+        it('Usage.dc.html','Usage & cost','Spend per day, plan limits, per chat')]},
+      {name:'Dialogs, menus & states',page:'Overlays',c:'#b06a00',items:[
+        it('QuickOpen.dc.html','Quick open ⌘P',''),it('Search.dc.html','Search ⌘K',''),
+        it('SlashCommands.dc.html','/ commands & skills',''),it('ComposerMenus.dc.html','Model, permission, workspace',''),
+        it('AddAccount.dc.html','Add account',''),it('ConfirmDelete.dc.html','Delete & discard',''),
+        it('GitMenus.dc.html','Branch, stash, push',''),it('ApprovalEdit.dc.html','Edit & MCP approvals',''),
+        it('Notices.dc.html','Toasts & notices',''),it('States.dc.html','Empty, loading, errors','')]}
+    ];
+    const total = groups.reduce((n,g) => n + g.items.length, 0);
+    return { groups, total };
+  }
+}
+</script>
+</body>
+</html>

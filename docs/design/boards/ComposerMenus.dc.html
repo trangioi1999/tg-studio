@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Composer menus</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Composer menus · agent, permission, workspace</span>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;align-items:start">
+    <div class="pop" style="padding:6px;display:flex;flex-direction:column;gap:1px">
+      <span class="lbl" style="padding:6px 8px 3px">Agent</span>
+      <sc-for list="{{agents}}" as="a" hint-placeholder-count="4"><div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;font-size:13px;background:{{a.bg}};opacity:{{a.op}}"><img src="{{a.logo}}" alt="" width="16" height="16"><span style="flex:1">{{a.n}}</span><span style="font-size:11px;color:#6e675c">{{a.s}}</span></div></sc-for>
+      <span class="lbl" style="padding:8px 8px 3px;border-top:1px solid #f1ede6;margin-top:4px">Model</span>
+      <sc-for list="{{models}}" as="m" hint-placeholder-count="3"><div style="display:flex;gap:8px;align-items:center;padding:6px 8px;border-radius:7px;font-size:13px;background:{{m.bg}}"><span style="width:12px;color:#8a5d08">{{m.ck}}</span><span style="flex:1">{{m.n}}</span></div></sc-for>
+      <span class="lbl" style="padding:8px 8px 3px;border-top:1px solid #f1ede6;margin-top:4px">Effort</span>
+      <div style="display:flex;gap:2px;background:#f1ede6;padding:2px;border-radius:7px;margin:2px 6px 4px;font-size:12px"><span style="flex:1;text-align:center;padding:3px 0;color:#5e584f">Low</span><span style="flex:1;text-align:center;padding:3px 0;background:#ffffff;border-radius:5px;font-weight:600">Medium</span><span style="flex:1;text-align:center;padding:3px 0;color:#5e584f">High</span></div>
+    </div>
+    <div class="pop" style="padding:6px;display:flex;flex-direction:column;gap:2px">
+      <span class="lbl" style="padding:6px 8px 3px">Permission</span>
+      <sc-for list="{{perms}}" as="p" hint-placeholder-count="3"><div style="display:flex;gap:9px;align-items:flex-start;padding:8px;border-radius:8px;background:{{p.bg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="{{p.ic}}" stroke-width="1.8" aria-hidden="true" style="margin-top:1px;flex:none"><path d="{{p.d}}"></path></svg><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:13px;font-weight:600">{{p.n}}</b><span style="font-size:11.5px;color:#5e584f;line-height:1.4">{{p.s}}</span></span></div></sc-for>
+    </div>
+    <div class="pop" style="padding:6px;display:flex;flex-direction:column;gap:2px">
+      <span class="lbl" style="padding:6px 8px 3px">Where it works</span>
+      <sc-for list="{{places}}" as="p" hint-placeholder-count="2"><div style="display:flex;gap:9px;align-items:flex-start;padding:8px;border-radius:8px;background:{{p.bg}}"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5e584f" stroke-width="1.8" aria-hidden="true" style="margin-top:1px;flex:none"><path d="{{p.d}}"></path></svg><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:13px;font-weight:600">{{p.n}}</b><span style="font-size:11.5px;color:#5e584f;line-height:1.4">{{p.s}}</span></span></div></sc-for>
+      <div style="display:flex;gap:8px;align-items:center;padding:8px;border-top:1px solid #f1ede6;margin-top:4px;font-size:12.5px"><span style="color:#6e675c">Draft from</span><span class="mono" style="padding:2px 8px;border:1px solid #ebe6de;border-radius:6px">main ▾</span></div>
+      <div style="display:flex;gap:8px;align-items:center;padding:4px 8px 8px;font-size:12.5px"><span style="color:#6e675c">Start in</span><span class="mono" style="padding:2px 8px;border:1px solid #ebe6de;border-radius:6px">src/app ▾</span></div>
+    </div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#5e584f;margin-top:auto;border:1px solid #e2dcd2;border-radius:14px;background:#ffffff;padding:10px 12px">
+    <span style="display:inline-flex;gap:6px;align-items:center;padding:3px 9px;border:1px solid #c2891c;background:#fbf1dc;border-radius:8px"><img src="{{claude}}" alt="" width="14" height="14">Claude · Opus · Medium ▾</span>
+    <span style="padding:3px 9px;border:1px solid #c2891c;background:#fbf1dc;border-radius:8px">Ask first ▾</span>
+    <span style="padding:3px 9px;border:1px solid #c2891c;background:#fbf1dc;border-radius:8px">This folder ▾</span>
+    <span style="margin-left:auto;color:#6e675c">All three menus open from the composer</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const sel=(on)=> on ? '#f7ecd9' : 'transparent';
+    return { claude:L.claude,
+      agents:[{n:'Claude',logo:L.claude,s:'Max',bg:sel(1),op:1},{n:'Codex',logo:L.codex,s:'Pro',bg:sel(0),op:1},{n:'Gemini',logo:L.gemini,s:'',bg:sel(0),op:1},{n:'Kiro',logo:L.kiro,s:'not installed',bg:sel(0),op:.45}],
+      models:[{n:'Opus 4.5',ck:'✓',bg:sel(1)},{n:'Sonnet 4.5',ck:'',bg:sel(0)},{n:'Haiku 4.5',ck:'',bg:sel(0)}],
+      perms:[
+        {n:'Ask only',s:'Reads and answers. Never edits files or runs commands.',d:'M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12zM12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z',ic:'#5e584f',bg:sel(0)},
+        {n:'Ask first',s:'Shows a card before each edit or command.',d:'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z',ic:'#8a5d08',bg:sel(1)},
+        {n:'Do it',s:'Approves each step once. Blocked commands still stop.',d:'M13 2L4 14h7l-1 8 9-12h-7z',ic:'#5e584f',bg:sel(0)}
+      ],
+      places:[
+        {n:'This folder',s:'Edits your files directly. Changes tab shows only what the agent did.',d:'M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',bg:sel(1)},
+        {n:'Draft',s:'A separate worktree. Apply to the folder when you like it.',d:'M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9',bg:sel(0)}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

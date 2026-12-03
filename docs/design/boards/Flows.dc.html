@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>TG Studio Workflows</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:1440px;height:1260px;box-sizing:border-box;background:#fbfaf8;padding:48px 56px;display:flex;flex-direction:column;gap:30px">
+  <div style="display:flex;flex-direction:column;gap:6px">
+    <span class="lbl">Workflows · how a person moves through the app</span>
+    <h1 style="margin:0;font-size:32px;font-weight:700;letter-spacing:-.02em">From a sentence to a pull request</h1>
+  </div>
+  <sc-for list="{{flows}}" as="f" hint-placeholder-count="5">
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <div style="display:flex;gap:10px;align-items:baseline"><b style="font-size:16px">{{f.name}}</b><span style="font-size:13px;color:#5e584f">{{f.note}}</span></div>
+      <div style="display:flex;align-items:stretch;gap:0">
+        <sc-for list="{{f.steps}}" as="s" hint-placeholder-count="6">
+          <div style="display:flex;align-items:center;flex:1 1 0;min-width:0">
+            <div style="flex:1;min-width:0;min-height:96px;box-sizing:border-box;border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;border:1px solid {{s.border}};background:{{s.bg}}">
+              <span style="display:flex;gap:6px;align-items:center;font-size:11px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;color:{{s.tagc}}"><span style="width:7px;height:7px;border-radius:50%;background:{{s.tagc}}"></span>{{s.view}}</span>
+              <b style="font-size:13.5px;line-height:1.3">{{s.t}}</b>
+              <span style="font-size:12px;color:#5e584f;line-height:1.4">{{s.d}}</span>
+            </div>
+            <span aria-hidden="true" style="width:26px;text-align:center;color:#a39c91;font-size:16px;flex:none;opacity:{{s.arrow}}">→</span>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </sc-for>
+  <div style="display:flex;gap:16px;flex-wrap:wrap;font-size:12.5px;color:#5e584f;border-top:1px solid #ebe6de;padding-top:16px">
+    <span style="display:flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#c2891c"></span>Chat view</span>
+    <span style="display:flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#2f6fd0"></span>Code view</span>
+    <span style="display:flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#7c5cdb"></span>Agents view</span>
+    <span style="display:flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#b06a00"></span>Needs the person</span>
+    <span style="display:flex;gap:6px;align-items:center"><span style="width:8px;height:8px;border-radius:50%;background:#6e675c"></span>Happens in the background</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1260}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const V = {
+      chat:['Chat','#8a5d08','#fbf1dc','#ecd3a0'],
+      code:['Code','#2f6fd0','#eef3fb','#cddcf3'],
+      agents:['Agents','#6b4fc8','#f2eefc','#dcd2f5'],
+      you:['You decide','#b06a00','#fdf6ea','#ecc98f'],
+      bg:['Background','#6e675c','#ffffff','#ebe6de']
+    };
+    const st = (v,t,d) => ({view:V[v][0],tagc:V[v][1],bg:V[v][2],border:V[v][3],t,d,arrow:1});
+    const flow = (name,note,steps) => { steps[steps.length-1].arrow = 0; return {name,note,steps}; };
+    return { flows: [
+      flow('Hand off a change','the main loop, one agent, working in place',[
+        st('chat','New chat','Pick folder, agent, permission. Typing warms a session.'),
+        st('bg','Agent plans, then works','Plan checklist in chat and in the Progress panel.'),
+        st('you','Approve a command','Card in chat and on the Agents board.'),
+        st('code','Review changes','Code › Changes. Keep or discard per file.'),
+        st('code','Commit','Message generated from the diff. Revert any file first.'),
+        st('you','Push · Open PR','From the Changes panel, never force.')]),
+      flow('Delegate part of the work','an agent hands a piece to another agent',[
+        st('chat','Ask in chat','“Let Codex write the tests.”'),
+        st('bg','Delegate','Codex starts on a snapshot of the draft.'),
+        st('chat','Watch inline','Mini terminal sits in the message.'),
+        st('chat','Expand','Opens the sub-agent window. Esc closes.'),
+        st('bg','Merge back','3-way merge per file into the parent.'),
+        st('you','Resolve conflicts','Only if both edited the same lines.')]),
+      flow('Compare agents','same task, several agents, keep one',[
+        st('chat','Compare with…','Add 2–3 agents in the composer.'),
+        st('bg','Parallel drafts','Each agent in its own worktree.'),
+        st('agents','Track on the board','Cards move Running → Done.'),
+        st('code','Compare diffs','Side by side, per file.'),
+        st('you','Use this version','Applies the whole draft, never half.'),
+        st('code','Commit','Then push as usual.')]),
+      flow('Come back later','resume, refresh or compact a long session',[
+        st('chat','Open conversation','From the sidebar, any project.'),
+        st('you','Choose how to continue','Resume · Fresh with recap · Compact.'),
+        st('bg','Session restored','Same CLI session, or a new one with a summary.'),
+        st('chat','Switch agent','Keeps the thread and sends a recap.'),
+        st('agents','See everything','All sessions on one board.'),
+        st('chat','Ask only','Read-only questions on the real folder.')]),
+      flow('Navigation map','where every screen lives',[
+        st('chat','Chat','Conversation, approvals, changes rail.'),
+        st('code','Code','Files, tabs, editor, terminal, review.'),
+        st('agents','Agents','Board of all running work.'),
+        st('bg','Usage & cost','Spend, tokens, plan limits.'),
+        st('bg','Connections','MCP servers and skills per agent.'),
+        st('bg','Settings','Agents, accounts, network, theme.')])
+    ]};
+  }
+}
+</script>
+</body>
+</html>

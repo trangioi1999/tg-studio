@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>States</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">States · empty, loading, errors</span>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:18px;flex:1">
+    <sc-for list="{{states}}" as="s" hint-placeholder-count="6">
+      <div style="background:#fbfaf8;border:1px solid #ebe6de;border-radius:12px;padding:14px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center">
+        <span style="height:72px;display:grid;place-items:end center"><img src="mascot/{{s.m}}.webp" alt="" style="height:{{s.h}};width:auto"></span>
+        <b style="font-size:13.5px">{{s.t}}</b>
+        <span style="font-size:12px;color:#5e584f;line-height:1.45">{{s.s}}</span>
+        <button class="btn" style="font-size:12px;padding:4px 10px;margin-top:2px">{{s.a}}</button>
+      </div>
+    </sc-for>
+  </div>
+  <div style="display:flex;gap:10px;align-items:center;background:#fbfaf8;border:1px solid #ebe6de;border-radius:12px;padding:12px 14px">
+    <span class="lbl">Loading</span>
+    <span style="flex:1;display:flex;flex-direction:column;gap:6px"><span style="height:9px;width:70%;border-radius:5px;background:linear-gradient(90deg,#f1ede6,#e9e3d9,#f1ede6)"></span><span style="height:9px;width:45%;border-radius:5px;background:linear-gradient(90deg,#f1ede6,#e9e3d9,#f1ede6)"></span></span>
+    <span style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#2f6fd0"><span style="width:12px;height:12px;border-radius:50%;border:2px solid #cfdcf3;border-top-color:#2f6fd0"></span>Starting Claude…</span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s=(t,sub,a,d,c,bg,m,h)=>({t,s:sub,a,d,c,bg,m,h:h||'70px'});
+    const g='#5e584f',gb='#f1ede6';
+    return { states:[
+      s('No chats yet','Pick a folder and tell an agent what to do.','Open folder','M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z',g,gb,'hero'),
+      s('No changes','The agent hasn’t edited anything in this chat.','Back to chat','M5 12l5 5L20 7','#23824f','#e3f2ea','love'),
+      s('Not a Git repository','Changes, drafts and parallel runs need Git.','Run git init','M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9','#b06a00','#fbefdc','think'),
+      s('Kiro isn’t installed','kiro-cli wasn’t found on PATH.','Install guide','M12 9v4M12 17h.01M10.3 3.9L1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z','#b06a00','#fbefdc','think'),
+      s('Folder not found','~/code/old-site was moved or deleted.','Choose again','M18 6L6 18M6 6l12 12','#c2402f','#fbe6e2','sleep','48px'),
+      s('Agent stopped','Codex exited with code 1 after 12 s.','Show log','M12 8v4M12 16h.01M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18z','#c2402f','#fbe6e2','oops')
+    ]};
+  }
+}
+</script>
+</body>
+</html>

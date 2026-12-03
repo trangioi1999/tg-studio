@@ -1,0 +1,179 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Usage and cost</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.num{font-variant-numeric:tabular-nums}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.uc-card{border:1px solid #ebe6de;border-radius:16px;background:#ffffff}
+.uc-btn{font:inherit;font-size:12.5px;font-weight:500;padding:5px 11px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.uc-col{position:relative;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;cursor:default}
+.uc-col:hover{background:rgba(36,33,29,.035);border-radius:6px}
+.uc-stack{width:min(24px,70%);display:flex;flex-direction:column;gap:2px}
+.uc-stack span{display:block}
+.uc-stack span:first-child{border-radius:4px 4px 0 0}
+.uc-tip{display:none;position:absolute;bottom:calc(100% - 8px);left:50%;transform:translateX(-50%);z-index:3;width:170px;padding:9px 11px;border-radius:10px;background:#24211d;color:#fbfaf8;font-size:12px;line-height:1.55;box-shadow:0 10px 24px rgba(36,33,29,.25);pointer-events:none}
+.uc-col:hover .uc-tip{display:block}
+.uc-row:hover{background:#fdfcfa}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:1180px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-nav="usage" active-thread="" hint-size="260px,1180px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:26px 32px 40px;max-width:1180px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+
+      <div style="display:flex;align-items:flex-end;gap:16px;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:24px;font-weight:700;letter-spacing:-.01em">Usage &amp; cost</h1><p style="margin:0;color:#5e584f;font-size:14px">What every agent spent, priced at the rate in effect when each run started.</p></div>
+        <div style="margin-left:auto;display:flex;gap:10px;align-items:center;flex-wrap:wrap">
+          <div role="tablist" aria-label="Range" style="display:flex;gap:2px;background:#f1ede6;padding:3px;border-radius:9px">
+            <sc-for list="{{ranges}}" as="r" hint-placeholder-count="4"><span role="tab" style="padding:4px 12px;font-size:12.5px;border-radius:7px;background:{{r.bg}};color:{{r.c}};font-weight:{{r.w}};box-shadow:{{r.sh}}">{{r.n}}</span></sc-for>
+          </div>
+          <span class="uc-btn">All accounts ▾</span>
+          <span class="uc-btn">Export CSV</span>
+        </div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:1.35fr 1fr 1fr 1fr;gap:12px">
+        <div class="uc-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:10px;background:linear-gradient(160deg,#fffaf1,#ffffff 60%)">
+          <span style="font-size:12.5px;color:#5e584f">Spent · last 14 days</span>
+          <div style="display:flex;align-items:baseline;gap:10px"><b class="num" style="font-size:34px;font-weight:700;letter-spacing:-.02em">{{total}}</b><span style="font-size:12.5px;font-weight:600;color:#b06a00;background:#fbefdc;border-radius:999px;padding:2px 8px">▲ 18% vs prior 14 days</span></div>
+          <div style="display:flex;flex-direction:column;gap:6px">
+            <div style="display:flex;justify-content:space-between;font-size:12.5px"><span>Today <b class="num">$4.82</b> of $10 budget</span><span class="num" style="color:#5e584f">48%</span></div>
+            <div style="height:8px;border-radius:8px;background:#f1ede6;overflow:hidden"><span style="display:block;height:100%;width:48%;background:#24211d;border-radius:8px"></span></div>
+          </div>
+        </div>
+        <sc-for list="{{tiles}}" as="k" hint-placeholder-count="3">
+          <div class="uc-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:6px">
+            <span style="font-size:12.5px;color:#5e584f">{{k.l}}</span>
+            <b class="num" style="font-size:26px;font-weight:600;letter-spacing:-.01em">{{k.v}}</b>
+            <div style="display:flex;height:6px;gap:2px;border-radius:6px;overflow:hidden"><sc-for list="{{k.seg}}" as="s" hint-placeholder-count="3"><span style="flex:{{s.f}};background:{{s.c}}"></span></sc-for></div>
+            <span style="font-size:12px;color:#6e675c">{{k.s}}</span>
+          </div>
+        </sc-for>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(0,1.75fr) minmax(0,1fr);gap:16px">
+        <div class="uc-card" style="padding:16px 18px 14px;display:flex;flex-direction:column;gap:14px;justify-content:space-between">
+          <div style="display:flex;gap:14px;align-items:center;flex-wrap:wrap">
+            <div style="display:flex;flex-direction:column;gap:2px"><b style="font-size:14.5px">Spend per day</b><span style="font-size:12px;color:#6e675c">Hover a day for the split</span></div>
+            <div style="margin-left:auto;display:flex;gap:14px;font-size:12.5px;color:#24211d;flex-wrap:wrap">
+              <sc-for list="{{agents}}" as="a" hint-placeholder-count="4"><span style="display:flex;gap:6px;align-items:center"><span style="width:10px;height:10px;border-radius:3px;background:{{a.c}}"></span>{{a.n}} <span class="num" style="color:#6e675c">{{a.v}}</span></span></sc-for>
+            </div>
+          </div>
+          <div style="display:grid;grid-template-columns:34px minmax(0,1fr);gap:8px">
+            <div class="mono num" style="position:relative;font-size:11px;color:#6e675c;text-align:right;height:300px"><span style="position:absolute;right:0;bottom:293px">$6</span><span style="position:absolute;right:0;bottom:193px">$4</span><span style="position:absolute;right:0;bottom:93px">$2</span><span style="position:absolute;right:0;bottom:-7px">$0</span></div>
+            <div style="height:300px;display:grid;grid-template-columns:repeat(14,minmax(0,1fr));gap:0;align-items:end;border-bottom:1px solid #e2dcd2;background-image:repeating-linear-gradient(to top,transparent 0 99px,#f1ede6 99px 100px)">
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="14">
+                <div class="uc-col" tabindex="0" aria-label="{{d.aria}}">
+                  <sc-if value="{{d.today}}" hint-placeholder-val="{{ false }}"><span class="num" style="font-size:11.5px;font-weight:600;margin-bottom:4px">{{d.t}}</span></sc-if>
+                  <div class="uc-stack" style="outline:{{d.ol}};outline-offset:3px;border-radius:5px 5px 0 0">
+                    <span style="height:{{d.k}};background:#b75cc2"></span><span style="height:{{d.x}};background:#1f9e89"></span><span style="height:{{d.g}};background:#4b7bec"></span><span style="height:{{d.c}};background:#d97757"></span>
+                  </div>
+                  <div class="uc-tip"><b>{{d.date}}</b><span style="float:right" class="num">{{d.t}}</span><br><span style="opacity:.75">Claude</span><span style="float:right" class="num">{{d.cv}}</span><br><span style="opacity:.75">Gemini</span><span style="float:right" class="num">{{d.gv}}</span><br><span style="opacity:.75">Codex</span><span style="float:right" class="num">{{d.xv}}</span><br><span style="opacity:.75">Kiro</span><span style="float:right" class="num">{{d.kv}}</span></div>
+                </div>
+              </sc-for>
+            </div>
+            <span></span>
+            <div class="mono" style="display:grid;grid-template-columns:repeat(14,minmax(0,1fr));font-size:11px;color:#6e675c;text-align:center">
+              <sc-for list="{{days}}" as="d" hint-placeholder-count="14"><span style="font-weight:{{d.lw}};color:{{d.lc}}">{{d.lab}}</span></sc-for>
+            </div>
+          </div>
+        </div>
+
+        <div class="uc-card" style="padding:16px 18px;display:flex;flex-direction:column;gap:14px">
+          <div style="display:flex;align-items:center"><b style="font-size:14.5px">By agent</b><span style="margin-left:auto;font-size:12px;color:#6e675c">share of spend</span></div>
+          <sc-for list="{{ranked}}" as="a" hint-placeholder-count="4">
+            <div style="display:flex;flex-direction:column;gap:6px">
+              <div style="display:flex;gap:8px;align-items:center;font-size:13px"><img src="{{a.logo}}" alt="" width="18" height="18" style="border-radius:4px"><b style="font-weight:600">{{a.n}}</b><span style="color:#6e675c;font-size:12px">{{a.runs}}</span><span class="num" style="margin-left:auto;font-weight:600">{{a.v}}</span><span class="num" style="width:38px;text-align:right;color:#6e675c;font-size:12px">{{a.p}}</span></div>
+              <div style="height:8px;border-radius:0 4px 4px 0;background:#f6f3ee"><span style="display:block;height:100%;width:{{a.w}};background:{{a.c}};border-radius:0 4px 4px 0"></span></div>
+            </div>
+          </sc-for>
+          <div style="height:1px;background:#f1ede6"></div>
+          <div style="display:flex;align-items:center"><b style="font-size:14.5px">Plan limits</b><a href="SettingsAccounts.dc.html" style="margin-left:auto;font-size:12.5px">Accounts →</a></div>
+          <sc-for list="{{limits}}" as="l" hint-placeholder-count="4">
+            <div style="display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 10px;align-items:center;font-size:12.5px">
+              <span style="display:flex;gap:6px;align-items:center;min-width:0"><img src="{{l.logo}}" alt="" width="14" height="14" style="border-radius:3px">{{l.n}}</span>
+              <span class="num" style="color:{{l.tc}};font-weight:{{l.tw}}">{{l.v}}</span>
+              <div style="grid-column:1 / 3;height:6px;border-radius:6px;background:#f1ede6;overflow:hidden"><span style="display:block;height:100%;width:{{l.p}};background:{{l.c}};border-radius:6px"></span></div>
+              <span style="grid-column:1 / 3;font-size:11.5px;color:#6e675c">{{l.r}}</span>
+            </div>
+          </sc-for>
+        </div>
+      </div>
+
+      <div class="uc-card" style="overflow-x:auto">
+        <div style="display:flex;align-items:center;gap:10px;padding:14px 18px 10px;min-width:760px"><b style="font-size:14.5px">Most expensive conversations</b><span style="font-size:12px;color:#6e675c">last 14 days</span><a href="#" style="margin-left:auto;font-size:12.5px">See all 142 runs →</a></div>
+        <div class="lbl" style="display:grid;grid-template-columns:minmax(0,2.4fr) 1.1fr .8fr .8fr .7fr 1.4fr;gap:12px;padding:8px 18px;border-top:1px solid #f1ede6;border-bottom:1px solid #f1ede6;min-width:760px"><span>Conversation</span><span>Agents</span><span style="text-align:right">In</span><span style="text-align:right">Out</span><span style="text-align:right">Cache</span><span style="text-align:right">Cost</span></div>
+        <sc-for list="{{rows}}" as="r" hint-placeholder-count="5">
+          <a href="Chat.dc.html" class="uc-row" style="display:grid;grid-template-columns:minmax(0,2.4fr) 1.1fr .8fr .8fr .7fr 1.4fr;gap:12px;padding:10px 18px;border-bottom:1px solid #f6f3ee;font-size:13px;min-width:760px;align-items:center;text-decoration:none;color:#24211d">
+            <span style="display:flex;flex-direction:column;min-width:0"><b style="font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.t}}</b><span style="font-size:11.5px;color:#6e675c">{{r.p}}</span></span>
+            <span style="display:flex;gap:4px;align-items:center"><sc-for list="{{r.logos}}" as="lg" hint-placeholder-count="2"><img src="{{lg}}" alt="" width="18" height="18" style="border-radius:4px"></sc-for><span style="font-size:12px;color:#5e584f;margin-left:4px">{{r.a}}</span></span>
+            <span class="mono num" style="text-align:right;font-size:12px">{{r.i}}</span>
+            <span class="mono num" style="text-align:right;font-size:12px">{{r.o}}</span>
+            <span class="mono num" style="text-align:right;font-size:12px;color:#5e584f">{{r.cache}}</span>
+            <span style="display:flex;gap:10px;align-items:center;justify-content:flex-end"><span style="width:70px;height:6px;border-radius:0 3px 3px 0;background:#f6f3ee"><span style="display:block;height:100%;width:{{r.w}};background:#24211d;border-radius:0 3px 3px 0"></span></span><b class="num" style="font-weight:600;width:44px;text-align:right">{{r.c}}</b></span>
+          </a>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1180}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = {claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const raw = [[.9,.1,.3,0],[1.4,0,.2,.1],[.6,.2,.5,0],[2.1,.1,.4,.2],[1.8,0,.1,0],[.4,0,0,0],[.2,0,0,0],[1.6,.3,.6,.3],[2.4,.2,.3,.1],[1.1,0,.8,0],[1.9,.1,.2,.4],[2.6,.4,.5,.2],[1.2,.1,.3,0],[3.2,.3,.9,.42]];
+    const labs = ['Nov 20','21','22','23','24','25','26','27','28','29','30','Dec 1','2','Today'];
+    const H = 300, MAX = 6, px = v => (v<=0 ? 0 : Math.max(2, v/MAX*H)) + 'px', $ = v => '$' + v.toFixed(2);
+    const sums=[0,0,0,0]; raw.forEach(r=>r.forEach((v,i)=>sums[i]+=v));
+    const tot = sums.reduce((a,b)=>a+b,0);
+    const days = raw.map(([c,g,x,k],i) => { const t=c+g+x+k, today=i===13; return {
+      c:px(c),g:px(g),x:px(x),k:px(k),t:$(t),cv:$(c),gv:$(g),xv:$(x),kv:$(k),
+      date: today ? 'Today, Dec 3' : (i<11 ? 'Nov '+(20+i) : 'Dec '+(i-10)),
+      aria: (today?'Today':labs[i])+': '+$(t),
+      lab: (i%2===0 || today) ? labs[i] : '', lw: today?700:400, lc: today?'#24211d':'#6e675c',
+      today, ol: today ? '2px solid #24211d' : 'none' }; });
+    const meta = [['Claude','claude','#d97757','96 runs'],['Gemini','gemini','#4b7bec','14 runs'],['Codex','codex','#1f9e89','24 runs'],['Kiro','kiro','#b75cc2','8 runs · 61 credits']];
+    const agents = meta.map(([n,id,c,runs],i)=>({n,c,logo:L[id],runs,v:$(sums[i]),p:Math.round(sums[i]/tot*100)+'%',w:(sums[i]/sums[0]*100).toFixed(1)+'%'}));
+    const lim = (id,n,pct,v,r) => ({logo:L[id],n,v,r,p:pct+'%',c: pct>=80?'#c2402f':pct>=60?'#b06a00':'#24211d',tc: pct>=80?'#c2402f':pct>=60?'#b06a00':'#5e584f',tw: pct>=60?600:400});
+    const rg = (n,on) => ({n,bg:on?'#ffffff':'transparent',c:on?'#24211d':'#5e584f',w:on?600:500,sh:on?'0 1px 2px rgba(0,0,0,.08)':'none'});
+    return {
+      ranges:[rg('Today'),rg('7 days'),rg('14 days',true),rg('Month')],
+      total: $(tot),
+      tiles:[
+        {l:'Tokens',v:'18.6M',s:'61% read from cache · 31% in · 8% out',seg:[{f:61,c:'#a69d8f'},{f:31,c:'#24211d'},{f:8,c:'#c2891c'}]},
+        {l:'Runs',v:'142',s:'130 done · 9 failed · 3 stopped',seg:[{f:130,c:'#23824f'},{f:9,c:'#c2402f'},{f:3,c:'#a69d8f'}]},
+        {l:'Average per run',v:'$0.24',s:'Cheapest Gemini $0.06 · priciest Claude $0.31',seg:[]}
+      ],
+      days, agents, ranked: agents.map((a,i)=>({...a,s:sums[i]})).sort((x,y)=>y.s-x.s),
+      limits:[
+        lim('claude','Claude · Personal · 5 h',64,'64%','Resets 4:40 PM'),
+        lim('claude','Claude · Personal · week',38,'38%','Resets Mon 9:00 AM'),
+        lim('codex','Codex · Personal · week',81,'81%','Resets Thu · slows down after 100%'),
+        lim('kiro','Kiro · Pro+ · month',17,'334 / 2,000','Credits reset Jan 1')
+      ],
+      rows:[
+        {t:'Add an Expand button for sub-agents',p:'tg-studio · today',logos:[L.claude,L.codex],a:'+ 1 sub-agent',i:'412k',o:'38k',cache:'64%',c:'$1.37',w:'100%'},
+        {t:'Rewrite hero for new brand',p:'landing-site · Dec 1',logos:[L.claude],a:'',i:'288k',o:'22k',cache:'58%',c:'$0.88',w:'64%'},
+        {t:'Compare: speed up WarmPool',p:'tg-studio · Nov 30 · 3 in parallel',logos:[L.claude,L.gemini,L.codex],a:'',i:'301k',o:'41k',cache:'49%',c:'$0.74',w:'54%'},
+        {t:'macOS download page',p:'landing-site · Nov 30',logos:[L.kiro],a:'',i:'—',o:'—',cache:'—',c:'$0.48',w:'35%'},
+        {t:'Fix Kiro quota parsing',p:'tg-studio · Nov 27',logos:[L.codex],a:'',i:'96k',o:'9k',cache:'71%',c:'$0.22',w:'16%'}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

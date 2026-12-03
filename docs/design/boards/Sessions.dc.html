@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Running sessions</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:12.5px;font-weight:500;padding:5px 11px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+@keyframes ping{0%{transform:scale(1);opacity:.6}100%{transform:scale(2.6);opacity:0}}
+@media (prefers-reduced-motion: reduce){*{animation:none !important}}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:100%;min-height:1040px;position:relative;overflow:hidden">
+  <dc-import name="Chat" hint-size="100%,1040px"></dc-import>
+  <div style="position:absolute;inset:0;background:rgba(36,33,29,.28)"></div>
+  <aside role="dialog" aria-label="Running sessions" style="position:absolute;top:0;right:0;bottom:0;width:min(540px,100%);background:#fbfaf8;border-left:1px solid #e2dcd2;box-shadow:-18px 0 48px rgba(36,33,29,.18);display:flex;flex-direction:column">
+    <div style="display:flex;gap:12px;align-items:center;padding:16px 18px;border-bottom:1px solid #ebe6de">
+      <span style="display:flex;flex-direction:column;gap:2px;flex:1"><b style="font-size:17px">Running sessions</b><span class="mono" style="font-size:12px;color:#5e584f">6 processes · CPU 38% · RAM 2.1 GB</span></span>
+      <a href="Chat.dc.html" aria-label="Close" style="color:#6e675c;text-decoration:none;font-size:20px">×</a>
+    </div>
+    <div style="flex:1;overflow:hidden;padding:14px 18px;display:flex;flex-direction:column;gap:14px">
+      <div style="padding:10px 12px;border-radius:10px;background:#f6f4f0;border:1px solid #ebe6de;font-size:12.5px;color:#5e584f;line-height:1.5;display:flex;gap:12px;align-items:center"><img src="mascot/sleep.webp" alt="Tegi asleep" style="height:46px;width:auto;flex:none"><span>Each chat keeps its agent CLI open between messages so the next reply starts fast. Closing an idle session is safe: your next message reopens it from history.</span></div>
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="4">
+        <div style="display:flex;flex-direction:column;gap:6px">
+          <div style="display:flex;gap:8px;align-items:center"><span class="lbl">{{g.t}}</span><span style="font-size:12px;color:#6e675c">{{g.n}}</span><span style="margin-left:auto;font-size:12px;color:#6e675c">{{g.hint}}</span></div>
+          <div style="border:1px solid #ebe6de;border-radius:12px;background:#ffffff">
+            <sc-for list="{{g.rows}}" as="r" hint-placeholder-count="3">
+              <div style="display:grid;grid-template-columns:22px minmax(0,1fr) 54px 64px auto;gap:10px;align-items:center;padding:9px 12px;border-bottom:1px solid #f1ede6">
+                <span style="position:relative;width:20px;height:20px"><img src="{{r.logo}}" alt="" width="20" height="20" style="opacity:{{r.op}}"><span style="position:absolute;right:-2px;bottom:-2px;width:8px;height:8px;border-radius:50%;background:{{r.dot}};border:2px solid #ffffff"></span></span>
+                <span style="min-width:0;display:flex;flex-direction:column;gap:1px"><span style="font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.n}}</span><span style="font-size:11.5px;color:{{r.sc}};white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{r.s}}</span></span>
+                <span class="mono" style="font-size:11.5px;text-align:right">{{r.cpu}}</span>
+                <span class="mono" style="font-size:11.5px;text-align:right;color:#5e584f">{{r.mem}}</span>
+                <button class="btn" style="{{r.bs}}">{{r.cta}}</button>
+              </div>
+            </sc-for>
+          </div>
+        </div>
+      </sc-for>
+    </div>
+    <div style="border-top:1px solid #ebe6de;padding:14px 18px;display:flex;flex-direction:column;gap:12px;background:#ffffff">
+      <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="flex:1">Close idle sessions after</span><span style="display:flex;gap:2px;background:#f1ede6;padding:2px;border-radius:8px;font-size:12px"><span style="padding:3px 9px;color:#5e584f">5 min</span><span style="padding:3px 9px;color:#5e584f">15 min</span><span style="padding:3px 9px;background:#ffffff;border-radius:6px;font-weight:600">30 min</span><span style="padding:3px 9px;color:#5e584f">1 h</span><span style="padding:3px 9px;color:#5e584f">Never</span></span></div>
+      <div style="display:flex;gap:10px;align-items:center;font-size:13px"><span style="flex:1;display:flex;flex-direction:column"><span>Open a session while I type</span><span style="font-size:11.5px;color:#6e675c">Saves about a second on the first reply</span></span><span style="width:36px;height:20px;border-radius:20px;background:#23824f;position:relative" role="img" aria-label="On"><span style="position:absolute;right:2px;top:2px;width:16px;height:16px;border-radius:50%;background:#ffffff"></span></span></div>
+      <div style="display:flex;gap:8px"><button class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">Close all idle (5)</button><a href="SettingsAbout.dc.html" class="btn" style="margin-left:auto">Resource details</a></div>
+    </div>
+  </aside>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1040}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const stop='color:#a3362a', close='';
+    const r=(logo,n,s,cpu,mem,dot,cta,bs,sc,op)=>({logo,n,s,cpu,mem,dot,cta,bs,sc: sc||'#6e675c',op: op||1});
+    return { groups:[
+      {t:'Working',n:'1',hint:'Stopping ends the current turn',rows:[
+        r(L.claude,'Add an Expand button for sub-agents','claude -p · 3 processes · running 2:14','21%','840 MB','#2f6fd0','Stop',stop,'#2f6fd0')]},
+      {t:'Idle',n:'4',hint:'Close any time',rows:[
+        r(L.codex,'Fix Kiro quota parsing','Idle 12 min · closes in 18 min','0.2%','410 MB','#a39c91','Close',close),
+        r(L.gemini,'Compare: speed up WarmPool','Idle 26 min · closes in 4 min','0.1%','230 MB','#a39c91','Close',close,'#b06a00'),
+        r(L.claude,'Explain drive_session','Idle 8 min · closes in 22 min','0.1%','380 MB','#a39c91','Close',close)]},
+      {t:'Opened ahead',n:'1',hint:'Ready for a new chat',rows:[
+        r(L.claude,'Warm session · tg-studio','Opened while you typed · 1 min ago','0.4%','190 MB','#a39c91','Close',close)]},
+      {t:'Terminals',n:'1',hint:'',rows:[
+        r(L.claude,'zsh · fix-login','Shell in the bottom panel','0.1%','12 MB','#a39c91','Close',close,'#6e675c',.45)]}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

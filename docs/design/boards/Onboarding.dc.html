@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>First run</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:7px 13px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.tg-m{display:block;transform-origin:50% 100%;user-select:none}
+.tg-breathe{animation:tgBreathe 3.2s ease-in-out infinite}
+.tg-hop{animation:tgHop 1.6s cubic-bezier(.3,.7,.4,1) 3}
+.tg-wave{animation:tgWave 1.4s ease-in-out infinite}
+@keyframes tgBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.025)}}
+@keyframes tgHop{0%,60%,100%{transform:translateY(0) scale(1,1)}10%{transform:translateY(0) scale(1.04,.95)}25%{transform:translateY(-9%) scale(.98,1.03)}42%{transform:translateY(0) scale(1.03,.97)}}
+@keyframes tgWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+.tg-ring{position:absolute;inset:-4px;border-radius:50%;border:2px solid #b06a00;animation:tgRing 1.6s ease-out infinite}
+@keyframes tgRing{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+@media (prefers-reduced-motion:reduce){.tg-m,.tg-ring{animation:none!important}}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;align-items:center;justify-content:center;padding:40px 24px;box-sizing:border-box;background-image:radial-gradient(800px 600px at 85% 100%,#fde8d0,transparent)">
+  <div style="width:100%;max-width:880px;display:flex;flex-direction:column;gap:26px">
+    <div style="display:flex;gap:10px;align-items:center">
+      <sc-for list="{{steps}}" as="s" hint-placeholder-count="3">
+        <span style="display:flex;gap:8px;align-items:center;font-size:13px;color:{{s.c}};font-weight:{{s.w}}"><span style="width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:700;background:{{s.bg}};color:{{s.fc}}">{{s.n}}</span>{{s.t}}<span style="width:40px;height:1px;background:#e2dcd2;opacity:{{s.line}}"></span></span>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:22px;align-items:flex-end">
+    <div style="display:flex;flex-direction:column;gap:8px;flex:1">
+      <h1 style="margin:0;font-size:36px;font-weight:700;letter-spacing:-.02em">Welcome to TG Studio</h1>
+      <p style="margin:0;font-size:16px;color:#5e584f;max-width:620px;line-height:1.5">One window for every coding agent on your machine. We found these CLIs on your PATH. Sign in to the ones you want to use.</p>
+    </div>
+    <div style="display:flex;gap:10px;align-items:flex-end;flex:none">
+      <span style="position:relative;margin-bottom:70px;padding:9px 12px;border-radius:14px 14px 4px 14px;background:#ffffff;border:1px solid #ebe6de;box-shadow:0 8px 20px -12px rgba(60,40,10,.4);font-size:13px;line-height:1.4;max-width:190px">Hi, I’m <b>Tegi</b>. I’ll keep an eye on your agents.</span>
+      <img class="tg-m tg-hop" src="mascot/cheer.webp" alt="Tegi the studio cat" style="height:140px;width:auto">
+    </div>
+    </div>
+    <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px">
+      <sc-for list="{{agents}}" as="a" hint-placeholder-count="4">
+        <div style="border:1px solid #ebe6de;border-radius:16px;background:#ffffff;padding:16px;display:flex;gap:14px;align-items:center">
+          <img src="{{a.logo}}" alt="" width="40" height="40" style="border-radius:9px">
+          <span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><b style="font-size:15px">{{a.n}}</b><span class="mono" style="font-size:11.5px;color:#5e584f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.path}}</span><span style="font-size:12.5px;color:{{a.sc}};font-weight:600">{{a.s}}</span></span>
+          <button class="btn" style="background:{{a.bbg}};color:{{a.bfg}};border-color:{{a.bbg}}">{{a.cta}}</button>
+        </div>
+      </sc-for>
+    </div>
+    <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap;padding:14px 16px;border:1px solid #ebe6de;border-radius:14px;background:#fdfcfa">
+      <span style="font-size:13px;color:#5e584f;flex:1;min-width:260px">Not seeing an agent you installed with nvm or Homebrew? We read your login shell’s PATH. <a href="SettingsDiagnostics.dc.html">See what we found</a>.</span>
+      <button class="btn">Scan again</button>
+    </div>
+    <div style="display:flex;gap:10px;justify-content:flex-end">
+      <button class="btn" style="border-color:transparent;background:transparent;color:#5e584f">Skip for now</button>
+      <a href="NewChat.dc.html" class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">Continue · open a folder</a>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const steps = [['1','Find agents',true,false],['2','Open a folder',false,false],['3','First task',false,true]]
+      .map(([n,t,on,last]) => ({n,t,c: on ? '#24211d' : '#6e675c',w: on ? 600 : 500,bg: on ? '#24211d' : '#f1ede6',fc: on ? '#fbfaf8' : '#5e584f',line: last ? 0 : 1}));
+    const ok = (cta) => ({sc:'#23824f',bbg:'#ffffff',bfg:'#24211d',cta});
+    return { steps, agents: [
+      {n:'Claude Code',logo:'/_blob/7c09f382935a27690f107dc6077706af',path:'~/.local/bin/claude · 2.3.1',s:'Signed in · Claude Max',...ok('Settings')},
+      {n:'Codex',logo:'/_blob/80fa9357fd40044ffbc5da18039deed7',path:'/opt/homebrew/bin/codex · 0.71.0',s:'Not signed in',sc:'#b06a00',bbg:'#24211d',bfg:'#fbfaf8',cta:'Sign in'},
+      {n:'Gemini CLI',logo:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',path:'~/.nvm/versions/node/v22/bin/gemini',s:'Ready · uses Google login',...ok('Settings')},
+      {n:'Kiro',logo:'/_blob/2493bb2c775b85a66291eb2c17e1c49f',path:'kiro-cli not found',s:'Not installed',sc:'#6e675c',bbg:'#ffffff',bfg:'#24211d',cta:'How to install'}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

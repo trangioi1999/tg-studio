@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Context and performance</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Popovers · context window, app performance</span>
+  <div style="display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-top:18px;align-items:start">
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span class="lbl">From the context ring in the composer</span>
+      <div class="pop" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;align-items:baseline;gap:8px"><b style="font-size:14px">Context window</b><span class="mono" style="margin-left:auto;font-size:12.5px">124k / 200k</span></div>
+        <div style="display:flex;height:8px;border-radius:6px;overflow:hidden;background:#f1ede6"><sc-for list="{{ctx}}" as="c" hint-placeholder-count="5"><span style="width:{{c.w}};background:{{c.c}}"></span></sc-for></div>
+        <sc-for list="{{ctx}}" as="c" hint-placeholder-count="5"><div style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:9px;height:9px;border-radius:3px;background:{{c.c}}"></span><span style="flex:1">{{c.n}}</span><span class="mono" style="color:#5e584f">{{c.v}}</span></div></sc-for>
+        <div style="border-top:1px solid #f1ede6;padding-top:10px;display:flex;flex-direction:column;gap:6px">
+          <span class="lbl">Attached this turn</span>
+          <sc-for list="{{files}}" as="f" hint-placeholder-count="3"><div style="display:flex;gap:8px;font-size:12.5px"><span class="mono" style="flex:1">{{f.n}}</span><span class="mono" style="color:#6e675c">{{f.v}}</span></div></sc-for>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center"><span style="font-size:11.5px;color:#6e675c;flex:1">Claude compacts on its own near 95%.</span><button class="btn" style="font-size:12px;padding:4px 10px">Compact now</button></div>
+      </div>
+    </div>
+    <div style="display:flex;flex-direction:column;gap:8px">
+      <span class="lbl">From CPU · RAM in the top bar</span>
+      <div class="pop" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+        <div style="display:flex;gap:16px">
+          <span style="display:flex;flex-direction:column;gap:2px"><span class="lbl">CPU</span><b class="mono" style="font-weight:500;font-size:18px">38%</b></span>
+          <span style="display:flex;flex-direction:column;gap:2px"><span class="lbl">Memory</span><b class="mono" style="font-weight:500;font-size:18px">2.1 GB</b></span>
+          <svg width="110" height="36" viewBox="0 0 110 36" fill="none" aria-hidden="true" style="margin-left:auto"><polyline points="0,28 10,26 20,30 30,18 40,20 50,10 60,14 70,12 80,22 90,15 100,17 110,16" stroke="#c2891c" stroke-width="1.8" stroke-linejoin="round"></polyline></svg>
+        </div>
+        <sc-for list="{{procs}}" as="p" hint-placeholder-count="5">
+          <div style="display:grid;grid-template-columns:18px minmax(0,1fr) 44px 56px;gap:8px;align-items:center;font-size:12.5px"><img src="{{p.logo}}" alt="" width="16" height="16" style="opacity:{{p.op}}"><span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{p.n}}</span><span class="mono" style="text-align:right">{{p.cpu}}</span><span class="mono" style="text-align:right;color:#5e584f">{{p.mem}}</span></div>
+        </sc-for>
+        <div style="display:flex;gap:8px;align-items:center;border-top:1px solid #f1ede6;padding-top:10px"><button class="btn" style="font-size:12px;padding:4px 10px">Close idle sessions</button><a href="Sessions.dc.html" style="margin-left:auto;font-size:12.5px;font-weight:600;text-decoration:none">All sessions →</a></div>
+      </div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    return {
+      ctx:[
+        {n:'System and tools',v:'18k',w:'9%',c:'#8c857a'},
+        {n:'MCP servers',v:'11k',w:'5.5%',c:'#2f6fd0'},
+        {n:'CLAUDE.md and memory',v:'9k',w:'4.5%',c:'#7a5ab8'},
+        {n:'Files and images',v:'22k',w:'11%',c:'#23824f'},
+        {n:'Messages',v:'64k',w:'32%',c:'#c2891c'}
+      ],
+      files:[{n:'ui.service.ts',v:'3.1k'},{n:'agent-window.ts',v:'1.4k'},{n:'delegation.png',v:'1.6k'}],
+      procs:[
+        {logo:L.claude,n:'Claude · Expand button',cpu:'21%',mem:'840 MB',op:1},
+        {logo:L.codex,n:'Codex · tests',cpu:'9%',mem:'410 MB',op:1},
+        {logo:L.gemini,n:'Gemini · warm, idle',cpu:'0.4%',mem:'190 MB',op:1},
+        {logo:L.claude,n:'Terminal · tg-studio',cpu:'0.1%',mem:'12 MB',op:.45},
+        {logo:L.kiro,n:'TG Studio core',cpu:'7%',mem:'620 MB',op:.45}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

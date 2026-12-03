@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Slash commands</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Slash commands · type / in the composer</span>
+  <div style="flex:1"></div>
+  <div class="pop" style="width:480px;margin-left:24px;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;gap:8px;align-items:center;padding:9px 12px;border-bottom:1px solid #ebe6de;font-size:12.5px;color:#5e584f"><img src="{{logo}}" alt="" width="14" height="14">Claude commands and skills<span style="margin-left:auto"><span class="kbd">tab</span> insert</span></div>
+    <div style="padding:6px;display:flex;flex-direction:column">
+      <sc-for list="{{groups}}" as="g" hint-placeholder-count="3">
+        <span class="lbl" style="padding:6px 10px 3px">{{g.t}}</span>
+        <sc-for list="{{g.items}}" as="c" hint-placeholder-count="3">
+          <div style="display:flex;gap:10px;align-items:center;padding:6px 10px;border-radius:8px;background:{{c.bg}}"><b class="mono" style="font-size:12.5px;font-weight:500;min-width:150px">/{{c.n}}</b><span style="font-size:12.5px;color:#5e584f;flex:1;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{c.d}}</span></div>
+        </sc-for>
+      </sc-for>
+    </div>
+  </div>
+  <div style="border:1px solid #e2dcd2;border-radius:16px;background:#ffffff;padding:12px 14px;display:flex;flex-direction:column;gap:10px;box-shadow:0 2px 6px rgba(36,33,29,.06)">
+    <span style="font-size:14.5px">/re<span style="display:inline-block;width:1.5px;height:17px;background:#c2891c;vertical-align:-3px;margin-left:1px"></span></span>
+    <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#5e584f"><span style="display:inline-flex;gap:6px;align-items:center;padding:3px 9px;border:1px solid #ebe6de;border-radius:8px"><img src="{{logo}}" alt="" width="14" height="14">Claude · Opus</span><span style="padding:3px 9px;border:1px solid #ebe6de;border-radius:8px">Ask first</span><span style="margin-left:auto;width:30px;height:30px;border-radius:9px;background:#24211d;display:grid;place-items:center"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#fbfaf8" stroke-width="2" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"></path></svg></span></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const c=(n,d,sel)=>({n,d,bg: sel ? '#f7ecd9' : 'transparent'});
+    return { logo:L.claude, groups:[
+      {t:'Project skills',items:[c('release','Bump version, write the changelog, tag and build',true),c('review-i18n','Find strings outside t()')]},
+      {t:'Your skills',items:[c('review','Review the current diff for bugs'),c('pr-description','Write a PR body from this branch')]},
+      {t:'Built in',items:[c('resume','Pick up an earlier session'),c('compact','Summarize and free up context'),c('reset-plan','Start the plan over')]}
+    ]};
+  }
+}
+</script>
+</body>
+</html>

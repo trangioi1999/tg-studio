@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Pipeline</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="agents" hint-size="100%,56px"></dc-import>
+    <div style="padding:20px 24px;display:flex;flex-direction:column;gap:18px;max-width:1120px;width:100%;box-sizing:border-box">
+      <div style="display:flex;gap:12px;align-items:center;flex-wrap:wrap">
+        <div style="display:flex;flex-direction:column;gap:2px"><span class="lbl">Pipeline · one draft · steps run in order</span><h1 style="margin:0;font-size:20px;font-weight:600">Add CSV export to the Usage page</h1></div>
+        <span style="margin-left:auto;display:flex;gap:8px"><button class="btn">Pause after this step</button><button class="btn" style="color:#a3362a">Stop pipeline</button></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;align-items:stretch">
+        <sc-for list="{{steps}}" as="s" hint-placeholder-count="4">
+          <div style="display:flex;align-items:center;min-width:0">
+            <div style="flex:1;min-width:0;border:1px solid {{s.border}};background:{{s.bg}};border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;min-height:190px;box-sizing:border-box">
+              <div style="display:flex;gap:8px;align-items:center"><span class="mono" style="font-size:11px;color:#6e675c">STEP {{s.n}}</span><span style="margin-left:auto;padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:{{s.sc}};background:{{s.sb}}">{{s.status}}</span></div>
+              <div style="display:flex;gap:10px;align-items:center"><img src="{{s.logo}}" alt="" width="24" height="24" style="border-radius:5px"><b style="font-size:15px">{{s.role}}</b></div>
+              <span style="font-size:13px;color:#5e584f;line-height:1.45">{{s.d}}</span>
+              <span class="mono" style="margin-top:auto;font-size:11.5px;color:#6e675c">{{s.meta}}</span>
+            </div>
+            <span aria-hidden="true" style="width:22px;text-align:center;color:#a39c91;flex:none;opacity:{{s.arrow}}">→</span>
+          </div>
+        </sc-for>
+      </div>
+      <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:16px">
+        <div style="border:1px solid #ebe6de;border-radius:14px;overflow:hidden;background:#ffffff">
+          <div style="display:flex;gap:10px;align-items:center;padding:10px 14px;border-bottom:1px solid #f1ede6"><img src="/_blob/80fa9357fd40044ffbc5da18039deed7" alt="" width="18" height="18" style="border-radius:4px"><b style="font-size:13.5px">Step 2 · Build</b><span style="font-size:12.5px;color:#5e584f">live output</span></div>
+          <div class="mono" style="background:#1b1916;color:#d9d2c6;font-size:12px;line-height:1.75;padding:12px 16px;min-height:230px">› Read docs/plan-csv-export.md (from step 1)<br>› Edit features/usage/usage-report.ts <span style="color:#8fd19e">+48</span><br>› Edit services/usage/report.ts <span style="color:#8fd19e">+31</span><br>› Create shared/utils/csv.ts <span style="color:#8fd19e">+22</span><br><span style="color:#e8c06a">› npm test -- --include src/app/services/usage</span><br><span style="color:#8fd19e">  ✓ 31 tests</span><br>› Edit i18n/en/usage.ts, i18n/vi/usage.ts<br><span style="color:#7e776c">  writing…</span></div>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:12px">
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px;display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Hand-off between steps</span>
+            <span style="font-size:13px;line-height:1.5">Each step gets the previous step’s summary and works in the same draft. The plan from step 1 is saved as <span class="mono" style="font-size:12px">plan-csv-export.md</span>.</span>
+          </div>
+          <div style="border:1px solid #ebe6de;border-radius:14px;background:#ffffff;padding:14px;display:flex;flex-direction:column;gap:8px">
+            <span class="lbl">Draft</span>
+            <span style="font-size:13px">tg/pipeline-csv from <b>main</b> · 5 files · <span class="mono" style="color:#1f6e40">+129</span></span>
+            <div style="display:flex;gap:8px"><button class="btn">Open in Code</button><button class="btn">Apply to folder</button></div>
+          </div>
+          <div style="border:1px dashed #e2dcd2;border-radius:14px;padding:14px;display:flex;gap:10px;align-items:center;font-size:13px;color:#5e584f"><span style="font-size:18px">+</span>Add a step: Docs, Translate, Security review…</div>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const L = {claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d'};
+    const st = {done:['Done','#23824f','#e3f2ea','#ebe6de','#ffffff'],run:['Running','#2f6fd0','#e6eefa','#9dbcec','#f7faff'],wait:['Waiting','#5e584f','#f1ede6','#ebe6de','#fdfcfa']};
+    const s = (n,role,a,state,d,meta,arrow=1) => {const x=st[state];return {n,role,logo:L[a],status:x[0],sc:x[1],sb:x[2],border:x[3],bg:x[4],d,meta,arrow};};
+    return { steps: [
+      s(1,'Plan','claude','done','Read the usage service and write a step-by-step plan.','2:10 · $0.12'),
+      s(2,'Build','codex','run','Implement the plan in the shared draft.','3:48 · running'),
+      s(3,'Review','claude','wait','Review the diff, run the check, fix small issues.','starts after step 2'),
+      s(4,'Translate','gemini','wait','Fill English and Vietnamese keys.','starts after step 3',0)
+    ]};
+  }
+}
+</script>
+</body>
+</html>

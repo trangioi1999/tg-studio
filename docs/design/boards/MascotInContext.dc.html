@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Mascot in context</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.card{border:1px solid #ebe6de;border-radius:16px;background:#ffffff}
+
+.m{display:block;transform-origin:50% 100%;user-select:none}
+.m-breathe{animation:mBreathe 3.2s ease-in-out infinite}
+.m-hop{animation:mHop 1.6s cubic-bezier(.3,.7,.4,1) infinite}
+.m-wave{animation:mWave 1.4s ease-in-out infinite}
+.m-sleep{animation:mSleep 4s ease-in-out infinite}
+.m-shake{animation:mShake 2.4s ease-in-out infinite}
+.m-think{animation:mThink 3s ease-in-out infinite}
+@keyframes mBreathe{0%,100%{transform:scale(1,1)}50%{transform:scale(1.012,1.025)}}
+@keyframes mHop{0%,60%,100%{transform:translateY(0) scale(1,1)}10%{transform:translateY(0) scale(1.04,.95)}25%{transform:translateY(-9%) scale(.98,1.03)}42%{transform:translateY(0) scale(1.03,.97)}}
+@keyframes mWave{0%,100%{transform:rotate(0)}25%{transform:rotate(-3deg)}75%{transform:rotate(3deg)}}
+@keyframes mSleep{0%,100%{transform:scale(1,1)}50%{transform:scale(1.02,1.04)}}
+@keyframes mShake{0%,30%,100%{transform:translateX(0)}5%,15%,25%{transform:translateX(-3%)}10%,20%{transform:translateX(3%)}}
+@keyframes mThink{0%,100%{transform:rotate(0)}50%{transform:rotate(-2.5deg)}}
+.fx{position:absolute;pointer-events:none}
+.zz{font:700 18px Figtree,sans-serif;color:#7d86c9;animation:zz 3s ease-in infinite;opacity:0}
+.zz:nth-child(2){animation-delay:1s}.zz:nth-child(3){animation-delay:2s}
+@keyframes zz{0%{opacity:0;transform:translate(0,0) scale(.7)}20%{opacity:1}100%{opacity:0;transform:translate(14px,-34px) scale(1.15)}}
+.heart{animation:heart 2.2s ease-out infinite}
+@keyframes heart{0%,20%{opacity:0;transform:translateY(6px) scale(.4)}35%{opacity:1;transform:translateY(0) scale(1.15)}50%{transform:scale(1)}85%{opacity:1}100%{opacity:0;transform:translateY(-14px)}}
+.spark{animation:spark 1.4s ease-in-out infinite}
+@keyframes spark{0%,100%{opacity:.25;transform:scale(.8) rotate(0)}50%{opacity:1;transform:scale(1.1) rotate(8deg)}}
+.dots span{display:inline-block;width:7px;height:7px;border-radius:50%;background:#2f6fd0;margin:0 2px;animation:dot 1.2s ease-in-out infinite}
+.dots span:nth-child(2){animation-delay:.15s}.dots span:nth-child(3){animation-delay:.3s}
+@keyframes dot{0%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-6px);opacity:1}}
+.ring{position:absolute;inset:-4px;border-radius:50%;border:2px solid #b06a00;animation:ring 1.6s ease-out infinite}
+@keyframes ring{0%{transform:scale(.9);opacity:.9}100%{transform:scale(1.35);opacity:0}}
+.badge{position:absolute;right:-1px;bottom:-1px;border-radius:50%;border:2px solid #fff}
+.need{border:1.5px dashed #d8cfc2;border-radius:14px;background:repeating-linear-gradient(135deg,#fbfaf8 0 10px,#f6f2ec 10px 20px)}
+@media (prefers-reduced-motion:reduce){.m,.zz,.heart,.spark,.dots span,.ring{animation:none!important}}
+
+.m-type{animation:mType .5s ease-in-out infinite}
+@keyframes mType{0%,100%{transform:translateY(0)}50%{transform:translateY(1.5%)}}
+.code{font:600 13px "JetBrains Mono",monospace;color:#2f6fd0;opacity:0;animation:code 2.4s ease-out infinite}
+.code.c2{animation-delay:.8s;color:#23824f}.code.c3{animation-delay:1.6s;color:#c2891c}
+@keyframes code{0%{opacity:0;transform:translateY(8px)}25%{opacity:1}100%{opacity:0;transform:translateY(-22px)}}
+.scr{animation:scr 1.8s ease-in-out infinite}
+@keyframes scr{0%,100%{opacity:.6}50%{opacity:1}}
+.bub{transform-origin:10% 90%;animation:bub 3s cubic-bezier(.2,.8,.2,1) infinite}
+@keyframes bub{0%{opacity:0;transform:scale(.6)}15%,85%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.95)}}
+.td{animation:td 1.2s ease-in-out infinite}.td.t2{animation-delay:.15s}.td.t3{animation-delay:.3s}
+@keyframes td{0%,100%{opacity:.3}40%{opacity:1}}
+.alert{transform-origin:50% 100%;animation:alert 2.4s cubic-bezier(.3,1.6,.5,1) infinite}
+@keyframes alert{0%,8%{transform:scale(0)}20%,100%{transform:scale(1)}}
+.drop{animation:drop 2.4s ease-in infinite}
+@keyframes drop{0%,20%{opacity:0;transform:translateY(-4px)}35%{opacity:1}100%{opacity:0;transform:translateY(10px)}}
+@media (prefers-reduced-motion:reduce){.code,.scr,.bub,.td,.alert,.drop{animation:none!important;opacity:1}}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:940px;box-sizing:border-box;padding:40px 56px;display:flex;flex-direction:column;gap:20px">
+  <div style="display:flex;align-items:baseline;gap:14px"><span class="lbl">Mascot in context</span><span style="font-size:13.5px;color:#5e584f">Where Tegi appears. Everywhere else the agents’ own logos speak.</span></div>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px">
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:radial-gradient(300px 200px at 50% 40%,#fff1e2,#fbfaf8 70%);display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center"><span style="position:relative;display:inline-block;height:120px"><img class="m m-breathe" src="mascot/hero.webp" alt="Tegi the cat" style="height:120px;width:auto"></span><b style="font-size:20px">What should we build?</b><span style="font-size:13px;color:#5e584f">tg-studio · main</span><div style="width:85%;border:1px solid #e2dcd2;border-radius:12px;background:#fff;padding:10px 12px;font-size:13px;color:#a69d8f;text-align:left">Describe a task…</div></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">New chat</b><span style="font-size:12.5px;color:#5e584f">Empty state of the chat view · idle, 120 px</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:#fbfaf8;display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:flex;flex-direction:column;gap:14px;max-width:340px;margin:0 auto"><div style="display:flex;gap:10px;align-items:center"><img src="/_blob/7c09f382935a27690f107dc6077706af" alt="" width="22" height="22"><b style="font-size:13px">Claude</b><span class="mono" style="font-size:11px;color:#6e675c">Opus 4.5</span></div><div style="display:flex;gap:12px;align-items:center;padding:10px 12px;border-radius:12px;background:#fff;border:1px solid #ebe6de"><span style="position:relative;display:inline-block;width:40px;height:40px;flex:none"><img src="mascot/head.webp" alt="Tegi" width="40" height="40" style="display:block;border-radius:50%"><span class="badge" style="width:10px;height:10px;background:#2f6fd0"></span></span><span style="display:flex;flex-direction:column;gap:4px"><b style="font-size:13px">Reading the project</b><span class="dots"><span></span><span></span><span></span></span></span></div><span style="font-size:11.5px;color:#6e675c">Head avatar until the first token arrives. Bigger slots use the Thinking pose.</span></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">Waiting for the first token</b><span style="font-size:12.5px;color:#5e584f">Reply slot · head avatar with a blue dot</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:#fbfaf8;display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:flex;gap:12px;align-items:center;padding:12px;border-radius:14px;background:rgba(251,250,248,.95);border:1px solid #e2dcd2;box-shadow:0 10px 28px rgba(36,33,29,.14);max-width:360px;margin:0 auto"><span style="position:relative;display:inline-block;width:44px;height:44px;flex:none"><span class="ring"></span><img src="mascot/head.webp" alt="Tegi" width="44" height="44" style="display:block;border-radius:50%"><span class="badge" style="width:11px;height:11px;background:#b06a00"></span></span><span style="flex:1;display:flex;flex-direction:column;gap:2px"><b style="font-size:13.5px">Claude needs you</b><span style="font-size:12px;color:#5e584f">Run npm test in tg-studio</span></span><span style="font-size:11px;color:#6e675c">now</span></div><div style="display:flex;justify-content:center;margin-top:14px"><span style="position:relative;display:inline-block;height:110px"><img class="m m-wave" src="mascot/wave.webp" alt="Tegi the cat" style="height:110px;width:auto"><svg class="fx spark" style="right:2%;top:2%" width="30" height="30" viewBox="0 0 30 30"><path d="M8 3 11 11M18 2l-1 9M26 9l-8 5" stroke="#f2b51c" stroke-width="3.4" stroke-linecap="round"/></svg></span></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">Needs you</b><span style="font-size:12.5px;color:#5e584f">Toast with amber ring · wave pose in the approval card</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:radial-gradient(300px 200px at 50% 40%,#e8f5ec,#fbfaf8 70%);display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center"><span style="position:relative;display:inline-block;height:118px"><img class="m m-breathe" src="mascot/love.webp" alt="Tegi the cat" style="height:118px;width:auto"><svg class="fx heart" style="right:6%;top:4%" width="26" height="24" viewBox="0 0 24 22"><path d="M12 21 2.6 11.6A5.5 5.5 0 0 1 12 4a5.5 5.5 0 0 1 9.4 7.6Z" fill="#f2665a"/></svg></span><b style="font-size:16px">All agents are done</b><span style="font-size:13px;color:#5e584f">3 chats finished · 9 files ready to review</span><span style="font-size:12.5px;padding:5px 12px;border-radius:8px;background:#24211d;color:#fbfaf8">Review changes</span></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">Everything finished</b><span style="font-size:12.5px;color:#5e584f">Agents board, all runs done · heart pops</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:#fbfaf8;display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:flex;flex-direction:column;align-items:center;gap:8px;text-align:center"><span style="position:relative;display:inline-block;height:84px"><img class="m m-sleep" src="mascot/sleep.webp" alt="Tegi the cat" style="height:84px;width:auto"><span class="fx" style="right:8%;top:2%;display:flex;flex-direction:column"><span class="zz">z</span><span class="zz" style="font-size:14px">z</span><span class="zz" style="font-size:11px">z</span></span></span><b style="font-size:16px">5 sessions are idle</b><span style="font-size:13px;color:#5e584f">Nobody has chatted for 18 min · they close in 12 min</span><span style="display:flex;gap:8px"><span style="font-size:12.5px;padding:5px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#fff">Show sessions</span><span style="font-size:12.5px;padding:5px 12px;border-radius:8px;background:#24211d;color:#fbfaf8">Close idle now</span></span></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">Idle sessions</b><span style="font-size:12.5px;color:#5e584f">Sessions drawer and banner · asleep, zz</span></div></div>
+    <div class="card" style="display:flex;flex-direction:column;overflow:hidden"><div style="flex:1;min-height:290px;background:#fbfaf8;display:flex;flex-direction:column;justify-content:center;padding:20px;position:relative"><div style="display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center"><div style="display:flex;flex-direction:column;gap:10px;align-items:center"><div style="width:104px;height:104px;border-radius:24px;background:linear-gradient(160deg,#fdeed8,#f6cf9c);box-shadow:0 8px 20px rgba(36,33,29,.18);display:grid;place-items:end center;overflow:hidden"><img src="mascot/hero.webp" alt="" style="height:118px;margin-bottom:-14px"></div><span class="mono" style="font-size:11px;color:#6e675c">app icon idea</span></div><div style="display:flex;flex-direction:column;gap:10px"><div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#f6f4f0;border:1px solid #ebe6de"><span style="position:relative;display:inline-block;width:28px;height:28px;flex:none"><img src="mascot/head.webp" alt="Tegi" width="28" height="28" style="display:block;border-radius:50%"></span><span style="font-size:12.5px;color:#5e584f">Sidebar footer, nothing running</span></div><div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#f6f4f0;border:1px solid #ebe6de"><span style="position:relative;display:inline-block;width:28px;height:28px;flex:none"><img src="mascot/head.webp" alt="Tegi" width="28" height="28" style="display:block;border-radius:50%"><span class="badge" style="width:7px;height:7px;background:#2f6fd0"></span></span><span style="font-size:12.5px;color:#5e584f">2 agents working</span></div><div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:10px;background:#1e1c19;border:1px solid #2c2925;color:#ece7df"><span style="position:relative;display:inline-block;width:28px;height:28px;flex:none"><img src="mascot/head.webp" alt="Tegi" width="28" height="28" style="display:block;border-radius:50%"><span class="badge" style="width:7px;height:7px;background:#b06a00"></span></span><span style="font-size:12.5px">Dark theme, needs you</span></div></div></div></div><div style="padding:12px 14px;border-top:1px solid #ebe6de;display:flex;flex-direction:column;gap:2px"><b style="font-size:14px">Small and static</b><span style="font-size:12.5px;color:#5e584f">App icon, sidebar footer, dark theme · 28 px head</span></div></div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":940}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

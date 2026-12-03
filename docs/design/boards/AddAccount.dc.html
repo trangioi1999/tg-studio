@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Add account</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Add account · 3 steps</span>
+  <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-top:18px;flex:1">
+    <div class="pop" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <span class="lbl" style="color:#8a5d08">Step 1 of 3 · Choose</span>
+      <b style="font-size:15px">Add an account</b>
+      <sc-for list="{{kinds}}" as="k" hint-placeholder-count="4"><div style="display:flex;gap:9px;align-items:flex-start;padding:9px;border-radius:9px;border:1px solid {{k.br}};background:{{k.bg}}"><img src="{{k.logo}}" alt="" width="18" height="18" style="margin-top:1px"><span style="display:flex;flex-direction:column;gap:2px"><b style="font-size:13px;font-weight:600">{{k.n}}</b><span style="font-size:11.5px;color:#5e584f;line-height:1.4">{{k.s}}</span></span></div></sc-for>
+      <div style="display:flex;gap:8px;margin-top:auto"><button class="btn">Cancel</button><button class="btn pri" style="margin-left:auto">Continue</button></div>
+    </div>
+    <div class="pop" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <span class="lbl" style="color:#8a5d08">Step 2 of 3 · Connect</span>
+      <b style="font-size:15px">Sign in to Claude</b>
+      <span style="font-size:12.5px;color:#5e584f;line-height:1.5">A terminal runs <span class="mono" style="font-size:11.5px">claude auth login</span>. Finish in the browser that opens.</span>
+      <div style="background:#1f1d1a;border-radius:9px;padding:10px;display:flex;flex-direction:column;gap:3px">
+        <span class="mono" style="font-size:11px;color:#cfc8bc">$ claude auth login</span>
+        <span class="mono" style="font-size:11px;color:#cfc8bc">Opening browser…</span>
+        <span class="mono" style="font-size:11px;color:#e8a95b">Waiting for sign-in</span>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;font-size:12.5px;color:#2f6fd0"><span style="width:12px;height:12px;border-radius:50%;border:2px solid #cfdcf3;border-top-color:#2f6fd0"></span>Checking every 2 s</div>
+      <div style="display:flex;gap:8px;margin-top:auto"><button class="btn">Back</button><button class="btn" style="margin-left:auto;color:#6e675c" disabled>Continue</button></div>
+    </div>
+    <div class="pop" style="padding:14px;display:flex;flex-direction:column;gap:10px">
+      <span class="lbl" style="color:#8a5d08">Step 3 of 3 · Name</span>
+      <b style="font-size:15px">Signed in</b>
+      <div style="display:flex;gap:8px;align-items:center;padding:9px;border-radius:9px;background:#e3f2ea;font-size:12.5px;color:#1f6e40"><span>✓</span><span>work@acme.dev · Claude Team</span></div>
+      <div style="display:flex;flex-direction:column;gap:4px"><label for="nm" class="lbl">Account name</label><input id="nm" class="in" value="Acme work"></div>
+      <label style="display:flex;gap:8px;align-items:center;font-size:12.5px"><span style="width:16px;height:16px;border-radius:4px;background:#c2891c;color:#ffffff;font-size:11px;display:grid;place-items:center">✓</span>Use for new chats</label>
+      <div style="display:flex;gap:8px;margin-top:auto"><button class="btn">Back</button><button class="btn pri" style="margin-left:auto">Add account</button></div>
+    </div>
+  </div>
+  <span style="font-size:12px;color:#6e675c">Closing before sign-in finishes removes the half-made account. API key asks for the key in step 2 instead. Gateways and proxies live in Settings › Proxies.</span>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const k=(n,s,logo,on)=>({n,s,logo,br: on ? '#c2891c' : '#ebe6de',bg: on ? '#fbf1dc' : '#ffffff'});
+    return { kinds:[
+      k('Claude subscription','Pro, Max or Team sign-in',L.claude,true),
+      k('ChatGPT for Codex','Plus, Pro or Business sign-in',L.codex),
+      k('API key','Pay as you go, key kept in Keychain',L.claude)
+    ]};
+  }
+}
+</script>
+</body>
+</html>

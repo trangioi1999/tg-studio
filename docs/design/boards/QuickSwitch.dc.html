@@ -1,0 +1,54 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Quick switch</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Quick switch · click your name at the bottom of the sidebar</span>
+  <div style="flex:1"></div>
+  <div class="pop" style="width:330px;padding:6px;display:flex;flex-direction:column;gap:1px;margin-left:8px">
+    <span class="lbl" style="padding:6px 10px 3px">Accounts · one per agent</span>
+    <sc-for list="{{accts}}" as="a" hint-placeholder-count="4"><div role="radio" aria-checked="{{a.on}}" style="display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:{{a.bg}}"><span style="width:16px;height:16px;border-radius:50%;border:2px solid {{a.rc}};display:grid;place-items:center;box-sizing:border-box;flex:none"><span style="width:6px;height:6px;border-radius:50%;background:{{a.dot}}"></span></span><img src="{{a.logo}}" alt="" width="16" height="16"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">{{a.n}}</span><span style="font-size:11.5px;color:#6e675c">{{a.s}}</span></span></div></sc-for>
+    <span class="lbl" style="padding:8px 10px 3px;border-top:1px solid #f1ede6;margin-top:4px">Proxy</span>
+    <sc-for list="{{proxies}}" as="a" hint-placeholder-count="3"><div role="radio" aria-checked="{{a.on}}" style="display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:{{a.bg}}"><span style="width:16px;height:16px;border-radius:50%;border:2px solid {{a.rc}};display:grid;place-items:center;box-sizing:border-box;flex:none"><span style="width:6px;height:6px;border-radius:50%;background:{{a.dot}}"></span></span><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13px;font-weight:600">{{a.n}}</span><span class="mono" style="font-size:11px;color:#6e675c">{{a.s}}</span></span></div></sc-for>
+    <div style="display:flex;gap:12px;padding:8px 10px;border-top:1px solid #f1ede6;margin-top:4px;font-size:12.5px"><a href="SettingsAccounts.dc.html" style="text-decoration:none;font-weight:600">Accounts…</a><a href="SettingsProxies.dc.html" style="text-decoration:none;font-weight:600">Proxies…</a></div>
+  </div>
+  <div style="width:260px;display:flex;align-items:center;gap:10px;padding:10px;border-radius:10px;background:#f6f4f0;border:1px solid #ebe6de;margin-left:8px">
+    <span style="width:34px;height:34px;border-radius:50%;background:#24211d;color:#f6f4f0;display:grid;place-items:center;font-weight:700">G</span>
+    <span style="flex:1;display:flex;flex-direction:column"><b style="font-size:14px">Gioi</b><span style="font-size:12px;color:#5e584f">Personal · cc-gateway</span></span>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const r=(n,s,on,logo)=>({n,s,logo,on: on ? 'true' : 'false',bg: on ? '#f7ecd9' : 'transparent',rc: on ? '#c2891c' : '#d6cfc4',dot: on ? '#c2891c' : 'transparent'});
+    return {
+      accts:[r('Claude · Personal','Max 20x',true,L.claude),r('Claude · API key','Anthropic API',false,L.claude),r('Codex · Personal','ChatGPT Pro',true,L.codex),r('Codex · Client project','signed out',false,L.codex)],
+      proxies:[r('Direct','no proxy',false),r('cc-gateway','gateway · Claude',true),r('Office proxy','proxy.corp.local:3128',false),r('Home SOCKS','socks5://127.0.0.1:1080',false)]
+    };
+  }
+}
+</script>
+</body>
+</html>

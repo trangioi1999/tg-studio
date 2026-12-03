@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Search chats</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#e9e7e3}
+a{color:#8a5d08}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center}
+.pri{background:#24211d;color:#fbfaf8;border-color:#24211d}
+.dng{background:#c2402f;color:#ffffff;border-color:#c2402f}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+.kbd{font-family:"JetBrains Mono",ui-monospace,monospace;font-size:11px;padding:1px 6px;border:1px solid #e2dcd2;border-bottom-width:2px;border-radius:5px;background:#ffffff;color:#5e584f}
+.pop{background:#ffffff;border:1px solid #e2dcd2;border-radius:14px;box-shadow:0 18px 48px rgba(36,33,29,.18),0 2px 6px rgba(36,33,29,.08)}
+.in{font:inherit;font-size:13.5px;border:1px solid #e2dcd2;border-radius:8px;padding:8px 10px;background:#ffffff;color:#24211d;width:100%;box-sizing:border-box}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;width:720px;height:560px;box-sizing:border-box;padding:24px;background:repeating-linear-gradient(0deg,rgba(36,33,29,.035) 0 1px,transparent 1px 28px),#ece9e4;position:relative;overflow:hidden;display:flex;flex-direction:column;gap:14px">
+  <span class="lbl" style="position:absolute;top:10px;left:14px">Search · ⌘K</span>
+  <div class="pop" style="margin:34px auto 0;width:620px;display:flex;flex-direction:column;overflow:hidden">
+    <div style="display:flex;gap:10px;align-items:center;padding:12px 14px;border-bottom:1px solid #ebe6de"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#6e675c" stroke-width="1.8" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg><span style="font-size:15px;flex:1">token refresh</span><span style="display:flex;gap:2px;background:#f1ede6;padding:2px;border-radius:7px;font-size:12px"><span style="padding:2px 8px;background:#ffffff;border-radius:5px;font-weight:600">All</span><span style="padding:2px 8px;color:#5e584f">Chats</span><span style="padding:2px 8px;color:#5e584f">Messages</span><span style="padding:2px 8px;color:#5e584f">Actions</span></span></div>
+    <div style="padding:8px 6px;display:flex;flex-direction:column;gap:2px">
+      <span class="lbl" style="padding:4px 10px">Chats</span>
+      <sc-for list="{{chats}}" as="c" hint-placeholder-count="3">
+        <div style="display:flex;gap:10px;align-items:center;padding:7px 10px;border-radius:8px;background:{{c.bg}}"><img src="{{c.logo}}" alt="" width="18" height="18"><span style="flex:1;min-width:0;display:flex;flex-direction:column"><span style="font-size:13.5px">{{c.t}}</span><span style="font-size:11.5px;color:#6e675c">{{c.s}}</span></span><span style="width:7px;height:7px;border-radius:50%;background:{{c.dot}}"></span></div>
+      </sc-for>
+      <span class="lbl" style="padding:8px 10px 4px">In messages</span>
+      <sc-for list="{{msgs}}" as="m" hint-placeholder-count="2">
+        <div style="display:flex;gap:10px;align-items:flex-start;padding:7px 10px;border-radius:8px"><img src="{{m.logo}}" alt="" width="18" height="18" style="margin-top:2px"><span style="flex:1;min-width:0;display:flex;flex-direction:column;gap:2px"><span style="font-size:13px;color:#5e584f;line-height:1.45">…{{m.a}}<mark style="background:#fbe3b0;color:#24211d;border-radius:3px;padding:0 2px">{{m.hit}}</mark>{{m.b}}…</span><span style="font-size:11.5px;color:#6e675c">{{m.where}}</span></span></div>
+      </sc-for>
+      <span class="lbl" style="padding:8px 10px 4px">Actions</span>
+      <div style="display:flex;gap:10px;align-items:center;padding:7px 10px;font-size:13.5px"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#5e584f" stroke-width="1.8" aria-hidden="true"><path d="M12 5v14M5 12h14"></path></svg><span style="flex:1">New chat about “token refresh”</span><span class="kbd">⌘N</span></div>
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":720,"height":560}}'>
+class Component extends DCLogic {
+  renderVals() {
+const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    return {
+      chats:[
+        {logo:L.codex,t:'Add retry to token refresh',s:'tg-studio · delegated from “Fix login redirect loop”',dot:'#2f6fd0',bg:'#f7ecd9'},
+        {logo:L.claude,t:'Token refresh races on wake',s:'tg-studio · 2 days ago',dot:'#23824f',bg:'transparent'},
+        {logo:L.gemini,t:'Explain refresh token rotation',s:'docs-site · last week',dot:'#23824f',bg:'transparent'}
+      ],
+      msgs:[
+        {logo:L.claude,a:'the loop happens because ',hit:'token refresh',b:' runs before the cookie is written',where:'Fix login redirect loop · today 11:42'},
+        {logo:L.kiro,a:'I added a mutex around ',hit:'token refresh',b:' so only one request',where:'Kiro fix for session expiry · Nov 28'}
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>

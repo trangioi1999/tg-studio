@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Settings accounts</title>
+<script src="./support.js"></script>
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700&amp;family=JetBrains+Mono:wght@400;500&amp;display=swap">
+<style>
+body{margin:0;background:#fbfaf8}
+a{color:#8a5d08}a:hover{color:#6b4806}
+.mono{font-family:"JetBrains Mono",ui-monospace,monospace}
+.btn{font:inherit;font-size:13px;font-weight:500;padding:6px 12px;border-radius:8px;border:1px solid #e2dcd2;background:#ffffff;color:#24211d;display:inline-flex;gap:6px;align-items:center;text-decoration:none}
+.lbl{font-size:11px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:#6e675c}
+</style>
+</helmet>
+<div style="font-family:Figtree,system-ui,sans-serif;color:#24211d;background:#fbfaf8;width:100%;min-height:900px;display:flex;flex-wrap:wrap">
+  <div style="flex:0 1 260px;min-width:0"><dc-import name="Sidebar" active-nav="settings" active-thread="" hint-size="260px,900px"></dc-import></div>
+  <main style="flex:999 1 560px;min-width:0;display:flex;flex-direction:column">
+    <dc-import name="TopBar" view="" hint-size="100%,56px"></dc-import>
+    <div style="padding:28px 32px;max-width:1080px;width:100%;box-sizing:border-box;margin:0 auto;display:flex;flex-direction:column;gap:18px">
+      <div style="display:flex;flex-direction:column;gap:4px"><h1 style="margin:0;font-size:22px;font-weight:600">Settings</h1><p style="margin:0;color:#5e584f;font-size:14px">Agents, accounts, network and diagnostics.</p></div>
+      <div role="tablist" style="display:flex;gap:4px;border-bottom:1px solid #ebe6de;flex-wrap:wrap">
+        <sc-for list="{{tabs}}" as="t" hint-placeholder-count="9"><a href="{{t.href}}" role="tab" style="padding:8px 12px;font-size:14px;text-decoration:none;border-bottom:2px solid {{t.b}};color:{{t.c}};font-weight:{{t.w}}">{{t.n}}</a></sc-for>
+      </div>
+      <div style="display:flex;gap:12px;align-items:center"><span style="font-size:14px;color:#5e584f;flex:1">Logins on this machine. Each agent uses the account marked <b style="color:#24211d">In use</b>.</span><a href="AddAccount.dc.html" class="btn" style="background:#24211d;color:#fbfaf8;border-color:#24211d">+ Add account</a></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap">
+        <sc-for list="{{filters}}" as="f" hint-placeholder-count="5"><span style="display:inline-flex;gap:7px;align-items:center;padding:5px 11px;border-radius:9px;font-size:13px;border:1px solid {{f.b}};background:{{f.bg}};font-weight:{{f.w}}"><sc-if value="{{f.logo}}" hint-placeholder-val="{{ true }}"><img src="{{f.logo}}" alt="" width="15" height="15"></sc-if>{{f.n}}<span style="color:#6e675c;font-weight:400">{{f.c}}</span></span></sc-for>
+        <span style="margin-left:auto;font-size:12.5px;color:#6e675c;align-self:center">Limits updated 40 s ago · <a href="#" style="text-decoration:none;font-weight:600">Refresh</a></span>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px">
+        <sc-for list="{{cards}}" as="a" hint-placeholder-count="6">
+          <div style="border:1px solid {{a.border}};border-radius:14px;background:#ffffff;padding:14px;display:flex;flex-direction:column;gap:11px">
+            <div style="display:flex;gap:10px;align-items:center">
+              <img src="{{a.logo}}" alt="{{a.agent}}" width="26" height="26">
+              <span style="flex:1;min-width:0;display:flex;flex-direction:column"><b style="font-size:14.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.n}}</b><span style="font-size:12px;color:#6e675c">{{a.agent}} · {{a.plan}}</span></span>
+              <span style="padding:2px 9px;border-radius:999px;font-size:11.5px;font-weight:600;color:{{a.sc}};background:{{a.sb}};white-space:nowrap">{{a.st}}</span>
+            </div>
+            <span class="mono" style="font-size:12px;color:#5e584f;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">{{a.mail}}</span>
+            <div style="display:flex;flex-direction:column;gap:9px;padding:10px;border-radius:10px;background:#fdfcfa;border:1px solid #f1ede6;flex:1">
+              <sc-for list="{{a.win}}" as="w" hint-placeholder-count="2">
+                <div style="display:flex;flex-direction:column;gap:4px">
+                  <div style="display:flex;gap:8px;align-items:baseline;font-size:12.5px"><span>{{w.t}}</span><b class="mono" style="font-weight:500;margin-left:auto">{{w.v}}</b></div>
+                  <div style="height:6px;background:#efeae2;border-radius:6px;overflow:hidden"><span style="display:block;height:100%;width:{{w.pct}};background:{{w.c}};border-radius:6px"></span></div>
+                  <span style="font-size:11.5px;color:#6e675c">{{w.r}}</span>
+                </div>
+              </sc-for>
+            </div>
+            <div style="display:flex;gap:6px"><button class="btn" style="font-size:12.5px;padding:5px 11px;{{a.ctaStyle}}">{{a.cta}}</button><button class="btn" style="font-size:12.5px;padding:5px 11px">{{a.cta2}}</button><button class="btn" aria-label="More" style="margin-left:auto;font-size:12.5px;padding:5px 9px">⋯</button></div>
+          </div>
+        </sc-for>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const T = [['Agents','Settings.dc.html'],['Accounts','SettingsAccounts.dc.html'],['Proxies','SettingsProxies.dc.html'],['Connections','Connections.dc.html'],['Network','SettingsNetwork.dc.html'],['Budget & pricing','SettingsBudget.dc.html'],['General','SettingsGeneral.dc.html'],['Diagnostics','SettingsDiagnostics.dc.html'],['About','SettingsAbout.dc.html']];
+    const tabs = T.map(([n,href]) => ({n,href,b: href==='SettingsAccounts.dc.html' ? '#c2891c' : 'transparent',c: href==='SettingsAccounts.dc.html' ? '#24211d' : '#5e584f',w: href==='SettingsAccounts.dc.html' ? 600 : 500}));
+    const L={claude:'/_blob/7c09f382935a27690f107dc6077706af',codex:'/_blob/80fa9357fd40044ffbc5da18039deed7',gemini:'/_blob/41aaad8021cfbae66426cca8d8c7f47d',kiro:'/_blob/2493bb2c775b85a66291eb2c17e1c49f'};
+    const col=p=> p>=80 ? '#c2402f' : p>=60 ? '#b06a00' : '#23824f';
+    const w=(t,p,v,r)=>({t,pct:p+'%',c:col(p),v,r});
+    const S={use:['In use','#8a5d08','#fbf1dc'],ready:['Not in use','#5e584f','#f1ede6'],out:['Signed out','#b06a00','#fbefdc']};
+    const card=(agent,n,plan,mail,s,win)=>({agent,logo:L[agent.toLowerCase()],n,plan,mail,st:S[s][0],sc:S[s][1],sb:S[s][2],win,
+      border: s==='use' ? '#c2891c' : '#ebe6de',
+      cta: s==='use' ? '✓ In use' : s==='out' ? 'Sign in' : 'Use for '+agent,
+      ctaStyle: s==='use' ? 'color:#6e675c' : 'background:#24211d;color:#fbfaf8;border-color:#24211d',
+      cta2: s==='out' ? 'Remove' : 'Sign out'});
+    const fl=(n,c,logo,on)=>({n,c,logo,b: on ? '#c2891c' : '#ebe6de',bg: on ? '#fbf1dc' : '#ffffff',w: on ? 600 : 500});
+    return { tabs,
+      filters:[fl('All','6','',true),fl('Claude','2',L.claude),fl('Codex','2',L.codex),fl('Gemini','1',L.gemini),fl('Kiro','1',L.kiro)],
+      cards:[
+        card('Claude','Personal','Max 20x','gioi@example.com','use',[w('Session · 5 h',64,'64%','Resets 3:40 PM'),w('Week',38,'38%','Resets Mon 9:00 AM')]),
+        card('Claude','Work','Team','gioi@acme.dev','ready',[w('Session · 5 h',0,'0%','Not started'),w('Week',12,'12%','Resets Thu 6:00 PM')]),
+        card('Codex','Personal','ChatGPT Pro','gioi@example.com','use',[w('Session · 5 h',22,'22%','Resets 2:15 PM'),w('Week',81,'81%','Resets Fri 11:00 PM')]),
+        card('Codex','Client project','ChatGPT Business','dev@client.io','out',[w('Session · 5 h',0,'—','Sign in to see limits'),w('Week',0,'—','')]),
+        card('Gemini','Google account','Free tier','gioi@example.com','use',[w('Daily requests',0,'—','Gemini CLI doesn’t report limits')]),
+        card('Kiro','Builder ID','Pro+','gioi@example.com','use',[w('Monthly credits',17,'334 / 2,000','Resets Jan 1'),w('Bonus credits',50,'250 / 500','Expires Dec 31')])
+      ]
+    };
+  }
+}
+</script>
+</body>
+</html>
