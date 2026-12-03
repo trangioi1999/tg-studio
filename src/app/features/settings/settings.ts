@@ -13,7 +13,9 @@ import { ResourceMeter } from '../../layout/resource-meter';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { AgentsService } from '../../services/agents/agents.service';
 import { I18nService, type LangPref } from '../../services/app/i18n.service';
-import { KEYS } from '../../shared/utils/keys';
+import { IS_MAC } from '../../shared/utils/keys';
+
+const MOD = IS_MAC ? '⌘' : 'Ctrl';
 import { t, type I18nKey } from '../../i18n/translate';
 
 interface TabDef { id: SettingsTab; label: I18nKey }
@@ -39,62 +41,43 @@ interface TabDef { id: SettingsTab; label: I18nKey }
       <div class="st-panel" id="set-panel" role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
         @switch (ui.settingsTab()) {
           @case ('general') {
-            <section class="st-group">
-              <h3>{{ t('settings.langTitle') }}</h3>
-              <div class="st-box">
-                <div class="st-row">
-                  <div class="st-row-text"><h4>{{ t('settings.langUi') }}</h4><p>{{ t('settings.langLead') }}</p></div>
-                  <div class="st-seg" role="group" [attr.aria-label]="t('settings.langTitle')">
-                    @for (option of langs; track option.id) {
-                      <button type="button" [attr.aria-pressed]="i18n.pref() === option.id" (click)="i18n.pref.set(option.id)">{{ t(option.label) }}</button>
-                    }
+            <div class="gn-grid">
+              <div class="gn-col">
+                <div class="st-box gn-card gn-rows">
+                  <div class="gn-row">
+                    <span class="gn-text"><b>{{ t('settings.langTitle') }}</b><span>{{ t('settings.langLead') }}</span></span>
+                    <div class="st-seg" role="group" [attr.aria-label]="t('settings.langTitle')">
+                      @for (option of langs; track option.id) {
+                        <button type="button" [attr.aria-pressed]="i18n.pref() === option.id" (click)="i18n.pref.set(option.id)">{{ t(option.label) }}</button>
+                      }
+                    </div>
+                  </div>
+                  <div class="gn-row">
+                    <span class="gn-text"><b>{{ t('settings.mode') }}</b><span>{{ t('settings.modeLead') }}</span></span>
+                    <div class="st-seg" role="group" [attr.aria-label]="t('settings.mode')">
+                      @for (option of modes; track option.id) {
+                        <button type="button" [attr.aria-pressed]="theme.mode() === option.id" (click)="theme.mode.set(option.id)">{{ t(option.label) }}</button>
+                      }
+                    </div>
+                  </div>
+                  <div class="gn-row">
+                    <span class="gn-text"><b>{{ t('settings.textSize') }}</b><span>{{ t('settings.textSizeLead') }}</span></span>
+                    <div class="st-seg" role="group" [attr.aria-label]="t('settings.textSize')">
+                      @for (option of sizes; track option.id) {
+                        <button type="button" [attr.aria-pressed]="theme.textSize() === option.id" (click)="theme.textSize.set(option.id)">{{ t(option.label) }}</button>
+                      }
+                    </div>
                   </div>
                 </div>
+                <tg-backdrop-settings />
               </div>
-            </section>
-            <section class="st-group">
-              <h3>{{ t('settings.colorGroup') }}</h3>
-              <div class="st-box">
-                <div class="st-row">
-                  <div class="st-row-text"><h4>{{ t('settings.mode') }}</h4><p>{{ t('settings.modeLead') }}</p></div>
-                  <div class="st-seg" role="group" [attr.aria-label]="t('settings.mode')">
-                    @for (option of modes; track option.id) {
-                      <button type="button" [attr.aria-pressed]="theme.mode() === option.id" (click)="theme.mode.set(option.id)">{{ t(option.label) }}</button>
-                    }
-                  </div>
-                </div>
-                <div class="st-row">
-                  <div class="st-row-text"><h4>{{ t('settings.accent') }}</h4><p>{{ t('settings.accentLead') }}</p></div>
-                  <div class="st-swatches" role="group" [attr.aria-label]="t('settings.accent')">
-                    @for (option of accents; track option.id) {
-                      <button class="st-swatch" type="button" [attr.data-accent]="option.id" [attr.aria-label]="option.label" [attr.title]="option.label" [attr.aria-pressed]="theme.accent() === option.id" (click)="theme.accent.set(option.id)"></button>
-                    }
-                  </div>
-                </div>
-              </div>
-            </section>
-            <tg-backdrop-settings />
-            <section class="st-group">
-              <h3>{{ t('settings.motion') }}</h3>
-              <div class="st-box">
-                <div class="st-row">
-                  <div class="st-row-text"><h4>{{ t('settings.motionEffects') }}</h4><p>{{ t('settings.motionLead') }}</p></div>
-                  <div class="st-seg" role="group" [attr.aria-label]="t('settings.motion')">
-                    @for (option of motions; track option.id) {
-                      <button type="button" [attr.aria-pressed]="theme.motion() === option.id" (click)="theme.motion.set(option.id)">{{ t(option.label) }}</button>
-                    }
-                  </div>
-                </div>
-              </div>
-            </section>
-            <section class="st-group">
-              <h3>{{ t('settings.shortcuts') }}</h3>
-              <div class="st-box">
+              <div class="st-box gn-card gn-keys">
+                <div class="gn-card-head"><b>{{ t('settings.shortcuts') }}</b><span class="gn-push">{{ t(keysNote) }}</span></div>
                 @for (s of shortcuts; track s.label) {
-                  <div class="st-row"><div class="st-row-text"><h4>{{ t(s.label) }}</h4></div><kbd class="st-kbd">{{ s.keys }}</kbd></div>
+                  <div class="gn-key"><span>{{ t(s.label) }}</span>@for (k of s.keys; track $index) { <kbd class="kbd">{{ k }}</kbd> }</div>
                 }
               </div>
-            </section>
+            </div>
           }
           @case ('agents') { <tg-agents-panel /> }
           @case ('accounts') { <tg-accounts-panel /> }
@@ -172,22 +155,28 @@ interface TabDef { id: SettingsTab; label: I18nKey }
 export class Settings {
   protected readonly t = t;
   protected readonly i18n = inject(I18nService);
+  /** Board order: System, English, Tiếng Việt. */
   protected readonly langs: { id: LangPref; label: I18nKey }[] = [
     { id: 'system', label: 'settings.langSystem' },
-    { id: 'vi', label: 'settings.langVi' },
     { id: 'en', label: 'settings.langEn' },
+    { id: 'vi', label: 'settings.langVi' },
   ];
   protected readonly theme = inject(ThemeService);
-  protected readonly modes = [{ id: 'system', label: 'settings.modeSystem' }, { id: 'dark', label: 'settings.modeDark' }, { id: 'light', label: 'settings.modeLight' }] as const;
-  protected readonly accents = [{ id: 'amber', label: 'Amber' }, { id: 'ember', label: 'Ember' }, { id: 'moss', label: 'Moss' }, { id: 'tide', label: 'Tide' }, { id: 'plum', label: 'Plum' }] as const;
-  protected readonly motions = [{ id: 'full', label: 'settings.motionFull' }, { id: 'light', label: 'settings.motionLight' }, { id: 'off', label: 'settings.motionOff' }] as const;
-  protected readonly shortcuts: { label: I18nKey; keys: string }[] = [
-    { label: 'settings.scNewChat', keys: KEYS.newChat },
-    { label: 'settings.scSearch', keys: KEYS.search },
-    { label: 'settings.scQuickOpen', keys: KEYS.quickOpen },
-    { label: 'settings.scSidebar', keys: KEYS.sidebar },
-    { label: 'settings.scModel', keys: KEYS.model },
-    { label: 'settings.scViews', keys: KEYS.views },
+  protected readonly modes = [{ id: 'system', label: 'settings.modeSystem' }, { id: 'light', label: 'settings.modeLight' }, { id: 'dark', label: 'settings.modeDark' }] as const;
+  protected readonly sizes = [{ id: 'small', label: 'settings.textSmall' }, { id: 'default', label: 'settings.textDefault' }, { id: 'large', label: 'settings.textLarge' }] as const;
+  protected readonly keysNote: I18nKey = IS_MAC ? 'settings.keysNoteMac' : 'settings.keysNoteOther';
+  /** The board's list, each key a chip. */
+  protected readonly shortcuts: { label: I18nKey; keys: string[] }[] = [
+    { label: 'settings.scNewChat', keys: [MOD, 'N'] },
+    { label: 'settings.scSearch', keys: [MOD, 'K'] },
+    { label: 'settings.scQuickOpen', keys: [MOD, 'P'] },
+    { label: 'settings.scSidebar', keys: [MOD, 'B'] },
+    { label: 'settings.scViews', keys: [MOD, '1–3'] },
+    { label: 'settings.scPanel', keys: [MOD, 'J'] },
+    { label: 'settings.scSend', keys: ['⏎'] },
+    { label: 'settings.scNewLine', keys: ['⇧', '⏎'] },
+    { label: 'settings.scStop', keys: ['Esc'] },
+    { label: 'settings.scApprove', keys: [MOD, '⏎'] },
   ];
   protected readonly ui = inject(UiService);
   protected readonly agents = inject(AgentsService);

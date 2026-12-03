@@ -31,35 +31,26 @@ describe('Settings · General (appearance)', () => {
     const button = (text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
     return { fixture, root, button, theme: TestBed.inject(ThemeService) };
   }
-  it('General holds language, colour, motion and shortcuts, as on the board', () => {
-    const { root, button } = setup();
+  it('General shows language, theme and text size, the backdrop card and the shortcuts, as on the board', () => {
+    const { root } = setup();
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
-    for (const label of ['Chế độ', 'Màu nhấn', 'Chuyển động']) expect(root.querySelector(`[role="group"][aria-label="${label}"]`)).not.toBeNull();
-    for (const label of ['Theo hệ thống', 'Tối', 'Sáng', 'Đầy đủ', 'Nhẹ', 'Tắt']) expect(button(label)).toBeDefined();
-    for (const label of ['Ember', 'Moss', 'Tide', 'Plum']) {
-      expect(root.querySelector(`button[aria-label="${label}"]`)?.hasAttribute('aria-pressed')).toBe(true);
-    }
-    const groups = [...root.querySelectorAll('.st-group > h3')].map((h) => h.textContent?.trim());
-    expect(groups[0]).toBe('Ngôn ngữ');
-    expect(groups.at(-1)).toBe('Phím tắt');
-    expect(root.textContent).toContain('Chuyển Chat / Code / Agent');
+    expect([...root.querySelectorAll('.gn-text b')].map((b) => b.textContent)).toEqual(['Ngôn ngữ', 'Giao diện', 'Cỡ chữ']);
+    expect(root.querySelector('.bd-card')?.textContent).toContain('Độ đặc của khung');
+    expect([...root.querySelectorAll('.bd-tile')].map((b) => b.textContent?.trim())).toEqual(['Không', 'Đồi cát', 'Sương', 'Hoàng hôn', 'Ảnh của bạn…']);
+    const keys = [...root.querySelectorAll('.gn-key')];
+    expect(keys).toHaveLength(10);
+    expect(keys[4].textContent).toContain('Chuyển Chat / Code / Agent');
+    expect(keys[4].querySelectorAll('.kbd')).toHaveLength(2);
   });
-  it('changes light mode and the selected accent', () => {
-    const { root, button, fixture, theme } = setup();
-    button('Sáng').click(); fixture.detectChanges();
-    expect(theme.mode()).toBe('light');
-    expect(button('Sáng').getAttribute('aria-pressed')).toBe('true');
-    root.querySelector<HTMLButtonElement>('[aria-label="Tide"]')!.click(); fixture.detectChanges();
-    expect(theme.accent()).toBe('tide');
-    expect(root.querySelector('[aria-label="Tide"]')?.getAttribute('aria-pressed')).toBe('true');
-    expect(root.querySelector('[aria-label="Ember"]')?.getAttribute('aria-pressed')).toBe('false');
-  });
-  it('changes and persists motion', () => {
+  it('changes the theme and the text size, and keeps them', () => {
     const { button, fixture, theme } = setup();
-    button('Tắt').click(); fixture.detectChanges(); TestBed.tick();
-    expect(theme.motion()).toBe('off');
-    expect(localStorage.getItem('tg.motion')).toBe('off');
-    expect(button('Tắt').getAttribute('aria-pressed')).toBe('true');
+    button('Tối').click(); fixture.detectChanges();
+    expect(theme.mode()).toBe('dark');
+    expect(button('Tối').getAttribute('aria-pressed')).toBe('true');
+    button('Lớn').click(); fixture.detectChanges(); TestBed.tick();
+    expect(theme.textSize()).toBe('large');
+    expect(document.documentElement.dataset['textSize']).toBe('large');
+    expect(localStorage.getItem('tg.textSize')).toBe('large');
   });
 });
 
@@ -145,13 +136,13 @@ describe('Settings sections', () => {
     const { root, fixture } = await open('general');
     const group = root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')!;
     const options = [...group.querySelectorAll('button')];
-    expect(options.map((b) => b.textContent?.trim())).toEqual(['Theo hệ thống', 'Tiếng Việt', 'English']);
-    expect(options.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
-    const section = root.querySelector('.st-group');
-    options[2].click(); TestBed.tick(); fixture.detectChanges();
+    expect(options.map((b) => b.textContent?.trim())).toEqual(['Theo hệ thống', 'English', 'Tiếng Việt']);
+    expect(options.map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'false', 'true']);
+    const section = root.querySelector('.gn-grid');
+    options[1].click(); TestBed.tick(); fixture.detectChanges();
     expect(TestBed.inject(I18nService).pref()).toBe('en');
     expect(localStorage.getItem('tg.lang')).toBe('en');
-    expect(root.querySelector('.st-group')).toBe(section);
+    expect(root.querySelector('.gn-grid')).toBe(section);
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('General');
     expect(root.querySelector('[role="group"][aria-label="Language"] button[aria-pressed="true"]')?.textContent?.trim()).toBe('English');
   });

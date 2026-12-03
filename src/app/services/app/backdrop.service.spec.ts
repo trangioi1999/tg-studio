@@ -27,12 +27,12 @@ describe('BackdropService', () => {
   it('is off by default and turns the panes see-through when a preset is picked', () => {
     const s = start();
     expect(document.documentElement.dataset['backdrop']).toBeUndefined();
-    s.choice.set('preset:ember');
+    s.choice.set('preset:dune');
     s.clear.set(40);
     TestBed.tick();
     expect(document.documentElement.dataset['backdrop']).toBe('');
     expect(document.documentElement.style.getPropertyValue('--bd-solid')).toBe('60%');
-    expect(JSON.parse(localStorage.getItem('tg.backdrop')!)).toMatchObject({ choice: 'preset:ember', clear: 40 });
+    expect(JSON.parse(localStorage.getItem('tg.backdrop')!)).toMatchObject({ choice: 'preset:dune', clear: 40 });
   });
 
   it('drops stored values it does not know', () => {
@@ -44,7 +44,7 @@ describe('BackdropService', () => {
 
   it('shows only on the welcome screen when asked', () => {
     const s = start();
-    s.choice.set('preset:tide');
+    s.choice.set('preset:mist');
     s.scope.set('home');
     TestBed.tick();
     expect(s.visible()).toBe(true);

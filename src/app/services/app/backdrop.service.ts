@@ -9,7 +9,7 @@ import { ThemeService } from './theme.service';
 import { UiService } from './ui.service';
 
 /** Built-in backgrounds: CSS gradients in `styles.scss` (`.bd-preset[data-preset]`), no files. */
-export const BACKDROP_PRESETS = ['ember', 'moss', 'tide', 'dusk', 'plum', 'mist'] as const;
+export const BACKDROP_PRESETS = ['dune', 'mist', 'dusk'] as const;
 export type BackdropPreset = (typeof BACKDROP_PRESETS)[number];
 export type BackdropScope = 'app' | 'home';
 /** `none`, `preset:<id>` or `file:<id of a saved image>`. */
@@ -19,7 +19,7 @@ export const MAX_BACKGROUND_BYTES = 20 * 1024 * 1024;
 export const BACKDROP_LIMITS = { blur: 24, dim: 80, clear: 90 } as const;
 
 interface Prefs { choice: BackdropChoice; blur: number; dim: number; clear: number; scope: BackdropScope }
-const DEFAULTS: Prefs = { choice: 'none', blur: 8, dim: 35, clear: 60, scope: 'app' };
+const DEFAULTS: Prefs = { choice: 'none', blur: 8, dim: 35, clear: 28, scope: 'app' };
 const KEY = 'tg.backdrop';
 
 function clamp(n: unknown, max: number, fallback: number): number {

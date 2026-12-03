@@ -90,6 +90,14 @@ describe('ThreadList · khung sidebar', () => {
     }
   });
 
+  it('Ctrl/⌘+J ẩn hiện panel phải ở màn chat', () => {
+    const { ui } = render();
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true }));
+    expect(ui.sideOpen()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'j', ctrlKey: true }));
+    expect(ui.sideOpen()).toBe(false);
+  });
+
   it('Tìm kiếm mở QuickOpen ở chế độ tất cả', () => {
     const { el } = render();
     const nav = (s: string) => [...el.querySelectorAll<HTMLButtonElement>('.sb-nav')].find((b) => b.textContent!.includes(s))!;

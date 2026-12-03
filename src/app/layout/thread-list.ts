@@ -182,7 +182,7 @@ export class ThreadList {
     settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   };
 
-  /** Ctrl/⌘+N starts a new conversation from anywhere; Ctrl/⌘+B folds the sidebar; Ctrl/⌘+1–3 switch Chat / Code / Agents. */
+  /** Ctrl/⌘+N starts a new conversation from anywhere; Ctrl/⌘+B folds the sidebar; Ctrl/⌘+1–3 switch Chat / Code / Agents; Ctrl/⌘+J shows or hides the right panel. */
   @HostListener('window:keydown', ['$event'])
   protected onKey(e: KeyboardEvent): void {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
@@ -195,6 +195,9 @@ export class ThreadList {
     } else if (key === 'b') {
       e.preventDefault();
       this.ui.toggleSidebar();
+    } else if (key === 'j') {
+      e.preventDefault();
+      if (this.ui.screen() === 'chat') this.ui.sideOpen.update((open) => !open);
     } else if (VIEW_KEYS[e.key]) {
       e.preventDefault();
       this.ui.setView(VIEW_KEYS[e.key]);

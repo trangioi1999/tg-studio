@@ -16,6 +16,14 @@ export interface EditorStatus {
   language: string;
 }
 
+const SIZES = { small: [11.5, 17], default: [12.5, 19], large: [14, 21] } as const;
+
+/** Font size of a new editor, from Cài đặt › Chung › Cỡ chữ (`html[data-text-size]`). */
+export function editorSize(): { fontSize: number; lineHeight: number } {
+  const size = SIZES[document.documentElement.dataset['textSize'] as keyof typeof SIZES] ?? SIZES.default;
+  return { fontSize: size[0], lineHeight: size[1] };
+}
+
 /** Options shared by the project viewer and the draft editor, so both feel like one editor. */
 export const EDITOR_OPTIONS: Monaco.editor.IStandaloneEditorConstructionOptions = {
   automaticLayout: true,

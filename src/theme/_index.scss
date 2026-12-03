@@ -19,6 +19,12 @@
   --preview-dark-bg: #{map.get(palette.$dark, bg)};
   --preview-dark-side: #{map.get(palette.$dark, panel)};
 }
+// Built-in backdrops (board SettingsGeneral): images, same in both themes.
+:root {
+  --bd-dune: linear-gradient(135deg, #f3e3c3, #e6c9a0 55%, #c99a6b);
+  --bd-mist: linear-gradient(135deg, #e6ecef, #cfd9de);
+  --bd-dusk: linear-gradient(135deg, #3a3550, #8a5d6b 60%, #e0a370);
+}
 
 [data-accent='amber'] { --accent: var(--accent-amber); --accent-ink: var(--accent-amber-ink); }
 [data-accent='ember'] { --accent: var(--accent-ember); }

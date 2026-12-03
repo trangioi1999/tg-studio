@@ -2,7 +2,7 @@ import { Component, ElementRef, OnDestroy, afterNextRender, computed, effect, in
 import type * as Monaco from 'monaco-editor/editor/editor.api.js';
 import { KEYS } from '../../shared/utils/keys';
 import { lineMarks } from './line-marks';
-import { EDITOR_OPTIONS, EditorStatus, MonacoApi, MonacoThemeService, addWrapToggle, loadMonaco, trackStatus } from './monaco';
+import { EDITOR_OPTIONS, editorSize, EditorStatus, MonacoApi, MonacoThemeService, addWrapToggle, loadMonaco, trackStatus } from './monaco';
 import { AgentId } from '../../core/protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
@@ -162,6 +162,7 @@ export class CodeEditor implements OnDestroy {
     const monaco = this.monaco;
     this.editor = monaco.editor.create(this.host().nativeElement, {
       ...EDITOR_OPTIONS,
+      ...editorSize(),
       lineDecorationsWidth: 6,
       readOnly: this.running(),
     });

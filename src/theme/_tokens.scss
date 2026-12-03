@@ -40,3 +40,8 @@
   --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
   --win-close: #c42b1c;
 }
+
+// Chat text size (Cài đặt › Chung › Cỡ chữ). The editor reads the same attribute (editorSize()).
+:root { --chat-scale: 1; }
+[data-text-size='small'] { --chat-scale: .92; }
+[data-text-size='large'] { --chat-scale: 1.12; }
