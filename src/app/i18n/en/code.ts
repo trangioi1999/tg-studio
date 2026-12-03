@@ -36,6 +36,7 @@ export const code: Record<keyof typeof vi, string> = {
   'code.chg.createPr': 'Create PR',
   'code.chg.pushTo': 'Push commits to {upstream}',
   'code.chg.pushFirst': 'Push the branch to {remote} for the first time',
+  'code.chg.prHead': 'Open pull request',
   'code.chg.prTitle': 'PR title',
   'code.chg.prBody': 'Description',
   'code.chg.prPushFirst': 'Unpushed commits are pushed first.',

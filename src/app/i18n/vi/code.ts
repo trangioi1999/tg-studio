@@ -35,6 +35,7 @@ export const code = {
   'code.chg.createPr': 'Tạo PR',
   'code.chg.pushTo': 'Đẩy commit lên {upstream}',
   'code.chg.pushFirst': 'Đẩy nhánh lên {remote} lần đầu',
+  'code.chg.prHead': 'Tạo pull request',
   'code.chg.prTitle': 'Tiêu đề PR',
   'code.chg.prBody': 'Nội dung',
   'code.chg.prPushFirst': 'Commit chưa push sẽ được push trước.',

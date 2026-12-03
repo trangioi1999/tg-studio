@@ -143,10 +143,13 @@ import { t } from '../../i18n/translate';
         </section>
         @if (prOpen()) {
           <section class="sc-pr" [attr.aria-label]="t('code.chg.createPr')">
-            <label class="field"><span>{{ t('code.chg.prTitle') }}</span><input [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" /></label>
-            <label class="field"><span>{{ t('code.chg.prBody') }}</span><textarea rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)"></textarea></label>
-            <div class="chg-commit-row">
-              <span class="dim">{{ t('code.chg.prPushFirst') }}</span>
+            <b class="sc-pr-title">{{ t('code.chg.prHead') }}</b>
+            <input class="sc-in" [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" [attr.aria-label]="t('code.chg.prTitle')" [placeholder]="t('code.chg.prTitle')" />
+            <textarea class="sc-in" rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)" [attr.aria-label]="t('code.chg.prBody')" [placeholder]="t('code.chg.prBody')"></textarea>
+            <span class="sc-pr-hint">{{ t('code.chg.prPushFirst') }}</span>
+            <div class="sc-pr-row">
+              @if (s.branch && s.defaultBranch) { <span class="mono sc-pr-chip ellipsis">{{ s.branch }} → {{ s.defaultBranch }}</span> }
+              <span class="spacer"></span>
               <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('common.cancel') }}</button>
               <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">{{ t('code.chg.createPr') }}</button>
             </div>
@@ -314,6 +317,8 @@ export class DiffViewer {
     this.prTitle.set(nl < 0 ? text : text.slice(0, nl).trim());
     this.prBody.set(nl < 0 ? '' : text.slice(nl + 1).trim());
     this.prOpen.set(true);
+    // It opens under the sync card, often below the fold of the panel.
+    setTimeout(() => document.querySelector('.sc-pr')?.scrollIntoView?.({ block: 'nearest' }));
   }
 
   protected async createPr(): Promise<void> {

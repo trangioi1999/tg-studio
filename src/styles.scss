@@ -153,7 +153,14 @@ tg-diff-viewer, tg-code-editor, tg-source-viewer, tg-compare { flex: 1; min-heig
 .sc-ab { flex: none; margin-left: auto; color: var(--text-2); font-size: var(--fs-sm); }
 .sc-btns { display: flex; gap: 8px; }
 .sc-btns .btn { flex: 1; justify-content: center; }
-.sc-pr { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--raised); }
+.sc-pr { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-pop); animation: cd-in-soft var(--t-base) var(--ease-decel); }
+@keyframes cd-in-soft { from { opacity: 0; transform: translateY(4px); } }
+.sc-pr-title { font-size: 13.5px; font-weight: 600; }
+.sc-in { width: 100%; padding: 6px 8px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--input); color: var(--text); font: inherit; font-size: 12.5px; resize: vertical; }
+.sc-in:focus { outline: 2px solid var(--focus); outline-offset: -1px; }
+.sc-pr-hint { color: var(--text-2); font-size: 11.5px; line-height: 1.45; }
+.sc-pr-row { display: flex; align-items: center; gap: 6px; }
+.sc-pr-chip { min-width: 0; padding: 2px 7px; border-radius: 6px; background: var(--hover); font-size: 11px; }
 .commit-box { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px 12px; border: 1px solid var(--line-soft); border-radius: 12px; background: var(--raised); }
 .commit-box textarea { padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: var(--r-sm); background: var(--surface-bg); color: var(--text); font-size: 12.5px; line-height: 1.55; resize: vertical; }
 .rv-hint { color: var(--muted); font-size: 11.5px; }
@@ -1069,7 +1076,7 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 
 @media (prefers-reduced-motion: reduce) {
   .md.typing > div > :last-child::after, .md.revealing > div > :last-child::after { animation: none; }
-  .cd, .cd-backdrop, .proposal-card, .boot-status, .pending-col .msg-user, .chat-col > .msg-user:last-of-type, .dots i { animation: none; }
+  .cd, .cd-backdrop, .sc-pr, .proposal-card, .boot-status, .pending-col .msg-user, .chat-col > .msg-user:last-of-type, .dots i { animation: none; }
 }
 
 /* Integrations v2 */
@@ -1592,7 +1599,7 @@ tg-agent-lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .ln-legend i { width: 10px; height: 6px; border-radius: var(--r-xs); }
 .ln-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 48px 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
 .ln-empty p { margin: 0; max-width: 280px; }
-[data-motion='off'] .ln-lane, [data-motion='off'] .ln-log, [data-motion='off'] .cd, [data-motion='off'] .cd-backdrop { animation: none; }
+[data-motion='off'] .ln-lane, [data-motion='off'] .ln-log, [data-motion='off'] .cd, [data-motion='off'] .cd-backdrop, [data-motion='off'] .sc-pr { animation: none; }
 [data-motion='off'] .ln-chev { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .ln-lane, .ln-log { animation: none; }
