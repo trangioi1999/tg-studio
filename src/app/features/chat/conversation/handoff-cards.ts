@@ -15,13 +15,13 @@ import { t } from '../../../i18n/translate';
   template: `
 @for (h of taskHandoffs(); track h.id) {
   <section class="handoff" [attr.aria-label]="t('conversation.handoff')">
-    <div class="handoff-head"><tg-agent-avatar [agent]="h.from" [size]="18" /> {{ t('conversation.handoffProposes', { from: meta[h.from].name }) }} <tg-agent-avatar [agent]="h.agent" [size]="18" /> <strong>{{ meta[h.agent].name }}</strong></div>
-    <p>{{ h.task }}</p>
-    @if (h.files.length) { <p class="mono dim">{{ h.files.join(', ') }}</p> }
-    <div class="permission-actions">
-      <button class="btn ghost sm" (click)="chat.runs.dismissHandoff(h.id)">{{ t('conversation.handoffDismiss') }}</button>
-      <button class="btn ghost sm" [disabled]="handoffBusy() || !hasAgent(h.agent)" [title]="hasAgent(h.agent) ? t('conversation.handoffMoveTitle', { name: meta[h.agent].name }) : t('conversation.notInstalled')" (click)="acceptHandoff(h.id)">{{ t('conversation.handoffMove', { name: meta[h.agent].name }) }}</button>
-      <button class="btn primary sm" [disabled]="handoffBusy() || !hasAgent(h.agent) || !!delegateBlocked(h)" [title]="delegateBlocked(h) ?? t('conversation.handoffDelegateTitle', { from: meta[h.from].name, to: meta[h.agent].name })" (click)="delegate(h)">{{ t('conversation.handoffDelegate', { from: meta[h.from].name, to: meta[h.agent].name }) }}</button>
+    <div class="handoff-head"><tg-agent-avatar [agent]="h.agent" [size]="22" /><b>{{ t('conversation.handoffSuggests', { from: short(h.from), to: short(h.agent) }) }}</b></div>
+    <p class="handoff-task">“{{ h.task }}”</p>
+    @if (h.files.length) { <p class="handoff-files mono">{{ h.files.join(', ') }}</p> }
+    <div class="handoff-actions">
+      <button class="btn handoff-go" [disabled]="handoffBusy() || !hasAgent(h.agent) || !!delegateBlocked(h)" [title]="delegateBlocked(h) ?? t('conversation.handoffDelegateTitle', { from: meta[h.from].name, to: meta[h.agent].name })" (click)="delegate(h)">{{ t('conversation.handoffDelegate', { from: short(h.from), to: short(h.agent) }) }}</button>
+      <button class="btn" [disabled]="handoffBusy() || !hasAgent(h.agent)" [title]="hasAgent(h.agent) ? t('conversation.handoffMoveTitle', { name: meta[h.agent].name }) : t('conversation.notInstalled')" (click)="acceptHandoff(h.id)">{{ t('conversation.handoffMove', { name: short(h.agent) }) }}</button>
+      <button class="btn handoff-dismiss" (click)="chat.runs.dismissHandoff(h.id)">{{ t('conversation.handoffDismiss') }}</button>
     </div>
   </section>
 }
@@ -36,6 +36,11 @@ export class HandoffCards {
     return this.chat.runs.handoffs().filter((h) => ids.has(h.runId));
   });
   protected readonly handoffBusy = signal(false);
+
+  /** Board `ResumeChat`: "Claude", "Codex", not the full product names. */
+  protected short(id: AgentId): string {
+    return AGENT_META[id].name.replace(/ (Code|CLI)$/, '');
+  }
 
   protected hasAgent(id: AgentId): boolean {
     return this.chat.agents.agents().some((a) => a.id === id && a.path);

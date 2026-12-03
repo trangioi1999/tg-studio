@@ -95,6 +95,20 @@ describe('composer, labeled chips', () => {
     expect(el.querySelector('.permission-hold')?.textContent).toContain('Tegi');
   });
 
+  it('asks how a closed session continues with three radio cards', async () => {
+    const { fixture, el, chat } = await setup(run({ restored: true, status: 'done', task: true, perm: 'ask', place: 'direct' }));
+    fixture.detectChanges();
+    const modes = Array.from(el.querySelectorAll<HTMLButtonElement>('.rs-mode'));
+    expect(modes.map((m) => m.querySelector('b')!.textContent)).toEqual(['Nối lại', 'Thu gọn trước', 'Bắt đầu mới']);
+    expect(modes[0].getAttribute('aria-checked')).toBe('true');
+    expect(modes[0].querySelector('.rs-tag')?.textContent).toBe('Gợi ý');
+    expect(el.querySelector('.rs-turns')?.textContent).toBe('1 lượt');
+    modes[1].click();
+    fixture.detectChanges();
+    expect(chat.resumeMode()).toBe('compact');
+    expect(modes[1].getAttribute('aria-checked')).toBe('true');
+  });
+
   it('names the model after the agent', async () => {
     const { fixture, el, chat } = await setup(run());
     chat.agents.setPref('claude', { model: 'opus-x' });

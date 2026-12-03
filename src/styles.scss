@@ -318,9 +318,18 @@ tg-explorer { display: flex; flex-direction: column; }
 .tree-row .spacer { min-width: 4px; }
 .twisty { width: 10px; color: var(--muted); font-size: var(--fs-xs); }
 tg-agent-panel { display: flex; flex-direction: column; }
-.handoff { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 12px 12px; border: 1px solid var(--line); border-left: 3px solid var(--agent); border-radius: var(--r-md); background: var(--raised); font-size: var(--fs-sm); }
+.handoff { flex: none; display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
 .handoff p { margin: 0; white-space: pre-wrap; }
-.handoff-head { display: flex; align-items: center; gap: 6px; color: var(--text-2); }
+.handoff-task { color: var(--text-2); font-size: var(--fs-md); line-height: 1.45; }
+.handoff-files { color: var(--faint); font-size: var(--fs-xs); }
+.handoff-head { display: flex; align-items: center; gap: 10px; color: var(--text); }
+.handoff-head b { font-size: var(--fs-lg); }
+.handoff-head tg-agent-avatar { border: 1px solid var(--line); border-radius: 5px; }
+.handoff-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.handoff-actions .btn { display: inline-flex; align-items: center; height: auto; padding: 6px 12px; border-radius: var(--r-sm); background: var(--raised); font-size: var(--fs-md); font-weight: 500; }
+.handoff-actions .btn:hover:not(:disabled) { background: var(--hover); }
+.handoff-actions .handoff-go, .handoff-actions .handoff-go:hover:not(:disabled) { background: var(--text); border-color: var(--text); color: var(--bg); }
+.handoff-actions .handoff-dismiss { border-color: transparent; background: transparent; color: var(--text-2); }
 .ap-notes { display: flex; flex-direction: column; gap: 8px; padding-top: 6px; }
 .ap-note { padding: 8px 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--surface-bg); font-size: var(--fs-sm); }
 .ap-note p { margin: 4px 0 0; white-space: pre-wrap; color: var(--text-2); }
@@ -738,7 +747,6 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 .changes-card ul { list-style: none; margin: 0; padding: 4px 0; font-size: var(--fs-sm); }
 .changes-card li { display: flex; gap: 8px; padding: 4px 12px; color: var(--text-2); }
 .changes-card footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 12px; border-top: 1px solid var(--line); }
-.handoff { padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--raised); }
 
 /* Approvals pinned above the composer */
 
@@ -773,7 +781,21 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 .cx.dropping { border-color: var(--run); box-shadow: 0 0 0 2px color-mix(in srgb, var(--run) 35%, transparent); }
 .chip-btn.icon-only { padding: 0; width: var(--h-md); justify-content: center; color: var(--muted); }
 .chip-btn.icon-only:hover { color: var(--text); }
-.cmp-resume { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; padding: 2px 12px 0; font-size: var(--fs-xs); }
+/* Board `ResumeChat`: a closed session asks how the next message continues. */
+.rs-card { display: flex; flex-direction: column; gap: 12px; margin-bottom: 8px; padding: 14px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); }
+.rs-head { display: flex; align-items: center; gap: 8px; }
+.rs-head b { font-size: var(--fs-lg); }
+.rs-turns { flex: none; margin-left: auto; color: var(--faint); font-size: var(--fs-sm); }
+.rs-modes { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.rs-mode { display: flex; flex-direction: column; align-items: stretch; gap: 4px; padding: 12px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-quick) var(--ease-standard), background-color var(--t-quick) var(--ease-standard); }
+.rs-mode:hover { border-color: var(--line-strong); }
+.rs-mode[aria-checked='true'] { border-color: var(--accent); background: var(--wait-tint); }
+.rs-top { display: flex; align-items: center; gap: 8px; }
+.rs-top b { font-size: 13.5px; }
+.rs-radio { flex: none; width: 14px; height: 14px; border: 4px solid var(--line-strong); border-radius: 50%; background: var(--raised); box-sizing: border-box; }
+.rs-mode[aria-checked='true'] .rs-radio { border-color: var(--accent); }
+.rs-tag { margin-left: auto; color: var(--accent-text); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.04em; text-transform: uppercase; }
+.rs-desc { color: var(--text-2); font-size: 12.5px; line-height: 1.45; }
 .cmp-attach { list-style: none; margin: 0; padding: 12px 12px 0; display: flex; flex-wrap: wrap; gap: 8px; }
 .attach-item { position: relative; display: flex; align-items: center; height: 56px; max-width: 220px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--bubble); overflow: hidden; }
 .attach-item.image { width: 56px; }

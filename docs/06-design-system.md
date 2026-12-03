@@ -170,6 +170,12 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Thẻ kế hoạch: viền `--accent`, bo 14, vòng `0 0 0 3px --accent-soft`; đầu thẻ icon danh sách `--accent-text` + **Proposed plan** + dòng mono `Ask only · nothing has changed` + nút ×; thân là markdown 13.5 px / 1.7; chân nền `--wait-tint`: "Switches this chat to **Ask first** and sends the plan in the same session." + **Do it now** (tối) · **Edit plan** · **Do it in a draft** (chỉ với task). Khi thẻ mở, Tegi của dock ẩn.
 - Lệch board, giữ hành vi thật: thẻ nằm trên composer, không trong tin của agent; dòng mono không có đường dẫn `~/.claude/plans/…` (app chỉ giữ nội dung kế hoạch) và có thêm nút × (bỏ kế hoạch); chip quyền ghi "Ask only" (tên của menu quyền) thay cho "Read only", không có hàng tiêu đề với pill "Read only · nothing is written", chip nơi làm việc ẩn khi Chỉ hỏi.
 
+### 6.6 Phiên đã đóng và đề xuất chuyển việc (board `ResumeChat`)
+
+- Thẻ chọn cách tiếp tục: viền `--line`, bo 14, đệm 14; **This session has ended. How should your next message continue?** + `N turns · long` bên phải; lưới thẻ radio (bo 12, viền 1.5 px, chọn: viền `--accent`, nền `--wait-tint`, chấm radio viền 4 px) **Resume** · **Compact first** (chỉ Claude, Sửa code) · **Start fresh** (kèm `~N tokens`); nhãn `SUGGESTED` màu `--accent-text` ở mặc định; tooltip giữ câu giải thích dài.
+- Thẻ đề xuất chuyển việc: viền `--line`, bo 12; logo agent nhận + **<Agent> suggests <Agent> for the next step**, việc trong ngoặc kép, nút **Let <A> delegate to <B>** (tối) · **Switch to <B>** · **Dismiss** (không viền).
+- Lệch board, giữ hành vi thật: mặc định gợi ý là Start fresh cho cuộc trò chuyện dài (board gợi ý Compact first), Resume cho cuộc ngắn; không có chip "Compact first" trong composer, không có dòng "12 earlier turns · show", không có pill "Session closed · yesterday"; đề xuất chuyển việc giữ thêm dòng tệp mono nếu agent gửi.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

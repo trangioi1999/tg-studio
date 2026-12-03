@@ -61,7 +61,7 @@ export const conversation = {
   'conversation.delegateLine': '◆ tg-bridge · giao cho {agent}: {task}',
   // Handoff cards.
   'conversation.handoff': 'Đề xuất chuyển việc',
-  'conversation.handoffProposes': '{from} đề xuất chuyển cho',
+  'conversation.handoffSuggests': '{from} gợi ý {to} cho bước tiếp theo',
   'conversation.handoffDismiss': 'Bỏ qua',
   'conversation.handoffMoveTitle': 'Cuộc trò chuyện chuyển hẳn sang {name}',
   'conversation.handoffMove': 'Chuyển hẳn sang {name}',
