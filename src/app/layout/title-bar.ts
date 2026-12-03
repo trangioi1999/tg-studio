@@ -56,9 +56,10 @@ import { View } from '../services/app/ui.service';
       @if (workspace.folderError(); as e) { <span class="error-text ellipsis" role="alert" [title]="e">{{ e }}</span> }
       @if (mock) { <span class="tb-chip" [title]="t('shell.mockTitle')">{{ t('shell.mock') }}</span> }
       <span class="spacer" data-tauri-drag-region></span>
-      <div class="tb-views" role="tablist" [attr.aria-label]="t('shell.views')">
+      <div class="tb-views" role="tablist" [attr.aria-label]="t('shell.views')" [style.--tb-i]="viewIndex()">
+        @if (viewIndex() >= 0) { <span class="tb-thumb" aria-hidden="true"></span> }
         @for (v of views; track v.id) {
-          <button role="tab" type="button" [attr.aria-selected]="ui.view() === v.id" [class.on]="ui.view() === v.id" [title]="t(v.label) + ' · ' + keys.views" (click)="ui.setView(v.id)">{{ t(v.label) }}@if (v.id === 'agents' && waiting(); as n) { <span class="tb-badge" [attr.aria-label]="t('shell.pendingApprovals', { n })">{{ n }}</span> }</button>
+          <button role="tab" type="button" [attr.aria-selected]="ui.view() === v.id" [class.on]="ui.view() === v.id" [title]="t(v.label) + ' · ' + keys.views" (click)="ui.setView(v.id)">{{ t(v.label) }}@if (v.id === 'agents' && waiting(); as n) { @for (c of [n]; track c) { <span class="tb-badge mo-bump" [attr.aria-label]="t('shell.pendingApprovals', { n: c })">{{ c }}</span> } }</button>
         }
       </div>
       <span class="spacer" data-tauri-drag-region></span>
@@ -101,6 +102,8 @@ export class TitleBar {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   protected readonly isMac = IS_MAC;
+  /** Where the sliding highlight sits; -1 off the three views (Settings, Usage…). */
+  protected readonly viewIndex = computed(() => this.views.findIndex((v) => v.id === this.ui.view()));
   protected readonly views: { id: View; label: 'shell.viewChat' | 'shell.viewCode' | 'shell.viewAgents' }[] = [
     { id: 'chat', label: 'shell.viewChat' }, { id: 'code', label: 'shell.viewCode' }, { id: 'agents', label: 'shell.viewAgents' },
   ];

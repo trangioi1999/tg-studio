@@ -17,6 +17,7 @@ import { UserMessage } from './user-message';
     <span>{{ p.agent ? t('conversation.startingAgent', { name: meta[p.agent].name }) : t('conversation.startingAgents') }}</span>
     <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
   </div>
+  <span class="mo-indet" aria-hidden="true"></span>
 }
   `,
 })

@@ -75,7 +75,7 @@ import { t, tryT } from '../../../i18n/translate';
                   }
                   <div class="pop-title">{{ chat.gateway(a) ? t('chat.agent.modelVia', { name: chat.gateway(a)!.name }) : t('chat.agent.modelOf', { agent: meta[a].name }) }}</div>
                   @switch (chat.optionsState(a)) {
-                    @case ('loading') { <p class="pop-note"><span class="spin"></span> {{ t('chat.agent.asking', { agent: meta[a].name }) }}</p> }
+                    @case ('loading') { <span class="mo-skels" role="status" [attr.aria-label]="t('chat.agent.asking', { agent: meta[a].name })"><span class="mo-skel"></span><span class="mo-skel"></span><span class="mo-skel"></span></span> }
                     @case ('error') {
                       <p class="pop-note">{{ t('chat.agent.modelsFailed') }} <button class="link" (click)="chat.retryOptions(a)">{{ t('common.retry') }}</button></p>
                       @if (chat.agents.optionsError()[a]; as why) { <pre class="pop-error mono">{{ why }}</pre> }

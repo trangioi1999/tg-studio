@@ -113,6 +113,22 @@ Quy tắc:
 - Chỉ animate `transform` và `opacity`.
 - Tôn trọng `prefers-reduced-motion` **và** `[data-motion='light']` (cài đặt của app): vòng lặp dừng, chuyển cảnh còn fade ≤ 140 ms.
 - Board `Motion.dc.html` có 12 mẫu (Trạng thái / Nội dung / Phản hồi & điều hướng) và một lượt chạy dàn dựng 12 s làm chuẩn.
+- Mẫu đã có trong `styles.scss` (khối "Motion patterns", T4.2):
+  - **Đang chạy:** vòng `mo-ping` toả ra từ chấm (`.tl-dot`, `.pill-dot` của `running`) mỗi 1.6 s.
+  - **Chờ bạn:** pill/chấm `needs_you` thở (`mo-breathe`, vòng `--wait-bg` hiện rồi tắt).
+  - **Đang nghĩ:** `.dots`, ba chấm nảy 3 px.
+  - **Đang khởi động:** thanh mảnh `.mo-indet` dưới "Đang khởi động…".
+  - **Đang tải nội dung:** skeleton `.mo-skels > .mo-skel`, thay cho spinner trong menu model, menu lệnh, danh sách skill.
+  - **Bước kế hoạch xong:** vòng tròn đầy dần, dấu ✓ hiện.
+  - **Thẻ duyệt đến:** trượt lên 14 px, vòng hổ phách mờ đi.
+  - **Toast:** vào từ phải (`nt-in`), ra về phải (`animate.leave="nt-out"`).
+  - **Đổi view:** nền chọn `.tb-thumb` trượt giữa Chat / Code / Agents; ba nút rộng bằng nhau.
+  - **Số đếm đổi:** `.mo-bump` nảy một lần; số được tạo lại bằng `@for (c of [n]; track c)` nên mỗi giá trị mới chạy lại, cả lần hiện đầu.
+  - Vòng lặp và one-shot đều đứng yên nhờ `@include still` (`src/theme/_motion.scss`).
+  - Lệch board, giữ hành vi thật:
+    - Không có hiệu ứng "dòng code mới lóe" trong editor (Monaco chỉ vẽ vạch và con trỏ agent).
+    - Thanh khởi động nằm dưới tin chờ, không dưới composer.
+    - Chữ của bước kế hoạch đổi màu ngay, không chuyển dần.
 
 ## 6. Thành phần chính
 

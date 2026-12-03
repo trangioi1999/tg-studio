@@ -74,7 +74,7 @@ const shortName = (a: AgentId) => AGENT_META[a].name.replace(/ (Code|CLI)$/, '')
         }
       </div>
     } @else if (conn.loading(tab)) {
-      <p class="cn-empty"><span class="spin"></span> {{ t('connections.reading') }}</p>
+      <span class="mo-skels" role="status" [attr.aria-label]="t('connections.reading')"><span class="mo-skel"></span><span class="mo-skel"></span><span class="mo-skel"></span></span>
     } @else {
       @for (g of groups(); track g.id) {
         <div class="cn-group">

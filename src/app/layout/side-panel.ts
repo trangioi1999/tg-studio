@@ -29,7 +29,7 @@ import { I18nKey, t } from '../i18n/translate';
           [attr.aria-selected]="ui.panelTab() === tab.id" [attr.tabindex]="ui.panelTab() === tab.id ? 0 : -1"
           (click)="ui.panelTab.set(tab.id)" (keydown.arrowRight)="step(1)" (keydown.arrowLeft)="step(-1)">
           <span>{{ t(tab.label) }}</span>
-          @if (count(tab.id); as n) { <span class="sp-n">{{ n }}</span> }
+          @if (count(tab.id); as n) { @for (c of [n]; track c) { <span class="sp-n mo-bump">{{ c }}</span> } }
         </button>
       }
     </div>

@@ -1102,7 +1102,7 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 .tgw-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--run); }
 .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--run); animation: tg-dot 1.2s infinite var(--ease-standard); }
 .dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
-@keyframes tg-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
+@keyframes tg-dot { 0%, 80%, 100% { opacity: 0.4; transform: none; } 40% { opacity: 1; transform: translateY(-3px); } }
 .act-btn { height: var(--h-sm); flex: none; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 1px solid transparent; border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
 .act-btn:hover { background: var(--hover); color: var(--text); }
 .act-btn.bordered { border-color: var(--line-strong); height: 24px; }
@@ -1290,7 +1290,7 @@ tg-page, tg-agents-panel, tg-price-settings { display: block; }
 .pop { animation: tg-pop var(--t-quick) var(--ease-standard); transform-origin: bottom left; }
 .sheet-backdrop, .pop-backdrop { animation: tg-fade var(--t-base) var(--ease-standard); }
 .sheet { animation: tg-sheet var(--t-base) var(--ease-standard); }
-.permission, .cx-tray, .conn-toast, .changes-card, .handoff, .chat-notice { animation: tg-fade-in var(--t-base) var(--ease-standard); }
+.cx-tray, .conn-toast, .changes-card, .handoff, .chat-notice { animation: tg-fade-in var(--t-base) var(--ease-standard); }
 @keyframes tg-pop { from { opacity: 0; transform: translateY(4px) scale(0.98); } }
 @keyframes tg-fade { from { opacity: 0; } }
 @keyframes tg-sheet { from { opacity: 0; transform: translateX(24px); } }
@@ -2247,3 +2247,55 @@ button.ac-where { cursor: pointer; background: transparent; font: inherit; font-
 .ss-stop { color: var(--fail); border-color: var(--fail-line); }
 .ss-limit { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .ss-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 12px 16px 12px 20px; border-top: 1px solid var(--line); font-size: var(--fs-sm); }
+
+/* Motion patterns (board Motion, T4.2). Only transform and opacity move; every loop and one-shot
+   below is listed in the reduced-motion and [data-motion='off'] rules at the end of this block. */
+/* Running: a ring pings from the dot every 1.6 s. */
+.tl-dot[data-status='running'], .pill[data-status='running'] .pill-dot { position: relative; }
+.tl-dot[data-status='running']::after, .pill[data-status='running'] .pill-dot::after { content: ''; position: absolute; inset: 0; border-radius: 50%; background: inherit; animation: mo-ping 1.6s var(--ease-decel) infinite; }
+@keyframes mo-ping { from { opacity: 0.6; transform: scale(1); } to { opacity: 0; transform: scale(2.8); } }
+/* Needs you: the pill breathes until you act. */
+.pill[data-status='needs_you'], .tl-dot[data-status='needs_you'] { position: relative; }
+.pill[data-status='needs_you']::after, .tl-dot[data-status='needs_you']::after { content: ''; position: absolute; inset: 0; border-radius: inherit; box-shadow: 0 0 0 5px var(--wait-bg); opacity: 0; animation: mo-breathe 2s var(--ease-standard) infinite; }
+.tl-dot[data-status='needs_you']::after { box-shadow: 0 0 0 3px var(--wait-bg); }
+@keyframes mo-breathe { 50% { opacity: 1; } }
+/* Starting agent: a thin bar until the session opens. */
+.mo-indet { position: relative; display: block; height: 2px; margin-top: 8px; overflow: hidden; border-radius: var(--r-full); background: var(--hover); }
+.mo-indet::after { content: ''; position: absolute; inset: 0 auto 0 0; width: 40%; border-radius: inherit; background: var(--run); transform: translateX(-100%); animation: mo-indet 1.2s var(--ease-standard) infinite; }
+@keyframes mo-indet { to { transform: translateX(250%); } }
+/* Loading content: a skeleton shimmer, never a spinner. */
+.mo-skels { display: flex; flex-direction: column; gap: 8px; padding: 8px; }
+.mo-skel { position: relative; display: block; width: 100%; height: 10px; overflow: hidden; border-radius: var(--r-xs); background: var(--hover); }
+.mo-skel:nth-child(2) { width: 72%; }
+.mo-skel:nth-child(3) { width: 48%; }
+.mo-skel::after { content: ''; position: absolute; inset: 0; background: linear-gradient(90deg, transparent, var(--raised), transparent); opacity: 0.7; transform: translateX(-100%); animation: mo-shimmer 1.4s var(--ease-standard) infinite; }
+@keyframes mo-shimmer { to { transform: translateX(100%); } }
+/* Plan step done: the circle fills, the check draws in. */
+.plan-mark { position: relative; }
+.ap-plan li[data-status='completed'] .plan-mark { animation: mo-fill var(--t-base) var(--ease-decel); }
+.ap-plan li[data-status='completed'] .plan-mark::after { content: ''; position: absolute; left: 3px; top: 1px; width: 3px; height: 6px; border: solid var(--bg); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); animation: mo-check var(--t-slow) var(--ease-decel); }
+@keyframes mo-fill { from { opacity: 0.3; transform: scale(0.6); } }
+@keyframes mo-check { 0%, 40% { opacity: 0; transform: rotate(45deg) scale(0.4); } }
+/* Approval arrives: slides up 14 px, an amber ring fades out. */
+.permission { position: relative; animation: mo-arrive var(--t-base) var(--ease-decel); }
+.permission::after { content: ''; position: absolute; inset: -1px; border-radius: inherit; box-shadow: 0 0 0 4px var(--wait-bg); opacity: 0; pointer-events: none; animation: mo-ring 0.9s var(--ease-standard); }
+@keyframes mo-arrive { from { opacity: 0; transform: translateY(14px); } }
+@keyframes mo-ring { 0%, 30% { opacity: 1; } }
+/* Toast out: back to the right. */
+.nt-out { animation: nt-out var(--t-quick) var(--ease-accel) forwards; }
+@keyframes nt-out { to { opacity: 0; transform: translateX(110%); } }
+/* View switch: the highlight slides between Chat, Code and Agents. */
+.tb-views { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
+.tb-views button { position: relative; z-index: 1; }
+.tb-views button.on { background: transparent; box-shadow: none; }
+.tb-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 8px) / 3); border-radius: var(--r-xs); background: var(--raised); box-shadow: 0 1px 2px var(--shadow-soft); transform: translateX(calc(var(--tb-i, 0) * (100% + 2px))); transition: transform var(--t-base) var(--ease-standard); }
+/* Count changes: the badge bounces once. */
+.mo-bump { display: inline-block; animation: mo-bump var(--t-slow) var(--ease-spring); }
+@keyframes mo-bump { 30% { transform: scale(1.35); } 55% { transform: scale(0.92); } 80% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) {
+  .tl-dot::after, .pill-dot::after, .pill::after, .mo-indet::after, .mo-skel::after, .plan-mark, .plan-mark::after, .permission, .permission::after, .nt-out, .mo-bump { animation: none; }
+  .tb-thumb { transition: none; }
+}
+[data-motion='off'] .tl-dot::after, [data-motion='off'] .pill-dot::after, [data-motion='off'] .pill::after, [data-motion='off'] .mo-indet::after, [data-motion='off'] .mo-skel::after,
+[data-motion='off'] .plan-mark, [data-motion='off'] .plan-mark::after, [data-motion='off'] .permission, [data-motion='off'] .permission::after, [data-motion='off'] .nt-out, [data-motion='off'] .mo-bump { animation: none; }
+[data-motion='off'] .tb-thumb { transition: none; }

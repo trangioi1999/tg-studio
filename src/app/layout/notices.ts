@@ -14,7 +14,7 @@ import { t } from '../i18n/translate';
     @if (budget.notices().length || notices.toasts().length) {
       <div class="nt-stack" role="status" aria-live="polite">
         @for (n of budget.notices(); track $index; let i = $index) {
-          <div class="nt" data-tone="fail">
+          <div class="nt" data-tone="fail" animate.leave="nt-out">
             <span class="nt-dot" aria-hidden="true"></span>
             <span class="nt-text"><b>{{ n }}</b></span>
             <button class="nt-act" (click)="ui.openSettings('budget')">{{ t('notice.budget') }}</button>
@@ -22,7 +22,7 @@ import { t } from '../i18n/translate';
           </div>
         }
         @for (x of notices.toasts(); track x.id) {
-          <div class="nt" [attr.data-tone]="x.tone" (mouseenter)="notices.hold(x.id)" (mouseleave)="notices.release(x.id)" (focusin)="notices.hold(x.id)" (focusout)="notices.release(x.id)">
+          <div class="nt" [attr.data-tone]="x.tone" animate.leave="nt-out" (mouseenter)="notices.hold(x.id)" (mouseleave)="notices.release(x.id)" (focusin)="notices.hold(x.id)" (focusout)="notices.release(x.id)">
             @if (x.agent) { <img class="nt-logo" [src]="'agents/' + x.agent + '.svg'" alt="" width="18" height="18" /> } @else { <span class="nt-dot" aria-hidden="true"></span> }
             <span class="nt-text"><b>{{ x.title }}</b>@if (x.sub) { <span>{{ x.sub }}</span> }</span>
             @if (x.action) { <button class="nt-act" (click)="act(x)">{{ x.action.label }}</button> }
