@@ -108,19 +108,21 @@ describe('Settings sections', () => {
     expect(panel.querySelectorAll('.dg-check input:checked').length).toBe(4);
     expect([...panel.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Lưu gói…')).toBe(true);
   });
-  it('Giới thiệu shows the version and the resource meter', async () => {
+  it('Giới thiệu shows the version, links and resources per run', async () => {
     const { root } = await open('about');
     const { version } = await backend.appVersion();
     expect(root.querySelector('.set-about')?.textContent).toContain(`v${version}`);
-    expect(root.querySelector('.set-about')?.textContent).toContain('commit mock');
-    expect(root.querySelector('tg-resource-meter')).not.toBeNull();
+    expect(root.querySelector('.abt-name .mono')?.textContent).toContain('mock');
+    expect([...root.querySelectorAll('.abt-links .link')].map((b) => b.textContent?.trim())).toEqual(['Hướng dẫn sử dụng', `Có gì mới ở ${version.split('.').slice(0, 2).join('.')}`, 'Báo lỗi']);
+    expect(root.querySelectorAll('.abt-proc').length).toBeGreaterThan(0);
+    expect(root.querySelector('.abt-totals')?.textContent).toContain('CPU');
   });
   it('Giới thiệu says when a newer release is out, and why a check failed', async () => {
     const { root, fixture } = await open('about');
     const check = () => root.querySelector<HTMLButtonElement>('.set-version')!;
     backend.latestVersion = async () => ({ latest: '99.0.0', newer: true });
     check().click(); await new Promise((r) => setTimeout(r)); fixture.detectChanges();
-    expect(root.querySelector('.set-about')?.textContent).toContain('có v99.0.0');
+    expect(root.querySelector('.abt-update')?.textContent).toContain('Đã có v99.0.0.');
     expect(check().classList).toContain('newer');
     backend.latestVersion = () => Promise.reject(new Error('Không kết nối được GitHub để kiểm tra bản mới.'));
     check().click(); await new Promise((r) => setTimeout(r)); fixture.detectChanges();

@@ -16,6 +16,8 @@ export class VersionService {
   readonly latest = signal<LatestVersion | null>(null);
   readonly checking = signal(false);
   readonly error = signal<string | null>(null);
+  /** When the last check answered, for "Checked 3 h ago". */
+  readonly checkedAt = signal<number | null>(null);
 
   /** The version only; the commit is in the tooltip, for telling two builds apart. */
   readonly label = computed(() => {
@@ -51,6 +53,7 @@ export class VersionService {
     this.checking.set(true);
     try {
       this.latest.set(await this.backend.latestVersion());
+      this.checkedAt.set(Date.now());
       this.error.set(null);
     } catch (e) {
       this.error.set(errorText(e));

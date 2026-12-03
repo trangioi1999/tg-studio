@@ -40,6 +40,10 @@ $light: (
   accent-tide: oklch(50% 0.12 235),
   accent-plum: oklch(50% 0.14 350),
   accent-ink: #ffffff,
+  // the TG app mark (About): same in both themes
+  brand-from: #e2b45a,
+  brand-to: #c2891c,
+  brand-ink: #ffffff,
   // editor syntax
   syn-comment: #57664d,
   syn-keyword: #76358c,
@@ -88,6 +92,9 @@ $dark: (
   accent-tide: oklch(70% 0.12 230),
   accent-plum: oklch(68% 0.14 350),
   accent-ink: #1a1816,
+  brand-from: #e2b45a,
+  brand-to: #c2891c,
+  brand-ink: #ffffff,
   syn-comment: #8c857a,
   syn-keyword: #c4a7ff,
   syn-type: #f2cc8f,

@@ -3,7 +3,7 @@ import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { AgentBackend } from '../core/backend';
 import { fmtBytes, fmtCpu } from '../shared/utils/format';
 import { ResourceReport, UsageGroup } from '../core/protocol';
-import { AGENT_META } from '../services/agents/agent-meta';
+import { resourceRows } from '../services/app/resources';
 import { RunsService } from '../services/runs/runs.service';
 import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
@@ -61,27 +61,7 @@ export class ResourceMeter {
   protected readonly cpu = fmtCpu;
   protected readonly t = t;
 
-  protected readonly rows = computed(() => {
-    const r = this.report();
-    if (!r) return [];
-    const runs = this.runs.runs();
-    const order = { app: 0, run: 1, warm: 2, terminal: 3, other: 4 } as const;
-    return [...r.groups].sort((a, b) => order[a.kind] - order[b.kind] || b.memory - a.memory).map((group, i) => {
-      const children = group.processes.length;
-      const procs = t('shell.resProcs', { n: children });
-      if (group.kind === 'run') {
-        const run = runs.find((x) => x.id === group.runId);
-        const live = !!run && (run.status === 'running' || run.status === 'idle');
-        return { key: `run:${group.runId}`, group, agent: run?.agent ?? null,
-          label: run ? (run.prompt || AGENT_META[run.agent].name).slice(0, 60) : t('shell.resClosedChat'), detail: `${run ? AGENT_META[run.agent].name + ' · ' : ''}${procs}`,
-          stop: live, stopTitle: t('shell.resStopChat') };
-      }
-      if (group.kind === 'warm') return { key: 'warm', group, agent: null, label: t('shell.resWarm'), detail: t('shell.resWarmDetail', { procs }), stop: false, stopTitle: '' };
-      if (group.kind === 'terminal') return { key: `terminal:${group.runId}`, group, agent: null, label: t('shell.resTerminal'), detail: procs, stop: true, stopTitle: t('shell.resStopOther') };
-      if (group.kind === 'other') return { key: `other:${i}`, group, agent: null, label: t('shell.resOther'), detail: group.processes.map((p) => p.name).join(', '), stop: true, stopTitle: t('shell.resStopOther') };
-      return { key: 'app', group, agent: null, label: 'TG Studio', detail: r.webview ? t('shell.resCoreUi') : t('shell.resCore'), stop: false, stopTitle: '' };
-    });
-  });
+  protected readonly rows = computed(() => resourceRows(this.report(), this.runs.runs()));
 
   constructor() {
     let timer: ReturnType<typeof setTimeout> | undefined;

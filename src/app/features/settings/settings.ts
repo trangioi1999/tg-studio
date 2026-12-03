@@ -11,7 +11,7 @@ import { DiagnosticsService } from '../../services/app/diagnostics.service';
 import { SETTINGS_ORDER, SettingsTab, UiService } from '../../services/app/ui.service';
 import { VersionService } from '../../services/app/version.service';
 import { PriceSettings } from './price-settings';
-import { ResourceMeter } from '../../layout/resource-meter';
+import { AboutPanel } from './about-panel';
 import { AgentsService } from '../../services/agents/agents.service';
 import { I18nService, type LangPref } from '../../services/app/i18n.service';
 import { IS_MAC } from '../../shared/utils/keys';
@@ -24,7 +24,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
 /** Cài đặt: a page header with one row of tabs, one kind of row for every setting (design v2). */
 @Component({
   selector: 'tg-settings',
-  imports: [AccountsPanel, ProxyList, DiagnosticsPanel, NetworkSettings, AgentsPanel, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
+  imports: [AccountsPanel, ProxyList, DiagnosticsPanel, NetworkSettings, AgentsPanel, BackdropSettings, Integrations, PriceSettings, AboutPanel],
   template: `
     <div class="st-shell">
       <div class="st-wrap">
@@ -87,36 +87,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
           @case ('connections') { <tg-integrations /> }
           @case ('budget') { <div id="set-prices"><tg-price-settings /></div> }
           @case ('diagnostics') { <tg-diagnostics-panel /> }
-          @case ('about') {
-            <div class="set-about st-stack">
-              <section class="st-group">
-                <h3>{{ t('settings.version') }}</h3>
-                <div class="st-box">
-                  @if (version.label()) {
-                    <div class="st-row">
-                      <div class="st-row-text">
-                        <h4>TG Studio <span class="mono dim">{{ version.label() }}</span>
-                          @if (version.latest()?.newer) { <span class="tag warn">{{ t('settings.newer', { version: version.latest()!.latest }) }}</span> }
-                        </h4>
-                        <p class="set-ver-note">{{ version.title() }}</p>
-                        @if (version.current(); as v) { <span class="st-where">commit {{ v.commit }}</span> }
-                      </div>
-                      <button class="btn sm set-version" [class.newer]="version.latest()?.newer" [disabled]="version.checking()" [title]="version.title()" (click)="version.check()">{{ version.checking() ? t('settings.checking') : t('settings.checkUpdate') }}</button>
-                    </div>
-                  }
-                </div>
-              </section>
-              <section class="st-group">
-                <h3>{{ t('settings.resources') }}</h3>
-                <div class="st-box">
-                  <div class="st-row">
-                    <div class="st-row-text"><h4>{{ t('settings.resourcesUse') }}</h4><p>{{ t('settings.resourcesLead') }}</p></div>
-                    <tg-resource-meter />
-                  </div>
-                </div>
-              </section>
-            </div>
-          }
+          @case ('about') { <tg-about-panel /> }
         }
       </div>
       </div>
