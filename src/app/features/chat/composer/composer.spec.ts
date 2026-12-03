@@ -28,27 +28,21 @@ async function setup(r: Run) {
   return { fixture, el: fixture.nativeElement as HTMLElement, chat };
 }
 
-const buttons = (el: HTMLElement) => Array.from(el.querySelectorAll<HTMLButtonElement>('.cx-row button'));
 const tipOf = (el: HTMLElement, sel: string) => el.querySelector<HTMLElement>(`.cx-row ${sel}`)?.getAttribute('data-tip');
-/** What a button shows besides its icon: a badge only. */
-const shown = (b: HTMLElement) => {
-  const copy = b.cloneNode(true) as HTMLElement;
-  copy.querySelectorAll('.cx-badge').forEach((x) => x.remove());
-  return copy.textContent!.trim();
-};
+/** The words a chip shows (board `Chat`: "Claude · Opus 4.5", "Ask first", "In place"). */
+const textOf = (el: HTMLElement, sel: string) => el.querySelector<HTMLElement>(`.cx-row ${sel}`)?.textContent!.replace(/\s+/g, ' ').trim();
 
-describe('composer, icons only', () => {
+describe('composer, labeled chips', () => {
   afterEach(() => localStorage.removeItem('tg.repo'));
 
-  it('every button has a tooltip equal to its label and no words', async () => {
+  it('every button is named; icon buttons carry a tooltip equal to the name', async () => {
     const { el } = await setup(run());
-    const all = buttons(el);
+    const all = Array.from(el.querySelectorAll<HTMLButtonElement>('.cx-row button'));
     expect(all.length).toBeGreaterThanOrEqual(5);
     for (const b of all) {
-      const label = b.getAttribute('aria-label');
-      expect(label, b.outerHTML).toBeTruthy();
-      expect(b.getAttribute('data-tip')).toBe(label);
-      expect(shown(b), b.outerHTML).toBe('');
+      const name = b.getAttribute('aria-label') ?? b.textContent!.trim();
+      expect(name, b.outerHTML).toBeTruthy();
+      if (b.classList.contains('cx-ib') || b.classList.contains('cx-send')) expect(b.getAttribute('data-tip')).toBe(b.getAttribute('aria-label'));
     }
   });
 
@@ -61,15 +55,15 @@ describe('composer, icons only', () => {
     try {
       fixture.detectChanges();
       expect(tipOf(el, '.cx-plus')).toBe('Add a file, command or skill');
-      expect(tipOf(el, 'tg-perm-menu button')).toBe('Ask first');
-      expect(tipOf(el, 'tg-place-menu button')).toBe('Current folder');
+      expect(textOf(el, 'tg-perm-menu button')).toBe('Ask first');
+      expect(textOf(el, 'tg-place-menu button')).toBe('In place');
       expect(el.querySelector('textarea')!.getAttribute('placeholder')).toBe('Give an agent a task or ask it something');
       expect(el.querySelector('.chat-tab')!.textContent!.trim()).toBe('Chat');
     } finally {
       setLang('vi');
     }
     fixture.detectChanges();
-    expect(tipOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
+    expect(textOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
   });
 
   it('says who works, what it may do, where, and how full the context is', async () => {
@@ -77,25 +71,29 @@ describe('composer, icons only', () => {
     chat.setPerm('ask');
     fixture.detectChanges();
     expect(tipOf(el, '.cx-plus')).toBe('Thêm tệp, lệnh hoặc skill');
-    expect(tipOf(el, 'tg-agent-menu button')).toMatch(/^Claude Code/);
-    expect(tipOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
-    expect(tipOf(el, 'tg-place-menu button')).toBe('Thư mục hiện tại');
-    expect(tipOf(el, '.ctx-chip')).toBe('6%  56.7k / 1M');
+    expect(textOf(el, 'tg-agent-menu button')).toMatch(/^Claude/);
+    expect(el.querySelector('.cx-row tg-agent-menu button')!.getAttribute('aria-label')).toMatch(/^Claude Code/);
+    expect(textOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
+    expect(textOf(el, 'tg-place-menu button')).toBe('Làm thẳng');
+    expect(el.querySelector('.cx-row tg-place-menu button')!.getAttribute('aria-label')).toBe('Thư mục hiện tại');
+    expect(textOf(el, '.ctx-chip')).toBe('6% · 56.7k / 1M');
+    expect(el.querySelector('.cx-row .ctx-chip')!.getAttribute('aria-label')).toBe('6%  56.7k / 1M');
     chat.setPerm('auto');
     chat.setPlace('draft', 'main');
     fixture.detectChanges();
-    expect(tipOf(el, 'tg-perm-menu button')).toBe('Tự làm');
-    expect(tipOf(el, 'tg-place-menu button')).toBe('Bản nháp từ main');
+    expect(textOf(el, 'tg-perm-menu button')).toBe('Tự làm');
+    expect(textOf(el, 'tg-place-menu button')).toBe('Bản nháp · main');
     chat.setPerm('read');
     fixture.detectChanges();
-    expect(tipOf(el, 'tg-perm-menu button')).toBe('Chỉ hỏi');
+    expect(textOf(el, 'tg-perm-menu button')).toBe('Chỉ hỏi');
   });
 
   it('names the model after the agent', async () => {
     const { fixture, el, chat } = await setup(run());
     chat.agents.setPref('claude', { model: 'opus-x' });
     fixture.detectChanges();
-    expect(tipOf(el, 'tg-agent-menu button')).toBe('Claude Code, opus-x');
+    expect(textOf(el, 'tg-agent-menu button')).toBe('Claude · opus-x');
+    expect(el.querySelector('.cx-row tg-agent-menu button')!.getAttribute('aria-label')).toBe('Claude Code, opus-x');
   });
 
   it('keeps the menus as they were', async () => {

@@ -55,9 +55,9 @@ import { ChatState } from '../chat.state';
     <article class="turn">
       <header class="turn-who">
         <tg-agent-avatar [agent]="tr.agent" [size]="24" />
-        <strong>{{ meta[tr.agent].name }}</strong>
+        <strong [title]="meta[tr.agent].name">{{ shortName(tr) }}</strong>
         @if (tr.account && tr.account !== 'default') { <span class="ac-chip"><span class="ac-ini xs" aria-hidden="true">{{ chat.accounts.label(tr.agent, tr.account).charAt(0).toUpperCase() }}</span><span class="ac-chip-name">{{ chat.accounts.label(tr.agent, tr.account) }}</span></span> }
-        <span class="dim">{{ tr.model ? '· ' + tr.model + ' ' : '' }}· {{ permLabel(tr) }} · {{ duration(tr) }}@if (tr.credits; as c) { · <span [title]="creditsTitle(tr)">{{ fmtCredits(c.turn) }} credit</span> } @else if (costOf(tr) !== null) { · {{ usd(costOf(tr)) }} }</span>
+        <span class="turn-meta mono" [title]="permLabel(tr)">{{ tr.model ? tr.model + ' · ' : '' }}{{ duration(tr) }}@if (tr.credits; as c) { · <span [title]="creditsTitle(tr)">{{ fmtCredits(c.turn) }} credit</span> } @else if (costOf(tr) !== null) { · {{ usd(costOf(tr)) }} }</span>
         <span class="spacer"></span>
         <span class="pill" [attr.data-status]="turnStatus(tr)">
           @switch (turnStatus(tr)) {
@@ -185,6 +185,12 @@ export class ChatTurn {
     setTimeout(() => this.copied() === key && this.copied.set(null), 1500);
   }
 
+  /** Board `Chat`: "Claude", not "Claude Code"; the full name stays in the tooltip. */
+  protected shortName(r: Run): string {
+    return AGENT_META[r.agent].name.replace(/ (Code|CLI)$/, '');
+  }
+
+  /** What the run may do and where, now in the meta's tooltip (the composer chips show it). */
   protected permLabel(r: Run): string {
     if (!r.task || r.perm === 'read') return t('conversation.permRead');
     const where = t(r.place === 'direct' ? 'conversation.placeDirect' : 'conversation.placeDraft');

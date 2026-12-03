@@ -156,6 +156,13 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Skills: chip agent (logo 16, tên ngắn, số), ô Filter skills (≥ 220 px); nhóm = nhãn CAPS + đường dẫn mono, lưới 3 cột thẻ `/tên` (Codex `$tên`) + tag `project` / `user` / `plugin`.
 - Lệch board, giữ hành vi thật: chip **Library** (thư viện SKILL.md của app) sau các agent; nút đọc lại cạnh ô lọc; nút Cài / Cập nhật / Đưa vào thư viện trong thẻ; nhóm "Có trong thư viện, <agent> chưa có".
 
+### 6.4 Chat
+
+- Composer: chip có chữ (12.5 px, viền `--line`, nền `--raised`, bo 8): `<logo> Claude · <model> ⌄`, quyền (`Ask first` / `Ask only` / `Autonomous`), nơi làm việc (`In place` / `Draft · <nhánh>`); vòng context kèm số mono `62% · 124k / 200k`; nút gửi tối 32 px bo 10 (Dừng cùng kiểu).
+- Thẻ duyệt: nền `--wait-tint`, viền `--wait-line`, bo 12; `<icon> <Agent> wants to run a command` (sửa tệp: `wants to edit a file`, còn lại `wants to use a tool`), lệnh trong hộp mono nền `--raised`; nút theo thứ tự **Allow once ⏎** (tối) · **Always allow <luật>** · **Deny**.
+- Tin của agent: logo 24 · tên ngắn 600 13 px · dòng meta mono 11.5 px `--faint` `<model> · <thời lượng> · <chi phí>`.
+- Lệch board, giữ hành vi thật: không có hàng tiêu đề riêng trong chat (tiêu đề, thư mục, nhánh đã ở thanh tiêu đề; chỗ đó là tab Chat | Plan & notes), pill trạng thái nằm ở từng lượt; nút **+** (tệp, lệnh) thay cho kẹp giấy và "@ Add context", chưa có nút Delegate trong composer (agent tự gọi `delegate`); quyền và nơi làm việc của lượt nằm trong tooltip của dòng meta; thẻ duyệt vẫn gắn trên composer, phím tắt hiện theo hệ điều hành (`⌘↵` / `Ctrl+↵`), meta bên phải là tiêu đề tool (app chưa biết "Step N of the plan"); Tegi không vào thẻ, Tegi của dock vẫn đứng trên composer.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

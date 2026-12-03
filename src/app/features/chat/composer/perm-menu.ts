@@ -8,7 +8,7 @@ import { t } from '../../../i18n/translate';
   imports: [],
   host: { class: 'pop-anchor' },
   template: `
-      <button class="cx-ib" [class.open]="chat.menu() === 'perm'" [attr.data-perm]="chat.perm()" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'perm'" [attr.aria-label]="tip()" [attr.data-tip]="tip()" (click)="chat.toggleMenu('perm')">
+      <button class="cx-chip" [class.open]="chat.menu() === 'perm'" [attr.data-perm]="chat.perm()" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'perm'" (click)="chat.toggleMenu('perm')">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6Z"/>
           @switch (chat.perm()) {
             @case ('read') { <path d="M8.5 12s1.3-2.5 3.5-2.5 3.5 2.5 3.5 2.5-1.3 2.5-3.5 2.5-3.5-2.5-3.5-2.5z"/> }
@@ -16,6 +16,7 @@ import { t } from '../../../i18n/translate';
             @default { <path d="M12 8v4M12 15.5v.5"/> }
           }
         </svg>
+        <span>{{ tip() }}</span>
       </button>
       @if (chat.menu() === 'perm') {
         <div class="pop perm-pop" role="listbox" [attr.aria-label]="t('chat.perm.menu')" (keydown.escape)="chat.menu.set(null)">

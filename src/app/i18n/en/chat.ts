@@ -111,6 +111,9 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.place.draftNote': 'A draft is a separate copy of the repo: your code changes only when you press Accept. The agent sees only committed code.',
   'chat.place.tipParallel': 'Several agents always work in separate drafts',
   'chat.place.tipDraft': 'Draft from {branch}',
+  'chat.place.chipDirect': 'In place',
+  'chat.place.chipDraft': 'Draft · {branch}',
+  'chat.place.chipDrafts': 'Separate drafts',
 
   // Git setup
   'chat.git.label': 'Set up Git',
@@ -177,8 +180,9 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.dock.thinking': 'thinking…',
   'chat.dock.writing': 'writing the answer…',
   'chat.perm.askLabel': 'Approval: {title}',
-  'chat.perm.tegiHolds': 'Tegi is holding the run until you choose',
-  'chat.perm.needsYou': 'Needs your approval',
+  'chat.perm.wantsRun': '{agent} wants to run a command',
+  'chat.perm.wantsEdit': '{agent} wants to edit a file',
+  'chat.perm.wantsTool': '{agent} wants to use a tool',
   'chat.perm.deny': 'Deny',
   'chat.perm.always': 'Always allow',
   'chat.perm.once': 'Allow once',

@@ -110,6 +110,9 @@ export const chat = {
   'chat.place.draftNote': 'Bản nháp là bản sao riêng của repo: code thật chỉ đổi khi bạn bấm Nhận. Agent chỉ thấy code đã commit.',
   'chat.place.tipParallel': 'Nhiều agent luôn làm trong bản nháp riêng',
   'chat.place.tipDraft': 'Bản nháp từ {branch}',
+  'chat.place.chipDirect': 'Làm thẳng',
+  'chat.place.chipDraft': 'Bản nháp · {branch}',
+  'chat.place.chipDrafts': 'Bản nháp riêng',
 
   // Git setup
   'chat.git.label': 'Chuẩn bị Git',
@@ -176,8 +179,9 @@ export const chat = {
   'chat.dock.thinking': 'đang suy nghĩ…',
   'chat.dock.writing': 'đang viết câu trả lời…',
   'chat.perm.askLabel': 'Xin duyệt: {title}',
-  'chat.perm.tegiHolds': 'Tegi đang giữ lượt chạy tới khi bạn chọn',
-  'chat.perm.needsYou': 'Cần bạn duyệt',
+  'chat.perm.wantsRun': '{agent} muốn chạy một lệnh',
+  'chat.perm.wantsEdit': '{agent} muốn sửa một tệp',
+  'chat.perm.wantsTool': '{agent} muốn dùng một tool',
   'chat.perm.deny': 'Từ chối',
   'chat.perm.always': 'Luôn cho phép',
   'chat.perm.once': 'Cho phép lần này',

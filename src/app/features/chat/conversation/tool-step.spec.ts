@@ -133,14 +133,14 @@ describe('Dòng công cụ CLI', () => {
     const run = applyEvent(base(), { runId: 'r', agent: 'claude', kind: 'tool', atMs: 0, line: null, usage: null, code: null, data: { toolCallId: 't', kind: 'read', status: 'completed', locations: [{ path }], content: [{ type: 'content', content: { type: 'text', text: 'x\ny\n' } }] } as JsonValue }, { stopping: false }).run;
     expect(run.lines[0].result).toBe('2 dòng');
   });
-  it('permLabel dùng tên trên menu quyền', () => {
+  it('permLabel dùng tên trên menu quyền, trong tooltip của dòng meta', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ChatState, useValue: { runs: { now: () => 1 } } }] });
     TestBed.overrideComponent(ChatTurn, { remove: { imports: [Delegations, UserMessage] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     const fixture = TestBed.createComponent(ChatTurn);
     const label = (perm: 'ask' | 'auto', place: 'direct' | 'draft') => {
       fixture.componentRef.setInput('run', { ...base(), perm, place });
       fixture.detectChanges();
-      return fixture.nativeElement.querySelector('.turn-who .dim')?.textContent;
+      return fixture.nativeElement.querySelector('.turn-who .turn-meta')?.getAttribute('title');
     };
     expect(label('auto', 'direct')).toContain('Tự làm · thư mục hiện tại');
     expect(label('ask', 'draft')).toContain('Hỏi trước · bản nháp');
