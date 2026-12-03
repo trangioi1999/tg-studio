@@ -26,9 +26,10 @@ import { Backdrop } from './layout/backdrop';
 import { SessionsDrawer } from './features/sessions/sessions-drawer';
 import { UsageScreen } from './features/usage/usage-screen';
 import { ProjectPage } from './features/project/project-page';
+import { Onboarding, needsOnboarding } from './features/onboarding/onboarding';
 @Component({
   selector: 'app-root',
-  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, ConfirmDialog, SessionsDrawer, UsageScreen, ProjectPage],
+  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, ConfirmDialog, SessionsDrawer, UsageScreen, ProjectPage, Onboarding],
   templateUrl: './app.html',
 })
 export class App {
@@ -38,6 +39,7 @@ export class App {
   protected readonly peek = computed(() => this.ui.narrow() && this.ui.sidebarPeek());
 
   constructor() {
+    if (needsOnboarding()) this.ui.screen.set('onboarding');
     inject(ThemeService);
     // Applies the language choice before the first render.
     inject(I18nService);

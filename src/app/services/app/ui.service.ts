@@ -2,7 +2,7 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { RunsService } from '../runs/runs.service';
 import { WorkspaceService } from '../workspace.service';
 
-export type Screen = 'chat' | 'mission' | 'settings' | 'usage' | 'project';
+export type Screen = 'chat' | 'mission' | 'settings' | 'usage' | 'project' | 'onboarding';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
 export type PanelTab = 'agents' | 'changes' | 'files';
