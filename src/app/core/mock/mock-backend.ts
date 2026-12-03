@@ -235,6 +235,12 @@ export class MockBackend extends AgentBackend {
       // Chỉ hỏi through ACP: reads, answers, changes nothing.
       send({ kind: 'tool', data: { toolCallId: 'r1', title: 'Đọc package.json', kind: 'read', status: 'completed' } }, 60);
       send({ kind: 'message', data: { text: 'Dự án dùng **Angular 22** (mock). Mình chỉ đọc, không sửa tệp nào.' } }, 120);
+      // Asked to change something, Claude in plan mode writes a plan instead (the `AskOnly` board's card).
+      if (agent === 'claude' && /đổi|sửa|thêm|change|fix|add|make/i.test(prompt)) {
+        const content = `1. Đọc chỗ cần đổi cho: ${prompt.slice(0, 60)}\n2. Sửa mã trong \`src/app\`.\n3. Thêm test cạnh tệp đã sửa.\n4. Chạy \`npm test\`.`;
+        send({ kind: 'tool', data: { toolCallId: 'w1', title: 'Write ~/.claude/plans/mock-plan.md', kind: 'edit', status: 'completed',
+          rawInput: { file_path: '/Users/mock/.claude/plans/mock-plan.md', content }, _meta: { claudeCode: { toolName: 'Write' } } } }, 160);
+      }
       this.tasks.get(runId)!.pending = false;
       this.endTurn(runId, run, 200);
       return runId;

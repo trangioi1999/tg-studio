@@ -164,6 +164,12 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Tin của agent: logo 24 · tên ngắn 600 13 px · dòng meta mono 11.5 px `--faint` `<model> · <thời lượng> · <chi phí>`.
 - Lệch board, giữ hành vi thật: không có hàng tiêu đề riêng trong chat (tiêu đề, thư mục, nhánh đã ở thanh tiêu đề; chỗ đó là tab Chat | Plan & notes), pill trạng thái nằm ở từng lượt; nút **+** (tệp, lệnh) thay cho kẹp giấy và "@ Add context", chưa có nút Delegate trong composer (agent tự gọi `delegate`); quyền và nơi làm việc của lượt nằm trong tooltip của dòng meta; thẻ duyệt vẫn gắn trên composer, phím tắt hiện theo hệ điều hành (`⌘↵` / `Ctrl+↵`), meta bên phải là tiêu đề tool (app chưa biết "Step N of the plan"); board `Chat` vẽ icon terminal ở đầu thẻ và meta "Step 5 of the plan", app theo `ChatDark` (Tegi) vì `06` §7 đặt Tegi ở thẻ duyệt.
 
+### 6.5 Chỉ hỏi (board `AskOnly`)
+
+- Chip quyền khi Chỉ hỏi: màu `--run`, viền `--run-line`, nền `--run-tint`.
+- Thẻ kế hoạch: viền `--accent`, bo 14, vòng `0 0 0 3px --accent-soft`; đầu thẻ icon danh sách `--accent-text` + **Proposed plan** + dòng mono `Ask only · nothing has changed` + nút ×; thân là markdown 13.5 px / 1.7; chân nền `--wait-tint`: "Switches this chat to **Ask first** and sends the plan in the same session." + **Do it now** (tối) · **Edit plan** · **Do it in a draft** (chỉ với task). Khi thẻ mở, Tegi của dock ẩn.
+- Lệch board, giữ hành vi thật: thẻ nằm trên composer, không trong tin của agent; dòng mono không có đường dẫn `~/.claude/plans/…` (app chỉ giữ nội dung kế hoạch) và có thêm nút × (bỏ kế hoạch); chip quyền ghi "Ask only" (tên của menu quyền) thay cho "Read only", không có hàng tiêu đề với pill "Read only · nothing is written", chip nơi làm việc ẩn khi Chỉ hỏi.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

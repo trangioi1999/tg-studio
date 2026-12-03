@@ -188,11 +188,15 @@ export const chat = {
   'chat.perm.once': 'Cho phép lần này',
   'chat.perm.defaultTitle': 'Agent muốn dùng một công cụ',
   'chat.proposal.label': 'Kế hoạch sửa code',
-  'chat.proposal.title': '{agent} đã lên kế hoạch sửa code',
-  'chat.proposal.readOnly': '· Chỉ hỏi nên chưa sửa gì',
-  'chat.proposal.show': 'Xem kế hoạch',
+  'chat.proposal.title': 'Kế hoạch đề xuất',
+  'chat.proposal.readOnly': 'Chỉ hỏi · chưa sửa gì',
   'chat.proposal.goTip': 'Chuyển sang Hỏi trước và làm theo kế hoạch',
   'chat.proposal.go': 'Làm luôn',
+  'chat.proposal.edit': 'Sửa kế hoạch',
+  'chat.proposal.draft': 'Làm trong bản nháp',
+  'chat.proposal.dismiss': 'Bỏ kế hoạch',
+  'chat.proposal.switches': 'Chuyển cuộc trò chuyện này sang',
+  'chat.proposal.sameSession': 'và gửi kế hoạch trong cùng phiên.',
 
   // Start screen
   'chat.home.hello': 'Chào!',
