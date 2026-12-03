@@ -176,6 +176,13 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Thẻ đề xuất chuyển việc: viền `--line`, bo 12; logo agent nhận + **<Agent> suggests <Agent> for the next step**, việc trong ngoặc kép, nút **Let <A> delegate to <B>** (tối) · **Switch to <B>** · **Dismiss** (không viền).
 - Lệch board, giữ hành vi thật: mặc định gợi ý là Start fresh cho cuộc trò chuyện dài (board gợi ý Compact first), Resume cho cuộc ngắn; không có chip "Compact first" trong composer, không có dòng "12 earlier turns · show", không có pill "Session closed · yesterday"; đề xuất chuyển việc giữ thêm dòng tệp mono nếu agent gửi.
 
+### 6.7 So sánh (board `Compare`)
+
+- Đầu: nhãn CAPS `Compare · N agents · same prompt` + yêu cầu 20 px; bên phải trạng thái chờ và **Reload**.
+- Thẻ mỗi agent: bo 14, viền `--line`, nền `--raised`; đầu thẻ logo 24 + tên ngắn + model (`default model` nếu không có) + pill trạng thái viết hoa chữ đầu; hàng số 4 cột mono 15 px (time, cost, files, lines `+a −r`, token trong tooltip của cost); danh sách tệp (chữ trạng thái, tên, `+N`); khung xem diff 6 dòng đầu của hunk đầu (nền `--surface-panel`, dòng +/− tô `--done-bg`/`--fail-bg`); tóm tắt là chữ thuần của tin cuối; nút **Use this version** (giãn) + **View changes**. Bản đã chọn có viền `--accent` và vòng `--accent-soft`; khi xác nhận, nút **Apply to repo** tối.
+- Dải ghi chú nền `--wait-tint` trước khi chọn: "Using a version applies the whole draft to your folder." + "The other drafts stay until you clean them up."
+- Lệch board, giữ hành vi thật: So sánh vẫn mở trong tab Thay đổi của panel phải (không thay màn chính), không có nút Side by side | Per file (Ghép thủ công ở dưới thay cho Per file), không có pill "Recommended" và cột tests (app không chấm điểm hay chạy test cho từng bản), không có nút "Ask Claude to merge the best parts" / "Discard all" ở dải ghi chú (dọn bản nháp nằm ở hộp commit sau khi chọn).
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):
