@@ -13,11 +13,11 @@ import { AgentsService } from '../../services/agents/agents.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService } from '../../services/workspace.service';
 
-describe('Settings appearance', () => {
+describe('Settings · General (appearance)', () => {
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({ providers: [
-      { provide: UiService, useValue: { settingsTab: signal('appearance'), screen: signal('settings') } },
+      { provide: UiService, useValue: { settingsTab: signal('general'), screen: signal('settings') } },
       { provide: AgentBackend, useValue: new MockBackend() },
       { provide: DiagnosticsService, useValue: {} },
       { provide: VersionService, useValue: {} },
@@ -31,15 +31,18 @@ describe('Settings appearance', () => {
     const button = (text: string) => [...root.querySelectorAll('button')].find((b) => b.textContent?.trim() === text)!;
     return { fixture, root, button, theme: TestBed.inject(ThemeService) };
   }
-  it('shows Giao diện with three labelled control groups', () => {
+  it('General holds language, colour, motion and shortcuts, as on the board', () => {
     const { root, button } = setup();
-    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Giao diện');
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
     for (const label of ['Chế độ', 'Màu nhấn', 'Chuyển động']) expect(root.querySelector(`[role="group"][aria-label="${label}"]`)).not.toBeNull();
     for (const label of ['Theo hệ thống', 'Tối', 'Sáng', 'Đầy đủ', 'Nhẹ', 'Tắt']) expect(button(label)).toBeDefined();
     for (const label of ['Ember', 'Moss', 'Tide', 'Plum']) {
       expect(root.querySelector(`button[aria-label="${label}"]`)?.hasAttribute('aria-pressed')).toBe(true);
     }
-    expect(root.querySelector('.st-head h2')?.textContent).toBe('Giao diện');
+    const groups = [...root.querySelectorAll('.st-group > h3')].map((h) => h.textContent?.trim());
+    expect(groups[0]).toBe('Ngôn ngữ');
+    expect(groups.at(-1)).toBe('Phím tắt');
+    expect(root.textContent).toContain('Chuyển Chat / Code / Agent');
   });
   it('changes light mode and the selected accent', () => {
     const { root, button, fixture, theme } = setup();
@@ -68,7 +71,7 @@ describe('Settings sections', () => {
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
   });
   afterEach(() => { TestBed.resetTestingModule(); localStorage.clear(); setLang('vi'); document.documentElement.lang = 'vi'; });
-  async function open(tab: 'general' | 'usage' | 'about') {
+  async function open(tab: 'general' | 'budget' | 'diagnostics' | 'about') {
     await TestBed.inject(AgentsService).refresh();
     TestBed.inject(UiService).openSettings(tab);
     const fixture = TestBed.createComponent(Settings);
@@ -78,48 +81,44 @@ describe('Settings sections', () => {
     fixture.detectChanges();
     return { fixture, root: fixture.nativeElement as HTMLElement };
   }
-  it('lists its sections vertically, Chung first by default', async () => {
+  it('shows the page title and one row of tabs in board order, Agent first by default', async () => {
     TestBed.inject(UiService).openSettings();
     const fixture = TestBed.createComponent(Settings); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
+    expect(root.querySelector('.st-page h1')?.textContent).toBe('Cài đặt');
     const tabs = [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(tabs).toEqual(['Chung', 'Giao diện', 'Dự án', 'Agent', 'Tài khoản', 'Kết nối', 'Mạng', 'Sử dụng', 'Giới thiệu']);
-    expect(root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('vertical');
-    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
-    expect(root.querySelector('[role="group"][aria-label="Ngôn ngữ"]')?.textContent).toContain('Tiếng Việt');
+    expect(tabs).toEqual(['Agent', 'Tài khoản', 'Kết nối', 'Mạng', 'Ngân sách và giá', 'Chung', 'Chẩn đoán', 'Giới thiệu']);
+    expect(root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('horizontal');
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Agent');
   });
-  it('Dự án holds the open project hooks, or asks to open a folder', async () => {
-    TestBed.inject(UiService).openSettings('project');
+  it('arrow keys move between tabs and wrap', async () => {
+    TestBed.inject(UiService).openSettings();
     const fixture = TestBed.createComponent(Settings); fixture.detectChanges();
     const root = fixture.nativeElement as HTMLElement;
-    const ws = TestBed.inject(WorkspaceService);
-    if (ws.folder()) expect(root.querySelector('tg-project-settings form[aria-label="Thiết lập dự án"]')).not.toBeNull();
-    else expect(root.textContent).toContain('Mở một thư mục dự án trước.');
+    const list = root.querySelector('[role="tablist"]')!;
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); fixture.detectChanges();
+    expect(TestBed.inject(UiService).settingsTab()).toBe('about');
+    list.dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); fixture.detectChanges();
+    expect(TestBed.inject(UiService).settingsTab()).toBe('agents');
+    expect(root.querySelector('[role="tab"][aria-selected="true"]')?.getAttribute('tabindex')).toBe('0');
   });
-  it('Sử dụng shows plan limits, the cost ledger, then prices and budgets', async () => {
-    const { root } = await open('usage');
-    expect(root.querySelector('.cost-limits')?.textContent).toContain('Hạn mức gói');
-    expect(root.querySelector('.set-usage')?.textContent).toContain('Chi phí');
+  it('Ngân sách và giá holds prices and budgets only; plan limits live on Usage & cost', async () => {
+    const { root } = await open('budget');
     expect(root.querySelector('#set-prices tg-price-settings')).not.toBeNull();
+    expect(root.querySelector('.cost-limits, tg-usage-screen')).toBeNull();
   });
-  it('Sử dụng says a known source has no number yet, and reads again when asked', async () => {
-    backend.accountLimits = async () => [];
-    let claudeCalls = 0;
-    backend.refreshClaudeLimits = async () => { claudeCalls += 1; return null; };
-    const { root, fixture } = await open('usage');
-    expect(root.querySelector('.cost-limits')?.textContent).toContain('chưa có số');
-    const before = claudeCalls;
-    [...root.querySelectorAll<HTMLButtonElement>('.cost-limits button')].find((b) => b.textContent?.includes('Cập nhật'))!.click();
-    await new Promise((r) => setTimeout(r)); fixture.detectChanges();
-    expect(claudeCalls).toBe(before + 1);
+  it('Chẩn đoán lists the agents found and saves the support bundle', async () => {
+    const { root } = await open('diagnostics');
+    expect(root.querySelector('.set-diag')?.textContent).toContain('Agent tìm thấy');
+    expect(root.querySelectorAll('.set-diag tg-agent-avatar').length).toBeGreaterThan(0);
+    expect([...root.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Lưu gói chẩn đoán')).toBe(true);
   });
-  it('Giới thiệu shows the version, the resource meter and the diagnostics report', async () => {
+  it('Giới thiệu shows the version and the resource meter', async () => {
     const { root } = await open('about');
     const { version } = await backend.appVersion();
     expect(root.querySelector('.set-about')?.textContent).toContain(`v${version}`);
     expect(root.querySelector('.set-about')?.textContent).toContain('commit mock');
     expect(root.querySelector('tg-resource-meter')).not.toBeNull();
-    expect([...root.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Lưu gói chẩn đoán')).toBe(true);
   });
   it('Giới thiệu says when a newer release is out, and why a check failed', async () => {
     const { root, fixture } = await open('about');
@@ -132,22 +131,15 @@ describe('Settings sections', () => {
     check().click(); await new Promise((r) => setTimeout(r)); fixture.detectChanges();
     expect(check().title).toContain('Không kiểm tra được bản mới: Không kết nối được GitHub');
   });
-  it('section titles and plan limits follow the language', async () => {
-    backend.accountLimits = async () => [];
-    const { root, fixture } = await open('usage');
-    expect(root.querySelector('.cost-limits h2')?.textContent).toBe('Hạn mức gói');
-    expect(root.querySelector('#set-usage-h')?.textContent).toBe('Chi phí');
+  it('tab names and section titles follow the language', async () => {
+    const { root, fixture } = await open('about');
     setLang('en'); fixture.detectChanges();
-    expect(root.querySelector('.cost-limits h2')?.textContent).toBe('Plan limits');
-    expect(root.querySelector('.cost-limits')?.textContent).toContain('no number yet');
-    expect(root.querySelector('#set-usage-h')?.textContent).toBe('Cost');
-    expect(root.querySelector('#set-budget-h')?.textContent).toBe('Budget');
-    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['General', 'Appearance', 'Project', 'Agents', 'Accounts', 'Connections', 'Network', 'Usage', 'About']);
-    TestBed.inject(UiService).openSettings('about'); fixture.detectChanges();
-    expect(root.querySelector('.set-about')?.textContent).toContain('Diagnostics bundle');
-    TestBed.inject(UiService).openSettings('appearance'); fixture.detectChanges();
-    expect(root.querySelector('.st-head h2')?.textContent).toBe('Appearance');
-    expect(root.querySelector('.st-group h3')?.textContent).toBe('Colour');
+    expect(root.querySelector('.st-page h1')?.textContent).toBe('Settings');
+    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Agents', 'Accounts', 'Connections', 'Network', 'Budget & pricing', 'General', 'Diagnostics', 'About']);
+    TestBed.inject(UiService).openSettings('diagnostics'); fixture.detectChanges();
+    expect(root.querySelector('.set-diag')?.textContent).toContain('Diagnostics bundle');
+    TestBed.inject(UiService).openSettings('general'); fixture.detectChanges();
+    expect(root.querySelector('.st-lead')?.textContent).toContain('Language, theme');
   });
   it('Chung offers three languages and switches at once, without recreating the screen', async () => {
     const { root, fixture } = await open('general');
@@ -160,7 +152,6 @@ describe('Settings sections', () => {
     expect(TestBed.inject(I18nService).pref()).toBe('en');
     expect(localStorage.getItem('tg.lang')).toBe('en');
     expect(root.querySelector('.st-group')).toBe(section);
-    expect(root.querySelector('.st-head h2')?.textContent).toBe('General');
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('General');
     expect(root.querySelector('[role="group"][aria-label="Language"] button[aria-pressed="true"]')?.textContent?.trim()).toBe('English');
   });

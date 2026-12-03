@@ -8,6 +8,8 @@
     @switch (ui.screen()) {
       @case ('mission') { <tg-agent-board class="center screen" /> }
       @case ('settings') { <tg-settings class="center screen" /> }
+      @case ('usage') { <tg-usage-screen class="center screen" /> }
+      @case ('project') { <tg-project-page class="center screen" /> }
       @default {
         <tg-agent-panel class="center chat" />
       }

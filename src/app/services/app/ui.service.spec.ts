@@ -36,9 +36,19 @@ describe('UiService sidebar', () => {
 
   it('opens Cài đặt on the asked tab', () => {
     const ui = setup();
-    ui.openSettings('usage');
+    ui.openSettings('budget');
     expect(ui.screen()).toBe('settings');
-    expect(ui.settingsTab()).toBe('usage');
+    expect(ui.settingsTab()).toBe('budget');
+    ui.openSettings();
+    expect(ui.settingsTab()).toBe('agents');
+  });
+
+  it('opens a project page for the asked folder', () => {
+    const ui = setup();
+    ui.openProject('/repo');
+    expect(ui.screen()).toBe('project');
+    expect(ui.projectRoot()).toBe('/repo');
+    expect(ui.view()).toBeNull();
   });
 
   it('folds the file tree in a narrow code panel unless the user asks for it', () => {

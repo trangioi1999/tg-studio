@@ -115,4 +115,5 @@ export const usage: Record<keyof typeof vi, string> = {
   'usage.apply': 'Apply',
   'usage.backfill': 'Also apply to earlier runs (only those with no price at all)',
   'usage.priceNote': 'A new price applies from the moment you click; earlier runs keep the price they ran at. Leave all three fields empty and Apply to remove a price.',
+  'usage.title': 'Usage & cost',
 };

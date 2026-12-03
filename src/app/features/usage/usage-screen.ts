@@ -16,7 +16,7 @@ import { t } from '../../i18n/translate';
   template: `
 <section class="set-usage" aria-labelledby="set-usage-h">
   <div class="set-usage-head">
-    <div><h2 id="set-usage-h">{{ t('usage.cost') }}</h2><p class="dim">{{ t('usage.lead') }}</p></div>
+    <div class="pg-title"><h1 id="set-usage-h">{{ t('usage.title') }}</h1><p>{{ t('usage.lead') }}</p></div>
     <span class="spacer"></span>
     <div class="segmented" role="group" [attr.aria-label]="t('usage.range')">
       @for (d of use.ranges; track d) {

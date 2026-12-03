@@ -34,6 +34,15 @@ async function setup() {
 const more = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-label="Thao tác cuộc trò chuyện"][aria-haspopup]');
 
 describe('Title bar', () => {
+  it('the Agent view carries the count of approval cards, hidden at 0', async () => {
+    const { runs, el, render } = await setup();
+    const agentTab = () => [...el.querySelectorAll<HTMLButtonElement>('.tb-views button')].find((b) => b.textContent!.includes('Agent'))!;
+    expect(agentTab().querySelector('.tb-badge')).toBeNull();
+    runs.runs.set([run({ status: 'running', permissions: [{}, {}] as Run['permissions'] })]);
+    render();
+    expect(agentTab().querySelector('.tb-badge')?.textContent?.trim()).toBe('2');
+  });
+
   it('shows the … menu only for an open conversation, and the panel toggle only on the chat', async () => {
     const { runs, ui, el, render } = await setup();
     expect(more(el)).toBeNull();

@@ -25,11 +25,11 @@ Màn chào mừng có nút **Mở thư mục dự án…** và, ngay dưới, c�
 | Vùng | Nội dung |
 |---|---|
 | Thanh trên | Nút thu gọn thanh bên, tên dự án và nhánh (bấm để gõ đường dẫn), tên cuộc trò chuyện, chip **Giả lập** khi chạy thử trong trình duyệt. Bên phải: chi phí của cuộc trò chuyện, nút **…** (xoá cuộc trò chuyện) và nút ẩn/hiện panel; hai nút này chỉ có ở màn chat |
-| Cột trái | **Trò chuyện mới**, **Tìm kiếm** (⌘K / Ctrl+K: cuộc trò chuyện rồi tệp), **Bảng agent** (số bên cạnh là yêu cầu duyệt đang chờ), rồi nhóm **Dự án** (nút thư mục bên cạnh để mở thêm dự án) với các cuộc trò chuyện của từng dự án. Dưới cùng là **Cài đặt** (gồm cả Chi phí ở mục Sử dụng). Thu gọn thành dải biểu tượng bằng ⌘B / Ctrl+B; cửa sổ hẹp hơn 1200 px thì tự thu gọn, ⌘B mở danh sách đè lên khung chat |
+| Cột trái | **Trò chuyện mới**, **Tìm kiếm** (⌘K / Ctrl+K: cuộc trò chuyện rồi tệp), **Sử dụng và chi phí**, **Cài đặt**, rồi nhóm **Dự án** (nút thư mục bên cạnh để mở thêm dự án; nút `…` của một dự án mở trang thiết lập của nó) với các cuộc trò chuyện của từng dự án. Dưới cùng là dòng Tegi (phiên đang chạy) và **Tài khoản và mạng** để đổi nhanh tài khoản của từng agent và proxy. **Bảng agent** là view **Agent** ở giữa thanh tiêu đề (số bên cạnh là yêu cầu duyệt đang chờ); ⌘1/2/3 (Ctrl+1/2/3) chuyển Chat / Code / Agent. Thu gọn thành dải biểu tượng bằng ⌘B / Ctrl+B; cửa sổ hẹp hơn 1200 px thì tự thu gọn, ⌘B mở danh sách đè lên khung chat |
 | Giữa | Cuộc trò chuyện và ô chat. Thẻ duyệt luôn ghim ngay trên ô chat |
 | Bên phải | Panel ba tab: **Agent** (các agent của cuộc trò chuyện, agent con thụt vào; bấm để mở cửa sổ lớn), **Thay đổi** (số tệp agent sửa; tệp, commit, hoàn tác, push; khi chạy nhiều agent có nút **So sánh**), **Tệp** (cây tệp và editor, nút thư mục bật/tắt cây tệp). Bên dưới là ngăn **Terminal \| Log**, thu/mở bằng nút mũi tên, kéo mép trên để đổi cao. Panel chỉ đổi tab khi bạn bấm hoặc mở thứ gì đó: mở tệp (cây tệp, ⌘P) sang **Tệp**, **Xem thay đổi** sang **Thay đổi**. Esc hoặc nút ẩn/hiện panel đóng panel. Mỗi cuộc trò chuyện giữ tab tệp riêng. Tự mở một lần khi có thay đổi đầu tiên; panel nằm cạnh khung chat, không che thẻ duyệt. Ở Bảng agent và Cài đặt panel ẩn |
 
-**Hạn mức 5 giờ và 7 ngày** của từng agent nằm ở **Cài đặt › Sử dụng**. Số do CLI báo: Codex đọc từ log phiên của nó, Claude có số sau lượt chạy đầu.
+**Hạn mức 5 giờ và 7 ngày** của từng agent nằm ở màn **Sử dụng và chi phí**. Số do CLI báo: Codex đọc từ log phiên của nó, Claude có số sau lượt chạy đầu.
 
 Tệp mở từ **Dự án** chỉ đọc; muốn sửa thì giao cho agent. Tệp trong **Bản nháp** sửa được.
 
@@ -93,7 +93,7 @@ Khi agent muốn chạy lệnh hoặc sửa tệp, thẻ **Cần bạn duyệt**
 
 Phiên do app mở luôn xin duyệt, kể cả khi Claude Code trên máy đặt chế độ tự duyệt.
 
-`git push`, merge và `gh pr merge` luôn bị từ chối. Mục **Bảng agent** ở cột trái có số thẻ đang chờ.
+`git push`, merge và `gh pr merge` luôn bị từ chối. View **Agent** ở thanh tiêu đề có số thẻ đang chờ.
 
 ## 6. Review và commit
 
@@ -133,7 +133,7 @@ Mở **Cài đặt › Dự án** (áp cho dự án đang mở):
 
 ## 8. Bảng agent
 
-Mở **Bảng agent** ở cột trái để xem mọi cuộc trò chuyện có agent đang chạy hoặc chờ duyệt trên các dự án, cùng những cuộc trò chuyện có lượt kết thúc trong 24 giờ qua. Mỗi cuộc trò chuyện có một thẻ cho lượt chính mới nhất; agent con có thẻ riêng ghi **↳ của …**.
+Mở view **Agent** ở thanh tiêu đề (⌘3) để xem mọi cuộc trò chuyện có agent đang chạy hoặc chờ duyệt trên các dự án, cùng những cuộc trò chuyện có lượt kết thúc trong 24 giờ qua. Mỗi cuộc trò chuyện có một thẻ cho lượt chính mới nhất; agent con có thẻ riêng ghi **↳ của …**.
 
 Lọc bằng **Tất cả**, **Cần bạn**, **Đang chạy**, **Xong**, **Đang ngủ**. Mỗi thẻ có mèo theo hoạt động, logo agent, tên việc, dự án, ba dòng nhật ký cuối, thời gian của lượt hiện tại, chi phí và mức dùng ngữ cảnh nếu agent có báo. **Xong** là lượt vừa hoàn thành; sau 5 phút không hoạt động hoặc khi nạp lại phiên đã đóng, thẻ thành **Đang ngủ**. Agent lỗi hiện **Lỗi** trong **Tất cả**. Số liệu của phiên nằm gọn ở đầu trang, số bằng 0 không hiện; **Chờ xem** đếm nhóm bản nháp song song một lần.
 
@@ -147,7 +147,7 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 - **reported**: chi phí do CLI tự báo (Claude Code). **estimated**: token × bảng giá bạn nhập. **chưa có giá**: chỉ có token.
 - **Bảng giá** (USD / 1 triệu token): giá mới áp dụng từ lúc bấm, lượt cũ giữ giá cũ. Đánh dấu *Áp dụng cho cả các lượt trước* để định giá dữ liệu cũ chưa có giá.
 - **Ngân sách**: mỗi task và mỗi ngày. Vượt mức task thì run đó dừng; chạm mức ngày thì mọi run dừng và không giao việc mới được. Nhiều agent chỉ báo chi phí khi xong, nên việc dừng chỉ xảy ra khi đã có số.
-- **Hạn mức gói** (5 giờ, 7 ngày) ở **Cài đặt › Sử dụng**: Claude đọc bằng lệnh `/usage` của Claude Code (không tốn token) lúc mở app và mỗi 5 phút; Codex đọc từ nhật ký phiên của Codex, cả khi bạn chạy Codex ngoài app. Bấm vào số để cập nhật ngay. Với gói Pro/Max, "chi phí" chỉ là giá API quy đổi; phần bị trừ thật là hạn mức gói.
+- **Hạn mức gói** (5 giờ, 7 ngày) ở màn **Sử dụng và chi phí**: Claude đọc bằng lệnh `/usage` của Claude Code (không tốn token) lúc mở app và mỗi 5 phút; Codex đọc từ nhật ký phiên của Codex, cả khi bạn chạy Codex ngoài app. Bấm vào số để cập nhật ngay. Với gói Pro/Max, "chi phí" chỉ là giá API quy đổi; phần bị trừ thật là hạn mức gói.
 
 ## 10. Kết nối: MCP và Skills
 

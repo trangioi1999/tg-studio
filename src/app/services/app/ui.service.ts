@@ -2,14 +2,16 @@ import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core'
 import { RunsService } from '../runs/runs.service';
 import { WorkspaceService } from '../workspace.service';
 
-export type Screen = 'chat' | 'mission' | 'settings';
+export type Screen = 'chat' | 'mission' | 'settings' | 'usage' | 'project';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
 export type PanelTab = 'agents' | 'changes' | 'files';
 /** The three views of the top bar (board TopBar): the conversation, the project's code, everything running. */
 export type View = 'chat' | 'code' | 'agents';
 /** The parts of Cài đặt: language, theme, the open project's hooks, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
-export type SettingsTab = 'general' | 'appearance' | 'project' | 'agents' | 'accounts' | 'connections' | 'network' | 'usage' | 'about';
+export type SettingsTab = 'agents' | 'accounts' | 'connections' | 'network' | 'budget' | 'general' | 'diagnostics' | 'about';
+/** Tab order of Cài đặt (board `Settings`): agent-facing first, app preferences after. */
+export const SETTINGS_ORDER: SettingsTab[] = ['agents', 'accounts', 'connections', 'network', 'budget', 'general', 'diagnostics', 'about'];
 
 /** Below this width the sidebar folds to a rail on its own (spec §6). */
 export const NARROW_QUERY = '(max-width: 1199px)';
@@ -23,7 +25,7 @@ export class UiService {
   private readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
   readonly screen = signal<Screen>('chat');
-  readonly settingsTab = signal<SettingsTab>('general');
+  readonly settingsTab = signal<SettingsTab>('agents');
   /** Files and changes beside the chat. Closed until wanted. */
   readonly sideOpen = signal(false);
   /**
@@ -114,9 +116,17 @@ export class UiService {
     else if (this.panelTab() === 'files') this.sideOpen.set(false);
   }
 
-  openSettings(tab: SettingsTab = 'general'): void {
+  openSettings(tab: SettingsTab = 'agents'): void {
     this.settingsTab.set(tab);
     this.screen.set('settings');
+  }
+
+  /** The folder whose settings page (board `ProjectSettings`) is open. */
+  readonly projectRoot = signal<string | null>(null);
+
+  openProject(root: string): void {
+    this.projectRoot.set(root);
+    this.screen.set('project');
   }
 
   /** Opens the big window of a delegated agent; `from` gets the focus back when it closes. */

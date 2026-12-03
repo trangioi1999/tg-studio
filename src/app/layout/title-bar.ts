@@ -58,7 +58,7 @@ import { View } from '../services/app/ui.service';
       <span class="spacer" data-tauri-drag-region></span>
       <div class="tb-views" role="tablist" [attr.aria-label]="t('shell.views')">
         @for (v of views; track v.id) {
-          <button role="tab" type="button" [attr.aria-selected]="ui.view() === v.id" [class.on]="ui.view() === v.id" (click)="ui.setView(v.id)">{{ t(v.label) }}</button>
+          <button role="tab" type="button" [attr.aria-selected]="ui.view() === v.id" [class.on]="ui.view() === v.id" [title]="t(v.label) + ' · ' + keys.views" (click)="ui.setView(v.id)">{{ t(v.label) }}@if (v.id === 'agents' && waiting(); as n) { <span class="tb-badge" [attr.aria-label]="t('shell.pendingApprovals', { n })">{{ n }}</span> }</button>
         }
       </div>
       <span class="spacer" data-tauri-drag-region></span>
@@ -105,6 +105,8 @@ import { View } from '../services/app/ui.service';
 export class TitleBar {
   private readonly backend = inject(AgentBackend);
   protected readonly runs = inject(RunsService);
+  /** Approval cards open in any conversation: the Agent view carries the count. */
+  protected readonly waiting = computed(() => this.runs.runs().reduce((n, r) => n + r.permissions.length, 0));
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   protected readonly isMac = IS_MAC;

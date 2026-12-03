@@ -46,7 +46,7 @@ export class UsageState {
   readonly busy = signal(false);
   /** Prices and budgets sit below the ledger, in the same Cài đặt › Sử dụng tab. */
   openPrices(): void {
-    this.ui.openSettings('usage');
+    this.ui.openSettings('budget');
     setTimeout(() => document.getElementById('set-prices')?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
   }
   readonly backfill = signal(false);

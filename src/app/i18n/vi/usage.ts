@@ -113,4 +113,5 @@ export const usage = {
   'usage.apply': 'Áp dụng',
   'usage.backfill': 'Áp dụng cho cả các lượt trước (chỉ những lượt chưa có giá nào)',
   'usage.priceNote': 'Mặc định giá mới áp dụng từ lúc bấm; các lượt cũ giữ giá lúc chúng chạy. Để trống cả ba ô rồi Áp dụng để bỏ giá.',
+  'usage.title': 'Sử dụng và chi phí',
 } as const;

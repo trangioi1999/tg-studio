@@ -5,7 +5,6 @@ import { PermissionRequest } from '../../core/protocol';
 import { RunsService } from '../../services/runs/runs.service';
 import { Run } from '../../services/runs/run';
 import { UiService } from '../../services/app/ui.service';
-import { ThreadList } from '../../layout/thread-list';
 import { AgentBoard } from './agent-board';
 import { setLang } from '../../i18n/translate';
 
@@ -126,12 +125,6 @@ describe('Bảng agent', () => {
     expect(el.querySelector('[aria-selected="true"]')?.textContent).toContain('Đang ngủ');
     button(el, 'Đang ngủ').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); fixture.detectChanges();
     expect(el.querySelector('[aria-selected="true"]')?.textContent).toContain('Tất cả');
-  });
-  it('labels the sidebar Bảng agent', async () => {
-    await setup();
-    const fixture = TestBed.createComponent(ThreadList); fixture.detectChanges();
-    expect(fixture.nativeElement.textContent).toContain('Bảng agent');
-    expect(fixture.nativeElement.textContent).not.toContain('Giám sát');
   });
 });
 

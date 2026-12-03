@@ -10,6 +10,8 @@ import { WorkspaceService } from '../services/workspace.service';
 import { KEYS } from '../shared/utils/keys';
 import { ThreadList } from './thread-list';
 import { setLang } from '../i18n/translate';
+import { AgentBackend } from '../core/backend';
+import { MockBackend } from '../core/mock/mock-backend';
 
 const run = (id: string, over: Partial<Run> = {}): Run => ({
   id, agent: 'claude', prompt: 'Sửa giao diện', cwd: '/a', startedAt: 1, endedAt: null,
@@ -24,8 +26,9 @@ function render(opts: { runs?: Run[]; collapsed?: boolean; threads?: Thread[] } 
   const runs = signal(opts.runs ?? []);
   const screen = signal('chat');
   const sidebarCollapsed = signal(opts.collapsed ?? false);
-  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), toggleSidebar: vi.fn(), agentWindow: signal(null), sideOpen: signal(false) };
+  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), toggleSidebar: vi.fn(), setView: vi.fn(), openProject: vi.fn(), openSettings: vi.fn(), agentWindow: signal(null), sideOpen: signal(false), sessionsOpen: signal(false) };
   TestBed.configureTestingModule({ providers: [
+    { provide: AgentBackend, useValue: new MockBackend() },
     { provide: RunsService, useValue: { runs } },
     { provide: ThreadsService, useValue: { selectedId: signal(null), projects: signal(opts.threads ? [{ root: '/a', name: 'a', scopes: [], threads: opts.threads }] : []) } },
     { provide: WorkspaceService, useValue: { folder: signal('/a'), pickFolder: vi.fn() } },
@@ -37,68 +40,76 @@ function render(opts: { runs?: Run[]; collapsed?: boolean; threads?: Thread[] } 
 }
 
 describe('ThreadList · khung sidebar', () => {
-  it('xếp Trò chuyện mới, Tìm kiếm (⌘K), Bảng agent rồi Dự án', () => {
+  it('xếp Trò chuyện mới, Tìm kiếm (⌘K), Sử dụng và chi phí, Cài đặt rồi Dự án (board Sidebar)', () => {
     const { el } = render();
     const text = el.textContent!;
     const at = (s: string) => text.indexOf(s);
     expect(at('Trò chuyện mới')).toBeGreaterThanOrEqual(0);
     expect(at('Trò chuyện mới')).toBeLessThan(at('Tìm kiếm'));
-    expect(at('Tìm kiếm')).toBeLessThan(at('Bảng agent'));
-    expect(at('Bảng agent')).toBeLessThan(at('Dự án'));
+    expect(at('Tìm kiếm')).toBeLessThan(at('Sử dụng và chi phí'));
+    expect(at('Sử dụng và chi phí')).toBeLessThan(at('Cài đặt'));
+    expect(at('Cài đặt')).toBeLessThan(at('Dự án'));
+    expect(text).not.toContain('Bảng agent');
     const search = [...el.querySelectorAll<HTMLButtonElement>('.sb-nav')].find((b) => b.textContent!.includes('Tìm kiếm'))!;
     expect(search.textContent).toContain(KEYS.search);
   });
 
-  it('badge Bảng agent đếm yêu cầu duyệt trên mọi run, ẩn khi 0', () => {
-    const { el, fixture, runs } = render({ runs: [run('A', { permissions: ask }), run('B', { project: '/b', permissions: [...ask, ...ask] }), run('C')] });
-    const board = () => [...el.querySelectorAll<HTMLButtonElement>('.sb-nav')].find((b) => b.textContent!.includes('Bảng agent'))!;
-    expect(board().querySelector('.sb-count')?.textContent?.trim()).toBe('3');
-    runs.set([run('C')]);
-    fixture.detectChanges();
-    expect(board().querySelector('.sb-count')).toBeNull();
-  });
-
-  it('dự án đang mở không còn nút bánh răng thiết lập dự án (đã chuyển vào Cài đặt › Dự án)', () => {
-    const { el } = render({ threads: [] });
-    expect(el.querySelector('[aria-label^="Thiết lập dự án"]')).toBeNull();
-    expect(el.querySelector('tg-project-settings')).toBeNull();
-  });
-
-  it('đáy có dòng Tegi (chỉ khi có phiên sống) rồi nút Cài đặt; không còn Đang chạy hay dải màn hình cũ', () => {
-    const { el, screen } = render({ runs: [run('A')] });
-    const foot = el.querySelector('.sb-foot')!;
-    const buttons = [...foot.querySelectorAll('button')].filter((b) => !b.classList.contains('sb-fleet'));
-    expect(buttons).toHaveLength(1);
-    expect(buttons[0].textContent).toContain('Cài đặt');
-    buttons[0].click();
+  it('Sử dụng và chi phí và Cài đặt mở màn của chúng; bấm lại thì về chat', () => {
+    const { el, screen, fixture } = render();
+    const nav = (s: string) => [...el.querySelectorAll<HTMLButtonElement>('.sb-nav')].find((b) => b.textContent!.includes(s))!;
+    nav('Sử dụng và chi phí').click(); fixture.detectChanges();
+    expect(screen()).toBe('usage');
+    expect(nav('Sử dụng và chi phí').getAttribute('aria-current')).toBe('page');
+    nav('Cài đặt').click();
     expect(screen()).toBe('settings');
+    nav('Cài đặt').click();
+    expect(screen()).toBe('chat');
+  });
+
+  it('mỗi dự án có nút mở trang thiết lập của nó', () => {
+    const { el, ui } = render({ threads: [] });
+    el.querySelector<HTMLButtonElement>('[aria-label="Thiết lập dự án a"]')!.click();
+    expect(ui.openProject).toHaveBeenCalledWith('/a');
+  });
+
+  it('đáy có dòng Tegi (chỉ khi có phiên sống) rồi dòng đổi nhanh tài khoản và mạng', () => {
+    const { el } = render({ runs: [run('A')] });
+    const foot = el.querySelector('.sb-foot')!;
+    expect(foot.querySelector('.sb-fleet')).not.toBeNull();
+    expect(foot.lastElementChild?.tagName.toLowerCase()).toBe('tg-quick-switch');
+    expect(foot.querySelector('.qs-trigger')?.textContent).toContain('Tài khoản và mạng');
     expect(el.textContent).not.toContain('Đang chạy');
     expect(el.querySelector('.tl-screens, .tl-screen, .rn-group')).toBeNull();
   });
 
-  it('Tìm kiếm mở QuickOpen ở chế độ tất cả; Bảng agent mở bảng', () => {
-    const { el, screen } = render();
+  it('Ctrl/⌘+1–3 chuyển Chat / Code / Agent', () => {
+    const { ui } = render();
+    for (const [key, view] of [['1', 'chat'], ['2', 'code'], ['3', 'agents']]) {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true }));
+      expect(ui.setView).toHaveBeenLastCalledWith(view);
+    }
+  });
+
+  it('Tìm kiếm mở QuickOpen ở chế độ tất cả', () => {
+    const { el } = render();
     const nav = (s: string) => [...el.querySelectorAll<HTMLButtonElement>('.sb-nav')].find((b) => b.textContent!.includes(s))!;
     nav('Tìm kiếm').click();
     expect(TestBed.inject(QuickOpenService).mode()).toBe('all');
-    nav('Bảng agent').click();
-    expect(screen()).toBe('mission');
   });
 
-  it('dải icon (cửa sổ hẹp) vẫn có Tìm kiếm, Bảng agent, Cài đặt bấm được', () => {
+  it('dải icon (cửa sổ hẹp) vẫn có Tìm kiếm, Sử dụng và chi phí, Cài đặt bấm được', () => {
     const { el, screen } = render({ collapsed: true, runs: [run('A', { permissions: ask })] });
     const byLabel = (s: string) => el.querySelector<HTMLButtonElement>(`.rail-btn[aria-label="${s}"]`);
-    for (const label of ['Tìm kiếm', 'Bảng agent', 'Cài đặt']) {
+    for (const label of ['Tìm kiếm', 'Sử dụng và chi phí', 'Cài đặt']) {
       expect(byLabel(label)).not.toBeNull();
       expect(byLabel(label)!.disabled).toBe(false);
     }
-    expect(byLabel('Bảng agent')!.querySelector('.dot-badge')?.textContent?.trim()).toBe('1');
     byLabel('Tìm kiếm')!.click();
     expect(TestBed.inject(QuickOpenService).mode()).toBe('all');
     byLabel('Cài đặt')!.click();
     expect(screen()).toBe('settings');
-    byLabel('Bảng agent')!.click();
-    expect(screen()).toBe('mission');
+    byLabel('Sử dụng và chi phí')!.click();
+    expect(screen()).toBe('usage');
   });
 });
 
@@ -132,10 +143,10 @@ describe('ThreadList · song ngữ', () => {
     fixture.detectChanges();
     const text = el.textContent!;
     expect(text).toContain('New chat');
-    expect(text).toContain('Agent board');
+    expect(text).toContain('Usage & cost');
     expect(text).toContain('Settings');
+    expect(text).toContain('Accounts & network');
     expect(text).not.toContain('Trò chuyện mới');
-    expect(el.querySelector('.sb-count')?.getAttribute('aria-label')).toBe('1 request awaiting approval');
   });
 });
 

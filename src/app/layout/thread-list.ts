@@ -1,3 +1,4 @@
+import { QuickSwitch } from './quick-switch';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
 import { KEYS } from '../shared/utils/keys';
@@ -5,7 +6,7 @@ import { AGENT_META } from '../services/agents/agent-meta';
 import { RunsService } from '../services/runs/runs.service';
 import { THREAD_STATUS_LABEL, Thread, ThreadsService } from '../services/runs/threads.service';
 import { QuickOpenService } from '../services/app/quick-open.service';
-import { Screen, UiService } from '../services/app/ui.service';
+import { Screen, UiService, View } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { errorText } from '../shared/utils/errors';
@@ -27,9 +28,12 @@ export function fleetOf(runs: readonly Run[]): Fleet {
 }
 
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
+/** Ctrl/⌘ + digit → view, in the order of the title bar switch. */
+const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents' };
+
 @Component({
   selector: 'tg-thread-list',
-  imports: [AgentAvatar, NgTemplateOutlet],
+  imports: [AgentAvatar, NgTemplateOutlet, QuickSwitch],
   template: `
     @if (ui.sidebarCollapsed()) {
       <div class="rail-nav" role="navigation" [attr.aria-label]="t('shell.sidebarCollapsed')">
@@ -44,9 +48,8 @@ export function fleetOf(runs: readonly Run[]): Fleet {
         <button class="rail-btn" [attr.aria-label]="t('shell.search')" [title]="t('shell.searchKey', { key: keys.search })" (click)="search()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
         </button>
-        <button class="rail-btn" [class.active]="ui.screen() === 'mission'" [attr.aria-label]="t('shell.board')" [title]="t('shell.board')" (click)="toggleScreen('mission')">
-          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
-          @if (waiting()) { <span class="dot-badge" aria-hidden="true">{{ waiting() }}</span> }
+        <button class="rail-btn" [class.active]="ui.screen() === 'usage'" [attr.aria-label]="t('shell.usage')" [title]="t('shell.usage')" (click)="toggleScreen('usage')">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.usage"/></svg>
         </button>
         <span class="spacer"></span>
         <button class="rail-btn" [class.active]="ui.screen() === 'settings'" [attr.aria-label]="t('shell.settings')" [title]="t('shell.settings')" (click)="toggleScreen('settings')">
@@ -63,10 +66,13 @@ export function fleetOf(runs: readonly Run[]): Fleet {
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.search"/></svg>
         <span class="sb-nav-label">{{ t('shell.search') }}</span><span class="kbd">{{ keys.search }}</span>
       </button>
-      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'mission' ? 'page' : null" (click)="toggleScreen('mission')">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.board"/></svg>
-        <span class="sb-nav-label">{{ t('shell.board') }}</span>
-        @if (waiting(); as n) { <span class="sb-count" [attr.aria-label]="t('shell.pendingApprovals', { n })">{{ n }}</span> }
+      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'usage' ? 'page' : null" (click)="toggleScreen('usage')">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.usage"/></svg>
+        <span class="sb-nav-label">{{ t('shell.usage') }}</span>
+      </button>
+      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'settings' ? 'page' : null" (click)="toggleScreen('settings')">
+        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
+        <span class="sb-nav-label">{{ t('shell.settings') }}</span>
       </button>
     </div>
     <ng-template #row let-th>
@@ -118,6 +124,7 @@ export function fleetOf(runs: readonly Run[]): Fleet {
               <span class="ellipsis">{{ p.name }}</span>
               @if (hidden().has(p.root) && waitingIn(p.threads); as n) { <span class="needs" [title]="t('shell.needsYou', { n })">{{ n }}</span> }
             </button>
+            <button class="tl-add" [attr.aria-label]="t('shell.projectSettingsOf', { name: p.name })" [title]="t('shell.projectSettings')" (click)="ui.openProject(p.root); ui.closePeek()"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
             <button class="tl-add" [attr.aria-label]="t('shell.newChatIn', { name: p.name })" [title]="t('shell.newChatInProject')" (click)="startNew(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
             @if (!p.threads.length && p.root !== workspace.folder()) {
               <button class="tl-add" [attr.aria-label]="t('shell.forgetNamed', { name: p.name })" [title]="t('shell.forget')" (click)="threads.forget(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
@@ -153,10 +160,7 @@ export function fleetOf(runs: readonly Run[]): Fleet {
           </span>
         </button>
       }
-      <button class="sb-nav" [attr.aria-current]="ui.screen() === 'settings' ? 'page' : null" (click)="toggleScreen('settings')">
-        <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
-        <span class="sb-nav-label">{{ t('shell.settings') }}</span>
-      </button>
+      <tg-quick-switch />
     </div>
     }
   `,
@@ -174,11 +178,11 @@ export class ThreadList {
   protected readonly t = t;
   protected readonly icons = {
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',
-    board: 'M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z',
+    usage: 'M4 20V10M10 20V4M16 20v-7M22 20H2',
     settings: 'M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6',
   };
 
-  /** Ctrl/⌘+N starts a new conversation from anywhere; Ctrl/⌘+B folds the sidebar. */
+  /** Ctrl/⌘+N starts a new conversation from anywhere; Ctrl/⌘+B folds the sidebar; Ctrl/⌘+1–3 switch Chat / Code / Agents. */
   @HostListener('window:keydown', ['$event'])
   protected onKey(e: KeyboardEvent): void {
     if (!(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey) return;
@@ -191,6 +195,9 @@ export class ThreadList {
     } else if (key === 'b') {
       e.preventDefault();
       this.ui.toggleSidebar();
+    } else if (VIEW_KEYS[e.key]) {
+      e.preventDefault();
+      this.ui.setView(VIEW_KEYS[e.key]);
     }
   }
   /** The Tegi status row; hidden when nothing is open. */
@@ -202,8 +209,6 @@ export class ThreadList {
     const busy = f.needs ? t('shell.fleetBusyNeeds', { n: f.working, k: f.needs }) : t('shell.fleetBusy', { n: f.working });
     return f.idle ? `${busy} · ${t('shell.fleetIdle', { n: f.idle })}` : busy;
   }
-  /** Approval cards open in any conversation. */
-  protected readonly waiting = computed(() => this.runs.runs().reduce((n, r) => n + r.permissions.length, 0));
   /** Conversations waiting on the user, across projects: the rail keeps them in sight. */
   protected readonly needsAll = computed(() => this.threads.projects().reduce((n, p) => n + this.waitingIn([...p.threads, ...p.scopes.flatMap((g) => g.threads)]), 0));
 

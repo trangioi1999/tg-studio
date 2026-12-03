@@ -23,9 +23,11 @@ import { LayoutService } from './services/app/layout';
 import { Backdrop } from './layout/backdrop';
 
 import { SessionsDrawer } from './features/sessions/sessions-drawer';
+import { UsageScreen } from './features/usage/usage-screen';
+import { ProjectPage } from './features/project/project-page';
 @Component({
   selector: 'app-root',
-  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, SessionsDrawer],
+  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, SessionsDrawer, UsageScreen, ProjectPage],
   templateUrl: './app.html',
 })
 export class App {
