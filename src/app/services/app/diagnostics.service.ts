@@ -4,6 +4,10 @@ import { errorText } from '../../shared/utils/errors';
 
 const MAX_ERRORS = 50;
 
+/** What goes into the support bundle. */
+export interface BundleParts { versions: boolean; path: boolean; log: boolean; runs: boolean; projects: boolean }
+export const DEFAULT_PARTS: BundleParts = { versions: true, path: true, log: true, runs: true, projects: false };
+
 /**
  * Keeps the UI's recent errors and saves them with the core's report into one JSON
  * file in Downloads. Nothing is sent anywhere; reporting a bug means sending the file.
@@ -33,10 +37,19 @@ export class DiagnosticsService {
     if (this.errors.length > MAX_ERRORS) this.errors.shift();
   }
 
-  async export(): Promise<string | null> {
+  /**
+   * Saves the report with the parts the user ticked (board `SettingsDiagnostics`). Project
+   * paths are the only part off by default: they name the user's folders.
+   */
+  async export(parts: BundleParts = DEFAULT_PARTS, projects: string[] = []): Promise<string | null> {
     this.failed.set(null);
     try {
-      const report = await this.backend.diagnostics();
+      const report: Record<string, unknown> = { ...(await this.backend.diagnostics()) };
+      if (!parts.versions) { delete report['app']; delete report['agents']; }
+      if (!parts.path) delete report['path'];
+      if (!parts.log) delete report['detectLog'];
+      if (!parts.runs) delete report['runs'];
+      if (parts.projects) report['projects'] = projects;
       const full = { ...report, ui: { mode: this.backend.mode, userAgent: navigator.userAgent, errors: [...this.errors] } };
       const stamp = new Date().toISOString().slice(0, 16).replace(/[-:T]/g, '');
       const path = await this.backend.saveExport(`tg-studio-chan-doan-${stamp}.json`, JSON.stringify(full, null, 2));

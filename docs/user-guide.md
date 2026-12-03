@@ -192,7 +192,7 @@ tg-bridge chỉ nghe trên máy bạn (127.0.0.1), mỗi task một token. Tắt
 
 ## 13. Báo lỗi
 
-Vào **Cài đặt → Chẩn đoán**, bấm **Lưu gói chẩn đoán**: app lưu một tệp JSON vào Downloads (phiên bản, hệ điều hành, agent đã dò, các lượt chạy gần đây, lỗi gần đây; không có khóa hay mật khẩu). Xem lại nội dung rồi gửi kèm khi báo lỗi.
+Vào **Cài đặt → Chẩn đoán**: tab cho thấy agent tìm được ở đâu, PATH app đọc từ shell nào và nhật ký dò. Ở **Gói hỗ trợ**, chọn phần muốn gửi (đường dẫn dự án tắt mặc định) rồi bấm **Lưu gói…**: app lưu một tệp JSON vào Downloads (phiên bản, PATH, nhật ký dò, lỗi gần đây của các lượt chạy; không có khóa hay mật khẩu). **Chép tóm tắt** chép vài dòng để dán vào báo lỗi. Xem lại nội dung rồi gửi kèm khi báo lỗi.
 
 ## 14. Sự cố thường gặp
 

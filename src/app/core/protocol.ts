@@ -526,3 +526,12 @@ export interface GatewayModel {
   id: string;
   route: string;
 }
+
+/** `path_report` (diagnostics.rs): the PATH folders with their source and the detection log. */
+export interface PathReport {
+  shell: string | null;
+  outcome: string;
+  millis: number;
+  entries: { dir: string; source: string }[];
+  log: { at: number; text: string; tone: 'info' | 'ok' | 'warn' }[];
+}

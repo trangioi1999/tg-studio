@@ -100,9 +100,13 @@ describe('Settings sections', () => {
   });
   it('Chẩn đoán lists the agents found and saves the support bundle', async () => {
     const { root } = await open('diagnostics');
-    expect(root.querySelector('.set-diag')?.textContent).toContain('Agent tìm thấy');
-    expect(root.querySelectorAll('.set-diag tg-agent-avatar').length).toBeGreaterThan(0);
-    expect([...root.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Lưu gói chẩn đoán')).toBe(true);
+    const panel = root.querySelector('tg-diagnostics-panel')!;
+    expect(panel.textContent).toContain('Agent tìm thấy');
+    expect(panel.querySelectorAll('.dg-agent tg-agent-avatar').length).toBeGreaterThan(0);
+    expect(panel.querySelectorAll('.dg-pathrow').length).toBeGreaterThan(0);
+    expect(panel.querySelectorAll('.dg-check input').length).toBe(5);
+    expect(panel.querySelectorAll('.dg-check input:checked').length).toBe(4);
+    expect([...panel.querySelectorAll('button')].some((b) => b.textContent?.trim() === 'Lưu gói…')).toBe(true);
   });
   it('Giới thiệu shows the version and the resource meter', async () => {
     const { root } = await open('about');
@@ -128,7 +132,7 @@ describe('Settings sections', () => {
     expect(root.querySelector('.st-page h1')?.textContent).toBe('Settings');
     expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Agents', 'Accounts', 'Proxies', 'Connections', 'Network', 'Budget & pricing', 'General', 'Diagnostics', 'About']);
     TestBed.inject(UiService).openSettings('diagnostics'); fixture.detectChanges();
-    expect(root.querySelector('.set-diag')?.textContent).toContain('Diagnostics bundle');
+    expect(root.querySelector('tg-diagnostics-panel')?.textContent).toContain('Support bundle');
     TestBed.inject(UiService).openSettings('agents'); fixture.detectChanges();
     expect([...root.querySelectorAll('.st-lbl')].map((l) => l.textContent?.trim())).toEqual(['Installed agents', 'Defaults for new chats', 'Accounts', 'Network', 'Appearance']);
   });

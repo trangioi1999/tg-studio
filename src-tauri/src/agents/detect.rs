@@ -38,6 +38,10 @@ async fn detect_one(kind: AgentKind) -> DetectedAgent {
         .await
         .ok()
         .flatten();
+    match &path {
+        Some(p) => env::log_detect(format!("which {} → {}", kind.binary(), p.display()), "ok"),
+        None => env::log_detect(format!("which {} → not found", kind.binary()), "warn"),
+    }
     let (version, auth) = match &path {
         Some(p) => tokio::join!(version_of(p), auth_of(kind, p)),
         None => (None, "unknown"),

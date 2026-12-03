@@ -131,6 +131,7 @@ pub fn run() {
             usage::ledger::get_setting,
             usage::ledger::set_setting,
             usage::ledger::save_export,
+            system::diagnostics::path_report,
             system::diagnostics::diagnostics,
             integrations::mcp::list_mcp_servers,
             integrations::mcp::save_mcp_server,

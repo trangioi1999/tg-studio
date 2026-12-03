@@ -3,7 +3,7 @@
 //! user's login shell for its PATH once and use it for every child process.
 
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 static LOGIN_PATH: OnceLock<(String, PathSource)> = OnceLock::new();
 
@@ -18,6 +18,45 @@ pub struct PathSource {
     pub millis: u64,
     /// Folders beyond `$SHELL`'s own PATH: from the other shells, or well-known install folders.
     pub added: Vec<String>,
+    /// Every folder of the PATH in order, with where it came from ("zsh -il", "known", "system").
+    pub entries: Vec<PathEntry>,
+}
+
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PathEntry { pub dir: String, pub source: String }
+
+/// One line of the detection log (Cài đặt › Chẩn đoán): how the PATH was read and where each
+/// agent was found. `tone`: "info", "ok" or "warn".
+#[derive(Clone, Debug, PartialEq, serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LogLine { pub at: u64, pub text: String, pub tone: &'static str }
+
+static DETECT_LOG: Mutex<Vec<LogLine>> = Mutex::new(Vec::new());
+const LOG_LINES: usize = 200;
+
+pub fn log_detect(text: impl Into<String>, tone: &'static str) {
+    let mut log = DETECT_LOG.lock().unwrap_or_else(|e| e.into_inner());
+    log.push(LogLine { at: crate::system::clock::now_ms(), text: text.into(), tone });
+    let over = log.len().saturating_sub(LOG_LINES);
+    log.drain(..over);
+}
+
+pub fn detect_log() -> Vec<LogLine> { DETECT_LOG.lock().unwrap_or_else(|e| e.into_inner()).clone() }
+
+/// "zsh -il" for "/bin/zsh".
+fn shell_label(shell: &str) -> String {
+    format!("{} -il", std::path::Path::new(shell).file_name().map_or(shell.into(), |n| n.to_string_lossy().into_owned()))
+}
+
+/// Where each folder of `path` came from: the first shell that listed it, a known install
+/// folder, or the PATH the app was started with.
+fn label_entries(path: &str, shells: &[(String, Vec<PathBuf>)], known: &[PathBuf]) -> Vec<PathEntry> {
+    std::env::split_paths(path).filter(|d| !d.as_os_str().is_empty()).map(|d| {
+        let source = shells.iter().find(|(_, dirs)| dirs.contains(&d)).map(|(label, _)| label.clone())
+            .unwrap_or_else(|| if known.contains(&d) { "known".into() } else { "system".into() });
+        PathEntry { dir: d.to_string_lossy().into_owned(), source }
+    }).collect()
 }
 
 pub fn login_path() -> String {
@@ -30,13 +69,15 @@ pub fn path_source() -> PathSource {
 
 fn resolve_path() -> (String, PathSource) {
     let started = std::time::Instant::now();
-    let (path, shell, outcome, own) = read_login_path();
+    let (path, shell, outcome, own, shells) = read_login_path();
     let home = std::env::var_os("HOME").or_else(|| std::env::var_os("USERPROFILE")).map(PathBuf::from);
-    let (path, _) = with_known_dirs(&path, home.as_deref());
+    let (path, known) = with_known_dirs(&path, home.as_deref());
+    if !known.is_empty() { log_detect(format!("known folders: +{}", known.len()), "info"); }
     // Everything beyond `$SHELL`'s own PATH: other shells' folders and well-known ones.
     let own: Vec<PathBuf> = own.map(|p| std::env::split_paths(&p).collect()).unwrap_or_default();
     let added = std::env::split_paths(&path).filter(|d| !own.contains(d)).map(|d| d.to_string_lossy().into_owned()).collect();
-    (path, PathSource { shell, outcome, millis: started.elapsed().as_millis() as u64, added })
+    let entries = label_entries(&path, &shells, &known);
+    (path, PathSource { shell, outcome, millis: started.elapsed().as_millis() as u64, added, entries })
 }
 
 /// Folders where agent CLIs and Node usually live, appended (when they exist and are
@@ -115,20 +156,38 @@ fn shell_path(shell: &str) -> Result<String, &'static str> {
 /// The user's shell first, then zsh and bash too: `$SHELL` can be zsh while the folders
 /// are added in `~/.bash_profile` (seen on a Mac whose Terminal runs bash), and the other
 /// way round. All are asked at once, so a second shell costs no time.
+type ShellDirs = Vec<(String, Vec<PathBuf>)>;
+
 #[cfg(unix)]
-fn read_login_path() -> (String, Option<String>, &'static str, Option<String>) {
+fn read_login_path() -> (String, Option<String>, &'static str, Option<String>, ShellDirs) {
     let shell = std::env::var("SHELL").unwrap_or_else(|_| "/bin/zsh".into());
     let mut shells = vec![shell.clone()];
     for other in ["/bin/zsh", "/bin/bash"] {
         if !shells.iter().any(|s| s == other) && std::path::Path::new(other).exists() { shells.push(other.into()); }
     }
-    let asked: Vec<_> = shells.iter().cloned().map(|s| std::thread::spawn(move || shell_path(&s))).collect();
-    let answers: Vec<Result<String, &'static str>> = asked.into_iter().map(|h| h.join().unwrap_or(Err("failed"))).collect();
+    let asked: Vec<_> = shells.iter().cloned().map(|s| std::thread::spawn(move || {
+        let started = std::time::Instant::now();
+        (shell_path(&s), started.elapsed())
+    })).collect();
+    let answers: Vec<(Result<String, &'static str>, std::time::Duration)> = asked.into_iter().map(|h| h.join().unwrap_or((Err("failed"), Default::default()))).collect();
+    let mut labelled: ShellDirs = Vec::new();
+    for (s, (answer, took)) in shells.iter().zip(&answers) {
+        let label = shell_label(s);
+        match answer {
+            Ok(p) => {
+                let dirs: Vec<PathBuf> = std::env::split_paths(p).filter(|d| !d.as_os_str().is_empty()).collect();
+                log_detect(format!("login_path: {}c → {} dirs ({:.1} s)", label, dirs.len(), took.as_secs_f32()), "info");
+                labelled.push((label, dirs));
+            }
+            Err(e) => log_detect(format!("login_path: {}c → {e} ({:.1} s)", label, took.as_secs_f32()), "warn"),
+        }
+    }
+    let answers: Vec<Result<String, &'static str>> = answers.into_iter().map(|(a, _)| a).collect();
     let outcome: &'static str = match &answers[0] { Ok(_) => "shell", Err(e) => *e };
     let own = answers[0].clone().ok();
     let mut paths: Vec<String> = answers.into_iter().flatten().collect();
     if own.is_none() { paths.insert(0, std::env::var("PATH").unwrap_or_default()); }
-    (merge_paths(&paths), Some(shell), outcome, own)
+    (merge_paths(&paths), Some(shell), outcome, own, labelled)
 }
 
 /// Joins PATH lists in order, keeping the first place of each folder.
@@ -141,9 +200,9 @@ fn merge_paths(paths: &[String]) -> String {
 }
 
 #[cfg(windows)]
-fn read_login_path() -> (String, Option<String>, &'static str, Option<String>) {
+fn read_login_path() -> (String, Option<String>, &'static str, Option<String>, ShellDirs) {
     let path = std::env::var("PATH").unwrap_or_default();
-    (path.clone(), None, "inherited", Some(path))
+    (path.clone(), None, "inherited", Some(path), Vec::new())
 }
 
 /// Hides the console Windows would otherwise open for each child of this GUI app.
@@ -319,6 +378,9 @@ mod tests {
         let local = home.join(".local/bin");
         let shell = std::env::join_paths([Path::new("/usr/bin"), local.as_path()]).unwrap();
         let (path, added) = super::with_known_dirs(&shell.to_string_lossy(), Some(&home));
+        let labelled = super::label_entries(&path, &[("zsh -il".into(), vec![std::path::PathBuf::from("/usr/bin")])], &added);
+        assert_eq!(labelled.iter().find(|e| e.dir == "/usr/bin").map(|e| e.source.as_str()), Some("zsh -il"));
+        assert!(added.iter().all(|d| labelled.iter().any(|e| e.dir == d.to_string_lossy() && e.source == "known")));
         let entries: Vec<_> = std::env::split_paths(&path).collect();
         assert_eq!(entries[0], Path::new("/usr/bin"));
         assert_eq!(entries[1], local, "the shell's order wins and nothing is added twice");

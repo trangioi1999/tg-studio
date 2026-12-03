@@ -3,6 +3,7 @@ import { BackdropSettings } from './backdrop-settings';
 import { AccountsPanel } from './accounts/accounts-panel';
 import { NetworkSettings } from './network-settings';
 import { ProxyList } from './proxies/proxy-list';
+import { DiagnosticsPanel } from './diagnostics-panel';
 import { Component, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
@@ -11,7 +12,6 @@ import { SETTINGS_ORDER, SettingsTab, UiService } from '../../services/app/ui.se
 import { VersionService } from '../../services/app/version.service';
 import { PriceSettings } from './price-settings';
 import { ResourceMeter } from '../../layout/resource-meter';
-import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { AgentsService } from '../../services/agents/agents.service';
 import { I18nService, type LangPref } from '../../services/app/i18n.service';
 import { IS_MAC } from '../../shared/utils/keys';
@@ -24,7 +24,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
 /** Cài đặt: a page header with one row of tabs, one kind of row for every setting (design v2). */
 @Component({
   selector: 'tg-settings',
-  imports: [AccountsPanel, ProxyList, NetworkSettings, AgentsPanel, AgentAvatar, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
+  imports: [AccountsPanel, ProxyList, DiagnosticsPanel, NetworkSettings, AgentsPanel, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
   template: `
     <div class="st-shell">
       <div class="st-wrap">
@@ -86,38 +86,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
           @case ('network') { <tg-network-settings /> }
           @case ('connections') { <tg-integrations /> }
           @case ('budget') { <div id="set-prices"><tg-price-settings /></div> }
-          @case ('diagnostics') {
-            <div class="set-diag st-stack">
-              <section class="st-group">
-                <h3>{{ t('settings.agentsFound') }}<span class="spacer"></span>
-                  <button class="btn ghost sm" (click)="agents.refresh()" [disabled]="agents.checking()">{{ agents.checking() ? t('settings.agentsDetecting') : t('settings.agentsRedetect') }}</button>
-                </h3>
-                <div class="st-box">
-                  @for (a of agents.agents(); track a.id) {
-                    <div class="st-row lead">
-                      <tg-agent-avatar class="st-logo" [agent]="a.id" [size]="18" />
-                      <div class="st-row-text"><h4>{{ a.name }}</h4><span class="st-where" [title]="a.path ?? ''">{{ a.path ?? t('settings.notOnPath') }}</span></div>
-                      <span class="mono" [class.dim]="!a.path" [attr.data-tone]="a.path ? 'ok' : 'wait'">{{ a.path ? (a.version ?? '—') : t('settings.agentMissingShort') }}</span>
-                    </div>
-                  } @empty {
-                    <div class="st-empty"><p>{{ t('settings.agentsNotDetected') }}</p></div>
-                  }
-                </div>
-              </section>
-              <section class="st-group">
-                <h3>{{ t('settings.report') }}</h3>
-                <div class="st-box">
-                  <div class="st-row">
-                    <div class="st-row-text"><h4>{{ t('settings.diag') }}</h4><p>{{ t('settings.diagLead') }}</p>
-                      @if (diag.saved(); as p) { <p class="ok-text ellipsis" role="status" [title]="p">{{ t('settings.saved', { path: p }) }}</p> }
-                      @if (diag.failed(); as e) { <p class="error-text" role="alert">{{ e }}</p> }
-                    </div>
-                    <button class="btn sm" [disabled]="busy()" (click)="save()">{{ t('settings.diagSave') }}</button>
-                  </div>
-                </div>
-              </section>
-            </div>
-          }
+          @case ('diagnostics') { <tg-diagnostics-panel /> }
           @case ('about') {
             <div class="set-about st-stack">
               <section class="st-group">

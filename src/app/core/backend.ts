@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -157,6 +157,7 @@ export abstract class AgentBackend {
   abstract saveExport(name: string, content: string): Promise<string>;
   /** Local diagnostics report (no secrets); the user saves and sends it by hand. */
   abstract diagnostics(): Promise<Record<string, unknown>>;
+  abstract pathReport(): Promise<PathReport>;
   abstract listMcpServers(): Promise<McpServer[]>;
   /** Validates and stores; returns the server with its id. */
   abstract saveMcpServer(server: McpServer): Promise<McpServer>;
@@ -401,6 +402,9 @@ export class TauriBackend extends AgentBackend {
   }
   diagnostics() {
     return invoke<Record<string, unknown>>('diagnostics');
+  }
+  pathReport() {
+    return invoke<PathReport>('path_report');
   }
   listMcpServers() {
     return invoke<McpServer[]>('list_mcp_servers');

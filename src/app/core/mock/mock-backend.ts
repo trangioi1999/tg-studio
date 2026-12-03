@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -919,6 +919,25 @@ export class MockBackend extends AgentBackend {
     return {
       app: { name: 'TG Studio', version: 'mock' }, os: { family: 'browser', arch: 'n/a' }, generatedAt: Date.now(),
       agents: await this.detectAgents(), runs: [...this.ledger.values()].slice(0, 30), mcpServers: this.mcp.map((s) => ({ name: s.name, transport: s.transport, agents: s.agents })),
+    };
+  }
+
+  async pathReport(): Promise<PathReport> {
+    const at = Date.now() - 60_000;
+    return {
+      shell: '/bin/zsh', outcome: 'shell', millis: 2300,
+      entries: [
+        { dir: '/opt/homebrew/bin', source: 'zsh -il' }, { dir: '~/.nvm/versions/node/v22.11.0/bin', source: 'bash -il' }, { dir: '~/.local/bin', source: 'known' },
+        { dir: '/usr/local/bin', source: 'zsh -il' }, { dir: '~/.bun/bin', source: 'known' }, { dir: '/usr/bin', source: 'system' },
+      ],
+      log: [
+        { at, text: 'login_path: zsh -ilc → 9 dirs (2.3 s)', tone: 'info' },
+        { at, text: 'login_path: bash -ilc → 7 dirs (1.1 s)', tone: 'info' },
+        { at: at + 1000, text: 'which claude → ~/.local/bin/claude', tone: 'ok' },
+        { at: at + 1000, text: 'which codex → ~/.nvm/versions/node/v22.11.0/bin/codex', tone: 'ok' },
+        { at: at + 1000, text: 'which gemini → /opt/homebrew/bin/gemini', tone: 'ok' },
+        { at: at + 1000, text: 'which kiro-cli → not found', tone: 'warn' },
+      ],
     };
   }
 

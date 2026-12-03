@@ -125,14 +125,19 @@ export class AgentsService {
     return found?.name ?? value;
   }
 
+  /** How long the last detection took and when it ended (Cài đặt › Chẩn đoán). */
+  readonly detected = signal<{ at: number; ms: number; first: boolean } | null>(null);
+
   async refresh(): Promise<void> {
     if (this.checking()) return;
     this.checking.set(true);
+    const started = performance.now();
     await this.showCache();
     this.loading.set(!this.agents().length);
     try {
       const found = await this.backend.detectAgents();
       this.agents.set(found);
+      this.detected.update((d) => ({ at: Date.now(), ms: Math.round(performance.now() - started), first: !d }));
       await this.backend.setSetting('agents', JSON.stringify(found)).catch(() => {});
     } finally {
       this.loading.set(false);

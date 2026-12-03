@@ -130,8 +130,21 @@ pub async fn diagnostics(app: AppHandle, store: State<'_, Store>) -> Result<Valu
         "shell": source.shell, "outcome": source.outcome, "millis": source.millis,
         "added": source.added.iter().map(|p| tilde(p)).collect::<Vec<_>>(),
         "entries": std::env::split_paths(&crate::system::env::login_path()).map(|p| tilde(&p.to_string_lossy())).collect::<Vec<_>>(),
+        "sources": source.entries.iter().map(|e| json!({ "dir": tilde(&e.dir), "source": e.source })).collect::<Vec<_>>(),
     });
+    report["detectLog"] = json!(crate::system::env::detect_log().iter().map(|l| format!("{} {}", l.at, tilde(&l.text))).collect::<Vec<_>>());
     Ok(report)
+}
+
+/// The PATH folders with their source and the detection log, home shortened to ~ (Cài đặt ›
+/// Chẩn đoán, board `SettingsDiagnostics`).
+#[tauri::command(async)]
+pub fn path_report() -> Value {
+    let home = detect::home_dir().unwrap_or_default();
+    let source = crate::system::env::path_source();
+    let entries: Vec<Value> = source.entries.iter().map(|e| json!({ "dir": tilde(&e.dir, &home), "source": e.source })).collect();
+    let log: Vec<Value> = crate::system::env::detect_log().iter().map(|l| json!({ "at": l.at, "text": tilde(&l.text, &home), "tone": l.tone })).collect();
+    json!({ "shell": source.shell, "outcome": source.outcome, "millis": source.millis, "entries": entries, "log": log })
 }
 
 #[cfg(test)]
