@@ -1,3 +1,4 @@
+import { ChatBanners } from './banners';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { isQuiet } from '../../services/runs/run';
@@ -25,10 +26,11 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-agent-panel',
-  imports: [AgentAvatar, ChangesCard, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
+  imports: [AgentAvatar, ChangesCard, ChatBanners, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
   providers: [ChatState],
   template: `
     @if (chat.menu()) { <div class="pop-backdrop" (click)="chat.menu.set(null)"></div> }
+    <tg-chat-banners />
 
     @if (chat.run(); as r) {
       <div class="chat-tabs" role="tablist" [attr.aria-label]="t('chat.tabsLabel')">
