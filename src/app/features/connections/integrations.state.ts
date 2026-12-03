@@ -45,6 +45,9 @@ const EMPTY: McpServer = {
   url: '',
   headers: [],
   agents: ['claude'],
+  enabled: true,
+  projects: [],
+  tested: null,
 };
 
 /** What the Connections screen's parts share: MCP servers, the skill library, the open drawer, messages. Provided by Integrations. */

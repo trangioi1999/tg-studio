@@ -230,6 +230,20 @@ export interface McpServer {
   url: string | null;
   headers: NameValue[];
   agents: AgentId[];
+  /** Off keeps the server but hands it to no session. */
+  enabled: boolean;
+  /** Project roots it is for; empty: every project. */
+  projects: string[];
+  /** The last Test connection. */
+  tested: McpTest | null;
+}
+
+/** What Test connection found, as `mcp::McpTest`. */
+export interface McpTest {
+  ok: boolean;
+  tools: string[];
+  error: string | null;
+  at: number;
 }
 
 /** A SKILL.md in the app's library. Keep in sync with skills.rs. */

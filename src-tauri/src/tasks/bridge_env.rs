@@ -222,6 +222,6 @@ pub(crate) fn bridge_server(agent: AgentKind, exe: String, addr: String, token: 
         id: bridge::SERVER_NAME.into(), name: bridge::SERVER_NAME.into(), transport: "stdio".into(),
         command: Some(exe), args: vec![bridge::FLAG.into()],
         env,
-        url: None, headers: vec![], agents: vec![agent],
+        url: None, headers: vec![], agents: vec![agent], ..Default::default()
     }
 }

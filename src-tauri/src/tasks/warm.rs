@@ -30,9 +30,9 @@ pub struct WarmKey {
     pub launch: u64,
 }
 
-/// The user's MCP servers a task session gets, without tg-bridge.
-pub fn user_servers(store: &Store) -> Vec<McpServer> {
-    mcp::load(store).into_iter().filter(|s| s.name != bridge::SERVER_NAME).collect()
+/// The user's MCP servers a task session in `dir` gets (on, for that project), without tg-bridge.
+pub fn user_servers(store: &Store, dir: &Path) -> Vec<McpServer> {
+    mcp::load_for(store, dir).into_iter().filter(|s| s.name != bridge::SERVER_NAME).collect()
 }
 
 /// The key for these servers: `warm_task` opens with the very list it keyed on.
@@ -41,7 +41,7 @@ pub fn key_of(agent: AgentKind, cwd: &Path, servers: &[McpServer], bridge: bool,
 }
 
 pub fn key_for(store: &Store, agent: AgentKind, cwd: &Path, account: &crate::accounts::launch::Launch) -> WarmKey {
-    key_of(agent, cwd, &user_servers(store), crate::tasks::bridge_env::bridge_enabled(store), account)
+    key_of(agent, cwd, &user_servers(store, cwd), crate::tasks::bridge_env::bridge_enabled(store), account)
 }
 
 /// Adapter stderr: kept as a short tail until a run owns the session, then streamed as events.
@@ -238,7 +238,7 @@ pub async fn warm_task(app: AppHandle, agent: AgentKind, repo: String, scope: Op
     let root = crate::workspace::worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)?;
     let repo = dunce::canonicalize(root.trim()).map_err(crate::tasks::repo_unreadable)?;
     let cwd = env::scoped_dir(&repo, scope.as_deref())?;
-    let (servers, bridge) = { let store = app.state::<Store>(); (user_servers(&store), crate::tasks::bridge_env::bridge_enabled(&store)) };
+    let (servers, bridge) = { let store = app.state::<Store>(); (user_servers(&store, &cwd), crate::tasks::bridge_env::bridge_enabled(&store)) };
     let private = crate::tasks::private_dir(&app);
     let launch = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref(), &private)?;
     let key = key_of(agent, &cwd, &servers, bridge, &launch);

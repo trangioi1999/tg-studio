@@ -184,7 +184,7 @@ mod tests {
         store.append_line("a", "log", "not an error", 50).unwrap();
         let server = McpServer { id: "1".into(), name: "gh".into(), transport: "stdio".into(), command: Some("npx".into()), args: vec![],
             env: vec![NameValue { name: "GITHUB_TOKEN".into(), value: "ghp_secret".into() }], url: None,
-            headers: vec![NameValue { name: "Authorization".into(), value: "Bearer secret".into() }], agents: vec![AgentKind::Claude] };
+            headers: vec![NameValue { name: "Authorization".into(), value: "Bearer secret".into() }], agents: vec![AgentKind::Claude], ..Default::default() };
         store.save_mcp_server("1", &serde_json::to_string(&server).unwrap()).unwrap();
         let report = summarize(&store, "");
         let stderr = report["runs"][0]["stderr"].as_array().unwrap();

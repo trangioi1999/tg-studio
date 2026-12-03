@@ -755,7 +755,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
     let (command, mut launch) = match acp_command {
         Some(command) => (Cmd { env: account.env.clone(), unset: account.unset.clone(), ..command.into() }, None),
         None => {
-            let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store), bridge_enabled(&store)) };
+            let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store, &repo), bridge_enabled(&store)) };
             let hub = app.state::<Arc<BridgeHub>>().inner().clone();
             let launch = native_launch(hub, servers, bridge_on, parent.is_some(), &private_dir(&app), &mut notes).await?;
             (native_command(approval, resumed.as_ref().map(|(s, _)| s.as_str()), launch.file.as_ref().map(|f| f.path()), &prefs, &account)?, Some(launch))
@@ -863,7 +863,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         // Alive until the run ends: `claude -p` reads them, and MCP servers it restarts too.
         let files = RunFiles { mcp: config_file, account, warm_account };
         // `claude -p` got its servers on the command line; an ACP session gets them in `session/new`.
-        let mut servers: Vec<McpServer> = if native { Vec::new() } else { crate::tasks::warm::user_servers(&app.state::<Store>()) };
+        let mut servers: Vec<McpServer> = if native { Vec::new() } else { crate::tasks::warm::user_servers(&app.state::<Store>(), &repo) };
         let hub = app.state::<Arc<BridgeHub>>().inner().clone();
         let mut token = None;
         let mut opened_id = None;

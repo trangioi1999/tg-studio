@@ -758,8 +758,8 @@ async fn session_new_carries_enabled_mcp_servers() {
     let (reader, writer, log) = fake::spawn(vec![Step::End("end_turn")]);
     let client = AcpClient::start(reader, writer, session.clone());
     let servers = [
-        McpServer { id: "1".into(), name: "docs".into(), transport: "stdio".into(), command: Some("docs-mcp".into()), args: vec![], env: vec![NameValue { name: "K".into(), value: "v".into() }], url: None, headers: vec![], agents: vec![AgentKind::Codex] },
-        McpServer { id: "2".into(), name: "web".into(), transport: "http".into(), command: None, args: vec![], env: vec![], url: Some("https://x".into()), headers: vec![], agents: vec![AgentKind::Codex] },
+        McpServer { id: "1".into(), name: "docs".into(), transport: "stdio".into(), command: Some("docs-mcp".into()), args: vec![], env: vec![NameValue { name: "K".into(), value: "v".into() }], url: None, headers: vec![], agents: vec![AgentKind::Codex], ..Default::default() },
+        McpServer { id: "2".into(), name: "web".into(), transport: "http".into(), command: None, args: vec![], env: vec![], url: Some("https://x".into()), headers: vec![], agents: vec![AgentKind::Codex], ..Default::default() },
     ];
     let (_tx, rx) = oneshot::channel();
     let result = drive(&client, &session, &std::env::temp_dir(), "p", &servers, rx, std::future::pending()).await;
@@ -1447,7 +1447,7 @@ async fn live_claude_acp_uses_registry_mcp_server() {
     let repo = Repo::new();
     let store = Store::open_in_memory().unwrap();
     let servers = [McpServer { id: "1".into(), name: "tg-ping".into(), transport: "stdio".into(), command: Some("node".into()), args: vec![script],
-        env: vec![], url: None, headers: vec![], agents: vec![AgentKind::Claude] }];
+        env: vec![], url: None, headers: vec![], agents: vec![AgentKind::Claude], ..Default::default() }];
     let run = run_live_with(&store, &repo.0, "Call the ping tool from the tg-ping MCP server and reply with exactly what it returned. Do not edit files.", None, &servers).await;
     let message = message_of(&run.events);
     assert_eq!(run.status, "done", "{:?}", run.error);
@@ -1479,7 +1479,7 @@ async fn live_claude_tg_bridge_notes_and_progress() {
     let servers = [McpServer {
         id: "b".into(), name: bridge::SERVER_NAME.into(), transport: "stdio".into(), command: Some(exe), args: vec![bridge::FLAG.into()],
         env: vec![mcp::NameValue { name: "TG_BRIDGE_ADDR".into(), value: addr }, mcp::NameValue { name: "TG_BRIDGE_TOKEN".into(), value: token }],
-        url: None, headers: vec![], agents: vec![AgentKind::Claude],
+        url: None, headers: vec![], agents: vec![AgentKind::Claude], ..Default::default()
     }];
     let repo = Repo::new();
     let store = Store::open_in_memory().unwrap();

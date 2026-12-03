@@ -162,6 +162,8 @@ export abstract class AgentBackend {
   /** Validates and stores; returns the server with its id. */
   abstract saveMcpServer(server: McpServer): Promise<McpServer>;
   abstract deleteMcpServer(id: string): Promise<void>;
+  /** Starts the server, lists its tools and keeps the result on it. */
+  abstract testMcpServer(id: string): Promise<McpServer>;
   abstract listSkills(): Promise<Skill[]>;
   /** Saves a SKILL.md (front matter needs name + description); returns it parsed. */
   abstract saveSkill(content: string): Promise<Skill>;
@@ -414,6 +416,9 @@ export class TauriBackend extends AgentBackend {
   }
   deleteMcpServer(id: string) {
     return invoke<void>('delete_mcp_server', { id });
+  }
+  testMcpServer(id: string) {
+    return invoke<McpServer>('test_mcp_server', { id });
   }
   listSkills() {
     return invoke<Skill[]>('list_skills');

@@ -4,6 +4,7 @@ export const errorsIntegrations: Record<keyof typeof vi, string> = {
   'err.integrations.mcpBadName': 'Server names may only use letters, digits, - and _.',
   'err.integrations.mcpBadVarName': 'Invalid environment variable or header name.',
   'err.integrations.mcpConfigWriteFailed': 'Could not write the MCP config: {detail}',
+  'err.integrations.mcpNotFound': 'Server not found.',
   'err.integrations.mcpDeleteFailed': 'Could not delete the server: {detail}',
   'err.integrations.mcpDuplicate': 'A server named {name} already exists.',
   'err.integrations.mcpEncodeFailed': 'Could not encode the server: {detail}',

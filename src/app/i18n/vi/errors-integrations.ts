@@ -2,6 +2,7 @@ export const errorsIntegrations = {
   'err.integrations.mcpBadName': 'Tên server chỉ gồm chữ, số, - và _.',
   'err.integrations.mcpBadVarName': 'Tên biến môi trường / header không hợp lệ.',
   'err.integrations.mcpConfigWriteFailed': 'Không ghi được cấu hình MCP: {detail}',
+  'err.integrations.mcpNotFound': 'Không tìm thấy server.',
   'err.integrations.mcpDeleteFailed': 'Không xóa được server: {detail}',
   'err.integrations.mcpDuplicate': 'Đã có server tên {name}.',
   'err.integrations.mcpEncodeFailed': 'Không mã hoá được server: {detail}',

@@ -9,7 +9,7 @@ use tauri::State;
 use crate::{agents::adapters::AgentKind, store::Store};
 use crate::AppError;
 
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct NameValue {
     pub name: String,
@@ -37,6 +37,43 @@ pub struct McpServer {
     /// Agents that get this server.
     #[serde(default)]
     pub agents: Vec<AgentKind>,
+    /// Off keeps the server and its agents but hands it to no session.
+    #[serde(default = "on")]
+    pub enabled: bool,
+    /// Project roots it is for; empty: every project.
+    #[serde(default)]
+    pub projects: Vec<String>,
+    /// The last Test connection.
+    #[serde(default)]
+    pub tested: Option<McpTest>,
+}
+
+fn on() -> bool { true }
+
+impl Default for McpServer {
+    fn default() -> Self {
+        Self { id: String::new(), name: String::new(), transport: "stdio".into(), command: None, args: vec![], env: vec![], url: None, headers: vec![],
+            agents: vec![], enabled: true, projects: vec![], tested: None }
+    }
+}
+
+/// What Test connection found: the tools the server lists, or why it could not be reached.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct McpTest {
+    pub ok: bool,
+    #[serde(default)]
+    pub tools: Vec<String>,
+    #[serde(default)]
+    pub error: Option<String>,
+    pub at: i64,
+}
+
+impl McpServer {
+    /// On, and for this folder's project (a folder inside one of `projects`).
+    pub fn applies(&self, dir: &std::path::Path) -> bool {
+        self.enabled && (self.projects.is_empty() || self.projects.iter().any(|p| dir.starts_with(p)))
+    }
 }
 
 pub fn validate(s: &McpServer, others: &[McpServer]) -> Result<(), AppError> {
@@ -66,7 +103,7 @@ pub fn for_acp(servers: &[McpServer], agent: AgentKind, init: &Value) -> (Value,
     let pairs = |list: &[NameValue]| list.iter().map(|p| json!({"name": p.name, "value": p.value})).collect::<Vec<_>>();
     let mut skipped = Vec::new();
     let mut out = Vec::new();
-    for s in servers.iter().filter(|s| s.agents.contains(&agent)) {
+    for s in servers.iter().filter(|s| s.enabled && s.agents.contains(&agent)) {
         match s.transport.as_str() {
             "stdio" => out.push(json!({"name": s.name, "command": s.command, "args": s.args, "env": pairs(&s.env)})),
             "http" if http_ok => out.push(json!({"type": "http", "name": s.name, "url": s.url, "headers": pairs(&s.headers)})),
@@ -79,7 +116,7 @@ pub fn for_acp(servers: &[McpServer], agent: AgentKind, init: &Value) -> (Value,
 /// `--mcp-config` JSON for Claude Code headless runs, or None when nothing is enabled.
 pub fn claude_config(servers: &[McpServer]) -> Option<String> {
     let map = |list: &[NameValue]| list.iter().map(|p| (p.name.clone(), Value::String(p.value.clone()))).collect::<Map<_, _>>();
-    let entries: Map<String, Value> = servers.iter().filter(|s| s.agents.contains(&AgentKind::Claude)).map(|s| {
+    let entries: Map<String, Value> = servers.iter().filter(|s| s.enabled && s.agents.contains(&AgentKind::Claude)).map(|s| {
         let v = if s.transport == "http" {
             json!({"type": "http", "url": s.url, "headers": map(&s.headers)})
         } else {
@@ -115,28 +152,118 @@ impl Drop for ConfigFile {
     fn drop(&mut self) { let _ = std::fs::remove_file(&self.0); }
 }
 
-pub fn load(store: &Store) -> Vec<McpServer> {
+/// Keychain account of server secrets: env and header values never go in SQLite.
+const SECRET_ACCOUNT: &str = "mcp";
+fn secret_key(id: &str, kind: &str, name: &str) -> String { format!("{id}/{kind}:{name}") }
+
+/// Each value of `env` and `headers`, in the Keychain under the server and its name.
+fn pairs_mut(s: &mut McpServer) -> impl Iterator<Item = (&'static str, &mut NameValue)> {
+    s.env.iter_mut().map(|p| ("env", p)).chain(s.headers.iter_mut().map(|p| ("header", p)))
+}
+
+/// Moves the values to the Keychain and returns the record to store, values blank.
+fn stash(server: &McpServer) -> Result<McpServer, AppError> {
+    let mut stored = server.clone();
+    let id = server.id.clone();
+    for (kind, p) in pairs_mut(&mut stored) {
+        let key = secret_key(&id, kind, &p.name);
+        if p.value.is_empty() { crate::accounts::secrets::delete(SECRET_ACCOUNT, &key); } else { crate::accounts::secrets::set(SECRET_ACCOUNT, &key, &p.value)?; }
+        p.value.clear();
+    }
+    Ok(stored)
+}
+
+/// Fills blank values from the Keychain (a value still in SQLite is from before it moved).
+fn reveal(mut s: McpServer) -> McpServer {
+    let id = s.id.clone();
+    for (kind, p) in pairs_mut(&mut s) {
+        if p.value.is_empty() { p.value = crate::accounts::secrets::get(SECRET_ACCOUNT, &secret_key(&id, kind, &p.name)).ok().flatten().unwrap_or_default(); }
+    }
+    s
+}
+
+fn raw_servers(store: &Store) -> Vec<McpServer> {
     store.mcp_servers().unwrap_or_default().into_iter().filter_map(|raw| serde_json::from_str(&raw).ok()).collect()
+}
+
+fn write(store: &Store, server: &McpServer) -> Result<(), AppError> {
+    let stored = stash(server)?;
+    let raw = serde_json::to_string(&stored).map_err(|e| app_err!("integrations.mcpEncodeFailed", "Không mã hoá được server: {detail}", detail = e))?;
+    store.save_mcp_server(&server.id, &raw).map_err(|e| app_err!("integrations.mcpSaveFailed", "Không lưu được server: {detail}", detail = e))
+}
+
+/// Every server with its secrets, as the editor and the sessions need them.
+pub fn load(store: &Store) -> Vec<McpServer> {
+    raw_servers(store).into_iter().map(reveal).collect()
+}
+
+/// The servers a session in `dir` gets: on, and for that project.
+pub fn load_for(store: &Store, dir: &std::path::Path) -> Vec<McpServer> {
+    raw_servers(store).into_iter().filter(|s| s.applies(dir)).map(reveal).collect()
 }
 
 #[tauri::command(async)]
 pub fn list_mcp_servers(store: State<'_, Store>) -> Vec<McpServer> {
-    load(&store)
+    let raw = raw_servers(&store);
+    // Values saved before they moved to the Keychain move now.
+    for s in raw.iter().filter(|s| s.env.iter().chain(&s.headers).any(|p| !p.value.is_empty())) {
+        let _ = write(&store, s);
+    }
+    raw.into_iter().map(reveal).collect()
 }
 
 #[tauri::command(async)]
 pub fn save_mcp_server(store: State<'_, Store>, server: McpServer) -> Result<McpServer, AppError> {
     let mut server = server;
     if server.id.trim().is_empty() { server.id = uuid::Uuid::new_v4().to_string(); }
-    validate(&server, &load(&store))?;
-    let raw = serde_json::to_string(&server).map_err(|e| app_err!("integrations.mcpEncodeFailed", "Không mã hoá được server: {detail}", detail = e))?;
-    store.save_mcp_server(&server.id, &raw).map_err(|e| app_err!("integrations.mcpSaveFailed", "Không lưu được server: {detail}", detail = e))?;
+    let all = load(&store);
+    validate(&server, &all)?;
+    // A renamed variable leaves its old secret behind otherwise.
+    if let Some(old) = all.iter().find(|o| o.id == server.id) {
+        forget_removed(old, &server);
+        // The last test stays with the server unless how it is reached changed.
+        if server.tested.is_none() && same_target(old, &server) { server.tested = old.tested.clone(); }
+    }
+    write(&store, &server)?;
     Ok(server)
+}
+
+fn same_target(a: &McpServer, b: &McpServer) -> bool {
+    a.transport == b.transport && a.command == b.command && a.args == b.args && a.url == b.url && a.env == b.env && a.headers == b.headers
+}
+
+fn forget_removed(old: &McpServer, new: &McpServer) {
+    let keep = |kind: &str, name: &str| match kind { "env" => new.env.iter().any(|p| p.name == name), _ => new.headers.iter().any(|p| p.name == name) };
+    for (kind, p) in old.env.iter().map(|p| ("env", p)).chain(old.headers.iter().map(|p| ("header", p))) {
+        if !keep(kind, &p.name) { crate::accounts::secrets::delete(SECRET_ACCOUNT, &secret_key(&old.id, kind, &p.name)); }
+    }
 }
 
 #[tauri::command(async)]
 pub fn delete_mcp_server(store: State<'_, Store>, id: String) -> Result<(), AppError> {
+    if let Some(old) = raw_servers(&store).into_iter().find(|s| s.id == id) {
+        forget_removed(&old, &McpServer::default());
+    }
     store.delete_mcp_server(&id).map_err(|e| app_err!("integrations.mcpDeleteFailed", "Không xóa được server: {detail}", detail = e))
+}
+
+/// Starts the server (or calls its URL), asks for its tools, and keeps the result on it.
+#[tauri::command(async)]
+pub async fn test_mcp_server(store: State<'_, Store>, id: String) -> Result<McpServer, AppError> {
+    let Some(mut server) = load(&store).into_iter().find(|s| s.id == id) else {
+        return Err(app_err!("integrations.mcpNotFound", "Không tìm thấy server."));
+    };
+    let at = chrono_now();
+    server.tested = Some(match super::mcp_probe::tools(&server).await {
+        Ok(tools) => McpTest { ok: true, tools, error: None, at },
+        Err(e) => McpTest { ok: false, tools: vec![], error: Some(e), at },
+    });
+    write(&store, &server)?;
+    Ok(server)
+}
+
+fn chrono_now() -> i64 {
+    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map(|d| d.as_millis() as i64).unwrap_or(0)
 }
 
 #[cfg(test)]
@@ -145,11 +272,11 @@ mod tests {
 
     fn stdio(name: &str, agents: Vec<AgentKind>) -> McpServer {
         McpServer { id: name.into(), name: name.into(), transport: "stdio".into(), command: Some("npx".into()), args: vec!["-y".into(), "srv".into()],
-            env: vec![NameValue { name: "TOKEN".into(), value: "s3cr3t".into() }], url: None, headers: vec![], agents }
+            env: vec![NameValue { name: "TOKEN".into(), value: "s3cr3t".into() }], url: None, headers: vec![], agents, ..Default::default() }
     }
     fn http(name: &str) -> McpServer {
         McpServer { id: name.into(), name: name.into(), transport: "http".into(), command: None, args: vec![], env: vec![],
-            url: Some("https://mcp.example/x".into()), headers: vec![NameValue { name: "Authorization".into(), value: "Bearer t".into() }], agents: vec![AgentKind::Claude, AgentKind::Codex] }
+            url: Some("https://mcp.example/x".into()), headers: vec![NameValue { name: "Authorization".into(), value: "Bearer t".into() }], agents: vec![AgentKind::Claude, AgentKind::Codex], ..Default::default() }
     }
 
     #[test]
@@ -196,6 +323,33 @@ mod tests {
         drop(file);
         assert!(!path.exists());
         std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn off_and_other_project_servers_reach_no_session() {
+        let on = McpServer { enabled: true, ..stdio("docs", vec![AgentKind::Claude]) };
+        let off = McpServer { enabled: false, ..stdio("off", vec![AgentKind::Claude]) };
+        let scoped = McpServer { enabled: true, projects: vec!["/work/a".into()], ..stdio("a-only", vec![AgentKind::Claude]) };
+        let all = [on.clone(), off.clone(), scoped.clone()];
+        let (value, _) = for_acp(&all, AgentKind::Claude, &json!({}));
+        assert_eq!(value.as_array().unwrap().len(), 2, "off is skipped");
+        assert!(!claude_config(&[off.clone()]).is_some());
+        assert!(scoped.applies(std::path::Path::new("/work/a/.tg/wt")));
+        assert!(!scoped.applies(std::path::Path::new("/work/b")));
+        assert!(on.applies(std::path::Path::new("/anywhere")) && !off.applies(std::path::Path::new("/anywhere")));
+        let old: McpServer = serde_json::from_str(r#"{"id":"1","name":"x","transport":"stdio","command":"c"}"#).unwrap();
+        assert!(old.enabled && old.projects.is_empty() && old.tested.is_none());
+    }
+
+    #[test]
+    fn secrets_go_to_the_keychain_not_the_record() {
+        let s = McpServer { id: format!("t-{}", uuid::Uuid::new_v4()), enabled: true, ..stdio("docs", vec![]) };
+        let stored = stash(&s).unwrap();
+        assert_eq!(stored.env[0].value, "");
+        assert!(!serde_json::to_string(&stored).unwrap().contains("s3cr3t"));
+        assert_eq!(reveal(stored.clone()).env[0].value, "s3cr3t");
+        forget_removed(&s, &McpServer::default());
+        assert_eq!(reveal(stored).env[0].value, "");
     }
 
     #[test]

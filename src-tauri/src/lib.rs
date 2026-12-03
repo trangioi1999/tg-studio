@@ -136,6 +136,7 @@ pub fn run() {
             integrations::mcp::list_mcp_servers,
             integrations::mcp::save_mcp_server,
             integrations::mcp::delete_mcp_server,
+            integrations::mcp::test_mcp_server,
             integrations::skills::list_skills,
             integrations::skills::save_skill,
             integrations::skills::delete_skill,

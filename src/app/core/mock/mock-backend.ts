@@ -960,6 +960,17 @@ export class MockBackend extends AgentBackend {
     this.mcp = this.mcp.filter((s) => s.id !== id);
   }
 
+  async testMcpServer(id: string): Promise<McpServer> {
+    const s = this.mcp.find((x) => x.id === id);
+    if (!s) throw appError('integrations.mcpNotFound', 'Không tìm thấy server.');
+    const bad = /postgres|missing/.test(s.name);
+    const tested = bad ? { ok: false, tools: [], error: 'could not reach localhost:5432', at: Date.now() }
+      : { ok: true, tools: ['create_issue', 'create_pull_request', 'get_file_contents', 'list_commits', 'search_code'], error: null, at: Date.now() };
+    const next = { ...s, tested };
+    this.mcp = this.mcp.map((x) => (x.id === id ? next : x));
+    return next;
+  }
+
   async listSkills(): Promise<Skill[]> {
     return [...this.skills.values()].map(parseSkill).sort((a, b) => a.name.localeCompare(b.name));
   }

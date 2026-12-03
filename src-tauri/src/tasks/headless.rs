@@ -231,7 +231,7 @@ pub async fn start_agent(
     }
     if agent == AgentKind::Claude {
         let dir = private.clone();
-        if let Some(file) = crate::integrations::mcp::ConfigFile::write(&crate::integrations::mcp::load(&app.state::<Store>()), &dir)? {
+        if let Some(file) = crate::integrations::mcp::ConfigFile::write(&crate::integrations::mcp::load_for(&app.state::<Store>(), std::path::Path::new(&cwd)), &dir)? {
             args.extend(["--mcp-config".to_string(), file.arg()]);
             mcp_file = Some(file);
         }

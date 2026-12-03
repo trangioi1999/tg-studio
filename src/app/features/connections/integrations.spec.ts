@@ -18,6 +18,9 @@ const server: McpServer = {
   headers: [],
   url: null,
   agents: ['claude'],
+  enabled: true,
+  projects: [],
+  tested: null,
 };
 const command = (name: string, source: AgentCommand['source'] = 'user', plugin: string | null = null): AgentCommand => ({
   name,
