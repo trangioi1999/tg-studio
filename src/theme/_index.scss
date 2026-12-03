@@ -3,6 +3,7 @@
 //   _build.scss    map → custom properties + derived tokens
 //   _tokens.scss   type, space, radius, motion
 //   _motion.scss   reduced-motion rules
+@use 'sass:map';
 @use 'palette';
 @use 'build';
 @forward 'tokens';
@@ -11,6 +12,13 @@
 [data-theme='bisque'] { @include build.emit(palette.$light); }
 [data-theme='kiln'] { @include build.emit(palette.$dark); }
 :root { @include build.emit-flat(palette.$terminal); }
+// Theme pickers draw both themes whatever is active (Cài đặt › Agent, board Settings).
+:root {
+  --preview-light-bg: #{map.get(palette.$light, bg)};
+  --preview-light-side: #{map.get(palette.$light, panel)};
+  --preview-dark-bg: #{map.get(palette.$dark, bg)};
+  --preview-dark-side: #{map.get(palette.$dark, panel)};
+}
 
 [data-accent='amber'] { --accent: var(--accent-amber); --accent-ink: var(--accent-amber-ink); }
 [data-accent='ember'] { --accent: var(--accent-ember); }

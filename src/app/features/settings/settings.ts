@@ -2,7 +2,7 @@ import { ThemeService } from '../../services/app/theme.service';
 import { BackdropSettings } from './backdrop-settings';
 import { AccountsPanel } from './accounts/accounts-panel';
 import { NetworkSettings } from './network-settings';
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
 import { DiagnosticsService } from '../../services/app/diagnostics.service';
@@ -12,12 +12,11 @@ import { PriceSettings } from './price-settings';
 import { ResourceMeter } from '../../layout/resource-meter';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { AgentsService } from '../../services/agents/agents.service';
-import { AccountsService } from '../../services/agents/accounts.service';
 import { I18nService, type LangPref } from '../../services/app/i18n.service';
 import { KEYS } from '../../shared/utils/keys';
 import { t, type I18nKey } from '../../i18n/translate';
 
-interface TabDef { id: SettingsTab; label: I18nKey; lead: I18nKey }
+interface TabDef { id: SettingsTab; label: I18nKey }
 
 /** Cài đặt: a page header with one row of tabs, one kind of row for every setting (design v2). */
 @Component({
@@ -25,20 +24,19 @@ interface TabDef { id: SettingsTab; label: I18nKey; lead: I18nKey }
   imports: [AccountsPanel, NetworkSettings, AgentsPanel, AgentAvatar, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
   template: `
     <div class="st-shell">
+      <div class="st-wrap">
       <header class="st-page">
         <h1>{{ t('settings.title') }}</h1>
         <p>{{ t('settings.lead') }}</p>
-        <div class="st-tabs" role="tablist" aria-orientation="horizontal" [attr.aria-label]="t('settings.sections')" (keydown)="move($event)">
-          @for (tab of tabs; track tab.id) {
-            <button class="st-tab" type="button" role="tab" [id]="'set-' + tab.id" [attr.aria-selected]="ui.settingsTab() === tab.id" [attr.aria-controls]="'set-panel'"
-              [tabIndex]="ui.settingsTab() === tab.id ? 0 : -1" [attr.data-count]="count(tab.id)" (click)="ui.settingsTab.set(tab.id)">{{ t(tab.label) }}</button>
-          }
-        </div>
       </header>
+      <div class="st-tabs" role="tablist" aria-orientation="horizontal" [attr.aria-label]="t('settings.sections')" (keydown)="move($event)">
+        @for (tab of tabs; track tab.id) {
+          <button class="st-tab" type="button" role="tab" [id]="'set-' + tab.id" [attr.aria-selected]="ui.settingsTab() === tab.id" aria-controls="set-panel"
+            [tabIndex]="ui.settingsTab() === tab.id ? 0 : -1" (click)="ui.settingsTab.set(tab.id)">{{ t(tab.label) }}</button>
+        }
+      </div>
 
-      <div class="st-main" id="set-panel" role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
-        <div class="st-col" [class.wide]="ui.settingsTab() === 'connections'">
-        <p class="st-lead">{{ t(current().lead) }}</p>
+      <div class="st-panel" id="set-panel" role="tabpanel" [attr.aria-labelledby]="'set-' + ui.settingsTab()">
         @switch (ui.settingsTab()) {
           @case ('general') {
             <section class="st-group">
@@ -166,7 +164,7 @@ interface TabDef { id: SettingsTab; label: I18nKey; lead: I18nKey }
             </div>
           }
         }
-        </div>
+      </div>
       </div>
     </div>
   `,
@@ -193,31 +191,22 @@ export class Settings {
   ];
   protected readonly ui = inject(UiService);
   protected readonly agents = inject(AgentsService);
-  private readonly accounts = inject(AccountsService);
   protected readonly diag = inject(DiagnosticsService);
   protected readonly version = inject(VersionService);
   protected readonly busy = signal(false);
   private readonly all: TabDef[] = [
-    { id: 'general', label: 'settings.tab.general', lead: 'settings.leadGeneral' },
-    { id: 'agents', label: 'settings.tab.agents', lead: 'settings.agentsLead' },
-    { id: 'accounts', label: 'settings.tab.accounts', lead: 'settings.leadAccounts' },
-    { id: 'connections', label: 'settings.tab.connections', lead: 'settings.leadConnections' },
-    { id: 'network', label: 'settings.tab.network', lead: 'settings.leadNetwork' },
-    { id: 'budget', label: 'settings.tab.budget', lead: 'settings.leadBudget' },
-    { id: 'diagnostics', label: 'settings.tab.diagnostics', lead: 'settings.leadDiagnostics' },
-    { id: 'about', label: 'settings.tab.about', lead: 'settings.leadAbout' },
+    { id: 'general', label: 'settings.tab.general' },
+    { id: 'agents', label: 'settings.tab.agents' },
+    { id: 'accounts', label: 'settings.tab.accounts' },
+    { id: 'connections', label: 'settings.tab.connections' },
+    { id: 'network', label: 'settings.tab.network' },
+    { id: 'budget', label: 'settings.tab.budget' },
+    { id: 'diagnostics', label: 'settings.tab.diagnostics' },
+    { id: 'about', label: 'settings.tab.about' },
   ];
   private readonly tab = (id: SettingsTab) => this.all.find((x) => x.id === id)!;
   /** Board order: the agent-facing tabs first, app preferences after. */
   protected readonly tabs: TabDef[] = SETTINGS_ORDER.map((id) => this.tab(id));
-  protected readonly current = computed(() => this.tab(this.ui.settingsTab()));
-
-  /** Quiet counts beside a section: installed agents, extra accounts. */
-  protected count(id: SettingsTab): string | null {
-    if (id === 'agents') { const n = this.agents.agents().filter((a) => a.path).length; return n ? String(n) : null; }
-    if (id === 'accounts') { const n = this.accounts.state().accounts.length; return n ? String(n) : null; }
-    return null;
-  }
 
   /** Arrow keys, Home and End move between tabs and wrap (WAI-ARIA tabs, automatic activation). */
   protected move(e: KeyboardEvent): void {

@@ -1,3 +1,4 @@
+import { ChatDefaultsService } from '../../services/app/chat-defaults.service';
 import { Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
@@ -32,6 +33,7 @@ const LONG_CONVERSATION = 40_000;
 @Injectable()
 export class ChatState {
   readonly runs = inject(RunsService);
+  private readonly chatDefaults = inject(ChatDefaultsService);
   readonly agents = inject(AgentsService);
   readonly accounts = inject(AccountsService);
   private readonly ui = inject(UiService);
@@ -74,7 +76,8 @@ export class ChatState {
   });
 
   // Composer
-  readonly mode = signal<Mode>('task');
+  /** A new conversation starts from the defaults of Cài đặt › Agent. */
+  readonly mode = signal<Mode>(this.chatDefaults.value().perm === 'read' ? 'read' : 'task');
   readonly prompt = signal('');
   readonly chosen = signal<AgentId | ''>('');
   /**
@@ -107,7 +110,7 @@ export class ChatState {
    * the effect runs again only when agent, folder or scope change.
    */
   private readonly warmTarget = computed(() => {
-    if (!this.prompt().trim() || this.mode() !== 'task' || this.effectivePlace() !== 'direct' || this.blocked()) return null;
+    if (!this.chatDefaults.value().warm || !this.prompt().trim() || this.mode() !== 'task' || this.effectivePlace() !== 'direct' || this.blocked()) return null;
     const agent = this.agent();
     const repo = this.workspace.folder();
     const current = this.run();
@@ -138,10 +141,10 @@ export class ChatState {
    * CLI flag run through ACP in a throwaway draft. */
   readonly choices = computed(() => this.agents.agents().filter((a) => a.path));
   /** Hỏi trước or Tự làm, for code tasks. */
-  readonly approval = signal<'ask' | 'auto'>('ask');
+  readonly approval = signal<'ask' | 'auto'>(this.chatDefaults.value().perm === 'auto' ? 'auto' : 'ask');
   readonly perm = computed<'read' | 'ask' | 'auto'>(() => (this.mode() === 'read' ? 'read' : this.approval()));
   /** Where a new code task works: the user's folder (default) or a draft from `base`. */
-  readonly place = signal<Place>('direct');
+  readonly place = signal<Place>(this.chatDefaults.value().place);
   readonly base = signal<string | null>(null);
   readonly branches = signal<string[]>([]);
   /** Several agents at once always use drafts; so do questions to agents without a read-only flag. */

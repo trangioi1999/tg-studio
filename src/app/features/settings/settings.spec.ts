@@ -138,8 +138,8 @@ describe('Settings sections', () => {
     expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Agents', 'Accounts', 'Connections', 'Network', 'Budget & pricing', 'General', 'Diagnostics', 'About']);
     TestBed.inject(UiService).openSettings('diagnostics'); fixture.detectChanges();
     expect(root.querySelector('.set-diag')?.textContent).toContain('Diagnostics bundle');
-    TestBed.inject(UiService).openSettings('general'); fixture.detectChanges();
-    expect(root.querySelector('.st-lead')?.textContent).toContain('Language, theme');
+    TestBed.inject(UiService).openSettings('agents'); fixture.detectChanges();
+    expect([...root.querySelectorAll('.st-lbl')].map((l) => l.textContent?.trim())).toEqual(['Installed agents', 'Defaults for new chats', 'Accounts', 'Network', 'Appearance']);
   });
   it('Chung offers three languages and switches at once, without recreating the screen', async () => {
     const { root, fixture } = await open('general');

@@ -802,3 +802,30 @@ describe('sending, as the words fly up', () => {
     fixture.destroy();
   });
 });
+
+describe('a new conversation starts from Cài đặt › Agent defaults', () => {
+  afterEach(() => { localStorage.removeItem('tg.chatDefaults'); localStorage.removeItem('tg.repo'); });
+
+  it('reads permission and place, and skips the warm-up when it is off', async () => {
+    localStorage.setItem('tg.chatDefaults', JSON.stringify({ perm: 'auto', place: 'draft', warm: false }));
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });
+    await TestBed.inject(AgentsService).refresh();
+    await TestBed.inject(WorkspaceService).setFolder('/demo');
+    const chat = TestBed.createComponent(AgentPanel).debugElement.injector.get(ChatState);
+    expect(chat.perm()).toBe('auto');
+    expect(chat.place()).toBe('draft');
+    const warm = vi.spyOn(TestBed.inject(RunsService), 'warm');
+    chat.setPlace('direct');
+    chat.prompt.set('Sửa lỗi');
+    TestBed.tick();
+    expect(warm).not.toHaveBeenCalled();
+  });
+
+  it('Chỉ hỏi as default opens the composer in read mode', async () => {
+    localStorage.setItem('tg.chatDefaults', JSON.stringify({ perm: 'read', place: 'direct', warm: true }));
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });
+    await TestBed.inject(AgentsService).refresh();
+    const chat = TestBed.createComponent(AgentPanel).debugElement.injector.get(ChatState);
+    expect(chat.perm()).toBe('read');
+  });
+});

@@ -13,6 +13,7 @@ $light: (
   active: #f7ecd9,
   input: #ffffff,
   bubble: #f1ede6,
+  knob: #ffffff, // switch thumb
   term-bg: #f7f5f1, // log tails and agent terminals inside panels
   // lines
   line-soft: #f1ece5,
@@ -64,6 +65,7 @@ $dark: (
   active: #2a2117,
   input: #1c1a17,
   bubble: #25221e,
+  knob: #f4efe7, // switch thumb
   term-bg: #161412,
   line-soft: #25221e,
   line: #2c2925,
