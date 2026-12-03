@@ -1438,11 +1438,18 @@ tg-page, tg-agents-panel, tg-price-settings { display: block; }
 
 /* Bảng agent */
 tg-agent-board tg-mission-control { display: contents; }
-.ab-stats { display: flex; flex-wrap: wrap; gap: 8px 20px; margin: 0; color: var(--muted); }
-.ab-stats > div { display: flex; align-items: baseline; gap: 6px; }
-.ab-stats dt { font-size: var(--fs-sm); }
-.ab-stats dd { margin: 0; font-family: var(--mono); color: var(--text); }
-.ab-stats .ab-attention, .ab-stats .ab-attention dd { color: var(--wait); }
+/* KPI strip (board Agents): big mono numbers, labels under, Tegi at the end when someone waits. */
+.ab-kpis { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 36px; padding: 14px 18px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); }
+.ab-stats { display: flex; flex-wrap: wrap; gap: 12px 36px; margin: 0; }
+.ab-stats > div { display: flex; flex-direction: column; }
+.ab-stats dd { margin: 0; color: var(--text); font: 500 22px var(--mono); font-variant-numeric: tabular-nums; }
+.ab-stats dt { color: var(--text-2); font-size: 12.5px; }
+.ab-stats .ab-attention dd { color: var(--wait); }
+.ab-tegi { margin-left: auto; display: flex; align-items: center; gap: 12px; padding: 6px 12px 6px 8px; border: 1px solid var(--wait-line); border-radius: 12px; background: var(--wait-tint); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+.ab-tegi:hover { border-color: var(--wait); }
+.ab-tegi > span { display: flex; flex-direction: column; gap: 1px; }
+.ab-tegi b { font-size: var(--fs-md); font-weight: 600; }
+.ab-tegi > span > span { color: var(--text-2); font-size: var(--fs-sm); }
 .ab-filters { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 20px; }
 .ab-filters button { height: 32px; padding: 0 12px; border: 1px solid var(--line); border-radius: var(--r-full); background: transparent; color: var(--muted); cursor: pointer; }
 .ab-filters button[data-status='needs_you'] { color: var(--wait); border-color: var(--wait-line); }

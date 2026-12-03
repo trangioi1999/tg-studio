@@ -53,6 +53,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(workspace::project::OpenedProjects::default())
         .manage(tasks::headless::Runs::default())
         .manage(tasks::headless::HeadlessSessions::default())

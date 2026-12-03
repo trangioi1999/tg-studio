@@ -58,4 +58,6 @@ export const board = {
   'sessions.idleOnly': 'Rảnh {idle}',
     'sessions.closeIdle': 'Đóng mọi phiên rảnh ({n})',
   'sessions.open': 'Xem các phiên đang chạy',
+  'board.needsYouAgent': '{agent} cần bạn',
+  'board.allowFromCard': 'Cho phép hoặc từ chối ngay trên thẻ',
 } as const;

@@ -176,6 +176,11 @@ export class MockBackend extends AgentBackend {
   }
 
   async windowAction(): Promise<void> {}
+  readonly notified: { title: string; body: string }[] = [];
+  async notify(title: string, body: string): Promise<boolean> {
+    this.notified.push({ title, body });
+    return true;
+  }
 
   readonly approvals = new Map<string, string>();
   async setApproval(runId: string, approval: string): Promise<void> {

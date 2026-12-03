@@ -34,6 +34,8 @@ export abstract class AgentBackend {
   abstract agentCommands(agent: AgentId, cwd: string | null, account?: string | null): Promise<AgentCommand[]>;
   /** Window buttons of the app's own title bar. */
   abstract windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
+  /** An OS notification, asking for permission the first time. False when it was not shown. */
+  abstract notify(title: string, body: string): Promise<boolean>;
   /**
    * `reuse`: continue in the worktree of this finished run. `singleTurn`: close the session
    * after one turn (a pipeline step). `recap`: sent first unless the session can be reopened.
@@ -233,6 +235,13 @@ export class TauriBackend extends AgentBackend {
     if (action === 'minimize') await w.minimize();
     else if (action === 'maximize') await w.toggleMaximize();
     else await w.close();
+  }
+  async notify(title: string, body: string) {
+    const n = await import('@tauri-apps/plugin-notification');
+    let ok = await n.isPermissionGranted();
+    if (!ok) ok = (await n.requestPermission()) === 'granted';
+    if (ok) n.sendNotification({ title, body });
+    return ok;
   }
   warmTask(agent: AgentId, repo: string, scope: string | null, account: string | null = null) {
     return invoke<void>('warm_task', { agent, repo, scope, account });

@@ -54,6 +54,8 @@ export class NoticesService {
       return kept.slice(-MAX_TOASTS);
     });
     if (!toast.sticky) this.timers.set(id, setTimeout(() => this.dismiss(id), TOAST_MS));
+    // The app is in the background: the OS says it too (the toast waits for the user's return).
+    if (this.away()) void this.backend.notify(toast.title, toast.sub).catch(() => false);
     return id;
   }
 
@@ -117,6 +119,11 @@ export class NoticesService {
         action: { label: t('notice.open'), run: () => (childId ? this.ui.openAgentWindow(childId) : this.ui.openRun(parent.id)) },
       });
     }
+  }
+
+  /** The window is hidden or another app has the focus. */
+  private away(): boolean {
+    return typeof document !== 'undefined' && (document.visibilityState === 'hidden' || !document.hasFocus());
   }
 
   /** The conversation is on screen, in a window the user is looking at. */

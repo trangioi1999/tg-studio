@@ -47,6 +47,16 @@ describe('NoticesService', () => {
     expect(runs.selectedId()).toBe('r1');
   });
 
+  it('also asks the OS to notify, only while the app is in the background', () => {
+    const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+    backend.handler(ev({ data: { status: 'done' } }));
+    expect(backend.notified).toEqual([]);
+    focus.mockReturnValue(false);
+    backend.handler(ev({ data: { status: 'failed' } }));
+    expect(backend.notified).toEqual([{ title: 'Claude failed', body: 'Fix login redirect loop' }]);
+    focus.mockRestore();
+  });
+
   it('says nothing about the conversation on screen, and nothing about a child run', () => {
     runs.selectedId.set('r1');
     backend.handler(ev({ data: { status: 'done' } }));

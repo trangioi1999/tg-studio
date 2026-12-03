@@ -60,4 +60,6 @@ export const board: Record<keyof typeof vi, string> = {
   'sessions.idleOnly': 'Idle {idle}',
     'sessions.closeIdle': 'Close all idle ({n})',
   'sessions.open': 'See running sessions',
+  'board.needsYouAgent': '{agent} needs you',
+  'board.allowFromCard': 'Allow or deny from its card',
 };

@@ -2,7 +2,9 @@ import { Component, computed, effect, inject, signal, untracked } from '@angular
 import { fmtTokens, fmtUsd } from '../../shared/utils/format';
 import { RunsService } from '../../services/runs/runs.service';
 import { Run } from '../../services/runs/run';
-import { ConsoleView } from '../../services/app/ui.service';
+import { ConsoleView, UiService } from '../../services/app/ui.service';
+import { AGENT_META } from '../../services/agents/agent-meta';
+import { Mascot } from '../../shared/ui/mascot';
 import { t } from '../../i18n/translate';
 
 interface QueueItem {
@@ -16,19 +18,34 @@ interface QueueItem {
 /** The previous monitor's session KPIs, kept as one compact row on the board. */
 @Component({
   selector: 'tg-mission-control',
+  imports: [Mascot],
   template: `
-    @if (stats().length) {
-      <dl class="ab-stats" [attr.aria-label]="t('board.sessionAria')">
-        @for (s of stats(); track s.label) {
-          <div [class.ab-attention]="s.attention"><dt>{{ s.label }}</dt><dd>{{ s.value }}</dd></div>
+    @if (stats().length || needs()) {
+      <div class="ab-kpis">
+        <dl class="ab-stats" [attr.aria-label]="t('board.sessionAria')">
+          @for (s of stats(); track s.label) {
+            <div [class.ab-attention]="s.attention"><dd>{{ s.value }}</dd><dt>{{ s.label }}</dt></div>
+          }
+        </dl>
+        @if (needs(); as r) {
+          <button class="ab-tegi" type="button" (click)="ui.openRun(r.id)">
+            <tg-mascot pose="waiting" [size]="40" />
+            <span><b>{{ t('board.needsYouAgent', { agent: short(r) }) }}</b><span>{{ t('board.allowFromCard') }}</span></span>
+          </button>
         }
-      </dl>
+      </div>
     }
   `,
 })
 export class MissionControl {
   protected readonly t = t;
   protected readonly runs = inject(RunsService);
+  protected readonly ui = inject(UiService);
+  /** Board `Agents`: the strip ends with Tegi when an agent waits for an approval. */
+  protected readonly needs = computed(() => this.runs.sessionRuns().find((r) => r.permissions.length) ?? null);
+  protected short(r: Run): string {
+    return AGENT_META[r.agent].name.replace(/ (Code|CLI)$/, '');
+  }
   private readonly pending = signal<Record<string, number>>({});
   protected readonly waiting = computed(() => this.runs.sessionRuns().reduce((n, r) => n + r.permissions.length, 0));
   protected readonly reviewCount = computed(() => this.queue().filter(q => q.kind === 'review').length);
