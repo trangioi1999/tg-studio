@@ -1,7 +1,7 @@
 import { QuickSwitch } from './quick-switch';
 import { NgTemplateOutlet } from '@angular/common';
 import { Component, HostListener, computed, inject, signal } from '@angular/core';
-import { KEYS } from '../shared/utils/keys';
+import { IS_MAC, KEYS } from '../shared/utils/keys';
 import { AGENT_META } from '../services/agents/agent-meta';
 import { RunsService } from '../services/runs/runs.service';
 import { THREAD_STATUS_LABEL, Thread, ThreadsService } from '../services/runs/threads.service';
@@ -50,12 +50,14 @@ export function threadSub(th: Thread): string {
 
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 /** Ctrl/⌘ + digit → view, in the order of the title bar switch. */
-const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents' };
+const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'agents', '3': 'code' };
 
 @Component({
   selector: 'tg-thread-list',
   imports: [NgTemplateOutlet, QuickSwitch],
   template: `
+    <!-- macOS: room for the traffic lights, and a handle to drag the window by. -->
+    @if (isMac) { <div class="sb-drag" data-tauri-drag-region></div> }
     @if (ui.sidebarCollapsed()) {
       <div class="rail-nav" role="navigation" [attr.aria-label]="t('shell.sidebarCollapsed')">
         <button class="rail-btn" [disabled]="!workspace.folder()" [attr.aria-label]="t('shell.newChat')"
@@ -184,6 +186,7 @@ export class ThreadList {
   protected readonly label = THREAD_STATUS_LABEL;
   protected readonly hidden = signal(new Set<string>());
   protected readonly keys = KEYS;
+  protected readonly isMac = IS_MAC;
   protected readonly t = t;
   protected readonly icons = {
     search: 'M11 4a7 7 0 1 0 0 14 7 7 0 0 0 0-14zM20 20l-3.5-3.5',
@@ -277,7 +280,7 @@ export class ThreadList {
   }
 
   protected async startNew(root?: string): Promise<void> {
-    this.ui.screen.set('chat');
+    this.ui.showChat();
     this.ui.closePeek();
     // A new conversation has no changes yet: the previous one's code would only be in the way.
     this.ui.sideOpen.set(false);

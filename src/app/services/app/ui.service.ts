@@ -1,4 +1,4 @@
-import { DestroyRef, Injectable, computed, inject, signal } from '@angular/core';
+import { DestroyRef, Injectable, computed, effect, inject, signal, untracked } from '@angular/core';
 import { RunsService } from '../runs/runs.service';
 import { WorkspaceService } from '../workspace.service';
 
@@ -69,6 +69,8 @@ export class UiService {
       if (tab.kind === 'changes' || tab.kind === 'compare') {
         this.compareGroup.set(tab.kind === 'compare' ? tab.group : null);
         this.panelTab.set('changes');
+        // A review lives beside the chat (board `Review`), not in the Code view.
+        this.codeMode.set(false);
       } else {
         this.panelTab.set('files');
       }
@@ -101,19 +103,81 @@ export class UiService {
     this.sidebarPeek.set(false);
   }
 
-  /** Which of the three views the top bar shows as current. Code is the chat screen with the files pane open. */
+  /**
+   * The Code view (board `Code`): the chat screen with the side panel's files, editor and
+   * terminal taking the whole width. The chat stays mounted (hidden) so its composer keeps.
+   */
+  readonly codeMode = signal(false);
+
+  /** Which of the three views the top bar shows as current. */
   readonly view = computed<View | null>(() => {
     const screen = this.screen();
     if (screen === 'mission') return 'agents';
     if (screen !== 'chat') return null;
-    return this.sideOpen() && this.panelTab() === 'files' ? 'code' : 'chat';
+    return this.codeMode() ? 'code' : 'chat';
   });
 
   setView(view: View): void {
     if (view === 'agents') { this.screen.set('mission'); return; }
     this.screen.set('chat');
-    if (view === 'code') { this.panelTab.set('files'); this.sideOpen.set(true); }
-    else if (this.panelTab() === 'files') this.sideOpen.set(false);
+    this.codeMode.set(view === 'code');
+    if (view === 'code') this.panelTab.set('files');
+  }
+
+  /** "← Chat" and links that leave the Code view for the conversation, panel as it was. */
+  showChat(): void {
+    this.screen.set('chat');
+    this.codeMode.set(false);
+  }
+
+  // Back / Forward of the top bar: where the user was (screen, view, conversation).
+  private readonly place = computed<Place>(() => ({ screen: this.screen(), code: this.codeMode(), run: this.runs.selectedId() }));
+  private past: Place[] = [];
+  private future: Place[] = [];
+  private here: Place | null = null;
+  private moving = false;
+  readonly canBack = signal(false);
+  readonly canForward = signal(false);
+  private readonly track = effect(() => {
+    const p = this.place();
+    untracked(() => {
+      if (this.here && !samePlace(this.here, p) && !this.moving) {
+        this.past = [...this.past, this.here].slice(-HISTORY_MAX);
+        this.future = [];
+      }
+      this.moving = false;
+      this.here = p;
+      this.canBack.set(this.past.length > 0);
+      this.canForward.set(this.future.length > 0);
+    });
+  });
+
+  back(): void {
+    const to = this.past.at(-1);
+    if (!to || !this.here) return;
+    this.past = this.past.slice(0, -1);
+    this.future = [...this.future, this.here];
+    this.go(to);
+  }
+
+  forward(): void {
+    const to = this.future.at(-1);
+    if (!to || !this.here) return;
+    this.future = this.future.slice(0, -1);
+    this.past = [...this.past, this.here];
+    this.go(to);
+  }
+
+  private go(p: Place): void {
+    // A conversation deleted since is gone from the list: land on the new chat instead.
+    const to = { ...p, run: p.run && this.runs.runs().some((r) => r.id === p.run) ? p.run : null };
+    // Nothing changes, so the effect will not run to clear the flag.
+    this.moving = !samePlace(to, this.here!);
+    this.runs.selectedId.set(to.run);
+    this.codeMode.set(to.code);
+    this.screen.set(to.screen);
+    this.canBack.set(this.past.length > 0);
+    this.canForward.set(this.future.length > 0);
   }
 
   openSettings(tab: SettingsTab = 'agents'): void {
@@ -170,6 +234,18 @@ export class UiService {
     if (view === 'compare' && run?.group) this.workspace.open({ kind: 'compare', group: run.group });
     else if (view === 'changes' && run?.task) this.workspace.open({ kind: 'changes', runId });
   }
+}
+
+interface Place {
+  screen: Screen;
+  code: boolean;
+  run: string | null;
+}
+
+const HISTORY_MAX = 50;
+
+function samePlace(a: Place, b: Place): boolean {
+  return a.screen === b.screen && a.code === b.code && a.run === b.run;
 }
 
 function readSidebar(): boolean {

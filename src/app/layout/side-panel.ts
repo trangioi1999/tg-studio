@@ -1,9 +1,11 @@
 import { EmptyState } from '../shared/ui/empty-state';
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
 import { AgentLanes } from '../features/agents/agent-lanes';
 import { Compare } from '../features/compare/compare';
 import { DiffViewer } from '../features/changes/diff-viewer';
 import { Explorer } from '../features/files/explorer';
+import { FileIcon } from '../shared/ui/file-icon';
+import { tabKey } from '../services/workspace.service';
 import { logSections } from '../features/workbench/log-sections';
 import { Terminal } from '../features/workbench/terminal';
 import { Workbench } from '../features/workbench/workbench';
@@ -20,7 +22,7 @@ import { I18nKey, t } from '../i18n/translate';
  */
 @Component({
   selector: 'tg-side-panel',
-  imports: [AgentLanes, Compare, DiffViewer, EmptyState, Explorer, Splitter, Terminal, Workbench],
+  imports: [AgentLanes, Compare, DiffViewer, EmptyState, Explorer, FileIcon, Splitter, Terminal, Workbench],
   host: { '[class.compact]': 'ui.sideCompact()', '(keydown.escape)': 'escape($event)' },
   template: `
     <tg-splitter class="split-edge" pane="side" target="parent" [grow]="-1" />
@@ -55,9 +57,35 @@ import { I18nKey, t } from '../i18n/translate';
         <tg-empty-state pose="love" [title]="t('code.chg.emptyTitle')" [desc]="t('shell.noChanges')" />
       }
     </div>
-    <div class="sp-pane sp-files" id="sp-pane-files" data-pane="files" role="tabpanel" aria-labelledby="sp-tab-files" [hidden]="ui.panelTab() !== 'files'">
-      <tg-explorer class="side-files" [class.hidden]="!ui.filesShown()" />
-      <tg-splitter pane="files" [class.hidden]="!ui.filesShown()" />
+    <div class="sp-pane sp-files" id="sp-pane-files" data-pane="files" role="tabpanel" aria-labelledby="sp-tab-files" [hidden]="ui.panelTab() !== 'files' && !code()">
+      <div class="side-files" [class.hidden]="!code() && !ui.filesShown()">
+        @if (code()) {
+          <!-- Board Code: the tree or the conversation's changed files. -->
+          <div class="cv-seg" role="tablist" [attr.aria-label]="t('code.cv.navLabel')">
+            <button role="tab" [class.on]="nav() === 'files'" [attr.aria-selected]="nav() === 'files'" (click)="nav.set('files')">{{ t('code.cv.files') }}</button>
+            <button role="tab" [class.on]="nav() === 'changes'" [attr.aria-selected]="nav() === 'changes'" (click)="nav.set('changes')">{{ t('code.cv.changes', { n: changed().length }) }}</button>
+          </div>
+        }
+        <tg-explorer [class.hidden]="code() && nav() === 'changes'" />
+        @if (code() && nav() === 'changes') {
+          <div class="cv-changed">
+            @if (selectedTask(); as r) {
+              @for (f of changed(); track f.path) {
+                <button class="cv-file" [class.on]="isOpen(r.id, f.path)" [disabled]="f.status === 'D' || f.binary" [title]="f.path" (click)="openFile(r.id, f.path)">
+                  <tg-file-icon [name]="f.path" />
+                  <span class="ellipsis">{{ base(f.path) }}</span>
+                  <span class="mono cv-st" [attr.data-st]="f.status">{{ f.status }}</span>
+                </button>
+              } @empty {
+                <p class="dim cv-none">{{ t('code.cv.noChanges') }}</p>
+              }
+            } @else {
+              <p class="dim cv-none">{{ t('code.cv.noChanges') }}</p>
+            }
+          </div>
+        }
+      </div>
+      <tg-splitter pane="files" [class.hidden]="!code() && !ui.filesShown()" />
       <tg-workbench class="side-work" />
     </div>
     <tg-terminal class="sp-drawer" />
@@ -87,6 +115,27 @@ export class SidePanel {
     const g = this.selectedTask()?.group;
     return !!g && this.groupSize() > 1 && this.ui.compareGroup() === g;
   });
+  /** The Code view (board `Code`) lays the Tệp pane and the terminal over the whole width. */
+  protected readonly code = computed(() => this.ui.view() === 'code');
+  /** Its file column: the project's tree, or the files the selected run changed. */
+  protected readonly nav = signal<'files' | 'changes'>('files');
+  protected readonly changed = computed(() => {
+    const r = this.selectedTask();
+    return r ? (this.workspace.diffs()[r.id] ?? []) : [];
+  });
+
+  protected base(path: string): string {
+    return path.split('/').pop() ?? path;
+  }
+
+  protected isOpen(runId: string, path: string): boolean {
+    return this.workspace.activeKey() === tabKey({ kind: 'file', runId, path });
+  }
+
+  protected openFile(runId: string, path: string): void {
+    this.workspace.open({ kind: 'file', runId, path }, { preview: true });
+  }
+
   private readonly agents = computed(() => logSections(this.runs.runs(), this.runs.selected()?.thread).length);
 
   protected count(tab: PanelTab): number {

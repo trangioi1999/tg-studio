@@ -101,7 +101,7 @@ export const settings: Record<keyof typeof vi, string> = {
   'settings.tab.diagnostics': 'Diagnostics',
   'settings.leadBudget': 'Spending caps and prices per million tokens, used when a CLI doesn’t report cost',
   'settings.leadDiagnostics': 'Agents the app found and a support bundle for bug reports',
-  'settings.scViews': 'Switch to Chat / Code / Agents',
+  'settings.scViews': 'Switch to Chat / Agents / Code',
   'settings.agentsFound': 'Agents found',
   'settings.notOnPath': 'Not found on PATH',
   'settings.agentMissingShort': 'Not installed',

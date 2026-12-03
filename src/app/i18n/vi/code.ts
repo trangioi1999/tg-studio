@@ -229,4 +229,14 @@ export const code = {
   'code.chg.emptyTitle': 'Không có thay đổi',
   'code.chg.emptyDesc': 'Agent chưa sửa gì trong cuộc trò chuyện này.',
   'code.chg.backToChat': 'Về khung chat',
+  // Code view (board Code)
+  'code.cv.backTitle': 'Về cuộc trò chuyện',
+  'code.cv.goToFile': 'Mở tệp',
+  'code.cv.copyPath': 'Chép đường dẫn của tệp đang mở',
+  'code.cv.edited': '{agent} đã sửa {n} dòng',
+  'code.cv.reviewDiff': 'Xem diff',
+  'code.cv.navLabel': 'Cột tệp',
+  'code.cv.files': 'Tệp',
+  'code.cv.changes': 'Thay đổi · {n}',
+  'code.cv.noChanges': 'Agent chưa sửa tệp nào trong cuộc trò chuyện này.',
 } as const;

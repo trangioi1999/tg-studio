@@ -39,6 +39,10 @@ const REMOVED = '#f29b8b';
           }
         </nav>
         @if (dirty()) { <span class="dirty" [title]="t('code.ed.unsavedTitle')"><span class="pill-dot" aria-hidden="true"></span>{{ t('code.ed.unsaved') }}</span> }
+        @if (edited(); as n) {
+          <span class="ed-edited">{{ t('code.cv.edited', { agent: meta[agent()].name, n }) }} ·
+            <button class="link" (click)="workspace.open({ kind: 'changes', runId: runId() })">{{ t('code.cv.reviewDiff') }}</button></span>
+        }
         <span class="spacer"></span>
         @if (agentHere()) {
           <span class="live-dot" aria-hidden="true"></span><span class="dim">{{ meta[agent()].name }} {{ hereLabel() }}</span>
@@ -55,7 +59,7 @@ const REMOVED = '#f29b8b';
 export class CodeEditor implements OnDestroy {
   private readonly themes = inject(MonacoThemeService);
   private readonly runs = inject(RunsService);
-  private readonly workspace = inject(WorkspaceService);
+  protected readonly workspace = inject(WorkspaceService);
   readonly runId = input.required<string>();
   readonly agent = input.required<AgentId>();
   readonly running = input(false);
@@ -74,6 +78,8 @@ export class CodeEditor implements OnDestroy {
   protected readonly wrap = signal(false);
   protected toggleWrap: (() => void) | null = null;
   private readonly file = computed(() => (this.workspace.diffs()[this.runId()] ?? []).find((f) => f.path === this.path()));
+  /** Lines the agent changed in this file, as its review counts them. */
+  protected readonly edited = computed(() => this.file()?.hunks.reduce((n, h) => n + h.added + h.removed, 0) ?? 0);
   private readonly marks = computed(() => lineMarks(this.file()));
   private readonly activity = computed(() => (this.running() ? (this.runs.activity()[this.runId()] ?? null) : null));
   protected readonly agentHere = computed(() => {

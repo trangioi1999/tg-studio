@@ -99,7 +99,7 @@ export const settings = {
   'settings.tab.diagnostics': 'Chẩn đoán',
   'settings.leadBudget': 'Hạn mức chi tiêu và giá theo triệu token, dùng khi CLI không báo chi phí',
   'settings.leadDiagnostics': 'Agent app tìm thấy và gói chẩn đoán để báo lỗi',
-  'settings.scViews': 'Chuyển Chat / Code / Agent',
+  'settings.scViews': 'Chuyển Chat / Agent / Code',
   'settings.agentsFound': 'Agent tìm thấy',
   'settings.notOnPath': 'Không thấy trên PATH',
   'settings.agentMissingShort': 'Chưa cài',

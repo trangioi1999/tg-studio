@@ -39,7 +39,7 @@ describe('Settings · General (appearance)', () => {
     expect([...root.querySelectorAll('.bd-tile')].map((b) => b.textContent?.trim())).toEqual(['Không', 'Đồi cát', 'Sương', 'Hoàng hôn', 'Ảnh của bạn…']);
     const keys = [...root.querySelectorAll('.gn-key')];
     expect(keys).toHaveLength(10);
-    expect(keys[4].textContent).toContain('Chuyển Chat / Code / Agent');
+    expect(keys[4].textContent).toContain('Chuyển Chat / Agent / Code');
     expect(keys[4].querySelectorAll('.kbd')).toHaveLength(2);
   });
   it('changes the theme and the text size, and keeps them', () => {

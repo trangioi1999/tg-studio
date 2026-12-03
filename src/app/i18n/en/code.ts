@@ -230,4 +230,14 @@ export const code: Record<keyof typeof vi, string> = {
   'code.chg.emptyTitle': 'No changes',
   'code.chg.emptyDesc': 'The agent hasn’t edited anything in this chat.',
   'code.chg.backToChat': 'Back to chat',
+  // Code view (board Code)
+  'code.cv.backTitle': 'Back to the conversation',
+  'code.cv.goToFile': 'Go to file',
+  'code.cv.copyPath': 'Copy the open file’s path',
+  'code.cv.edited': '{agent} edited {n, plural, one {# line} other {# lines}}',
+  'code.cv.reviewDiff': 'Review diff',
+  'code.cv.navLabel': 'File column',
+  'code.cv.files': 'Files',
+  'code.cv.changes': 'Changes · {n}',
+  'code.cv.noChanges': 'The agent hasn’t changed any file in this chat.',
 };

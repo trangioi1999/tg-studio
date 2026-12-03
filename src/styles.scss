@@ -37,9 +37,16 @@ code, .mono { font-family: var(--mono); font-size: var(--fs-sm); font-feature-se
 /* Layout */
 .shell { height: 100vh; display: flex; flex-direction: column; }
 .body { flex: 1; display: flex; min-height: 0; }
+/* Board TopBar: the bar heads the column right of the sidebar; the sidebar runs to the window's top. */
+.main { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; }
+.main-row { flex: 1; display: flex; min-height: 0; position: relative; }
+.center.hidden { display: none; }
 
-.titlebar { height: 40px; flex: none; display: flex; align-items: center; gap: 8px; padding: 0 0 0 12px; border-bottom: 1px solid var(--line); background: var(--surface-bg); user-select: none; }
-.titlebar.mac { padding-left: 84px; } /* room for the macOS traffic lights (titleBarStyle: Overlay) */
+.titlebar { height: 56px; flex: none; display: flex; align-items: center; gap: 6px; padding: 0 16px; border-bottom: 1px solid var(--line); background: var(--surface-bg); user-select: none; }
+/* macOS: the traffic lights (titleBarStyle: Overlay) sit over the sidebar's top strip; a 48px rail
+   is too narrow for them, so the bar makes room. */
+.sb-drag { flex: none; height: 36px; }
+.shell.mac.sb-collapsed .titlebar { padding-left: 44px; }
 .titlebar .brand { font-weight: 500; }
 .titlebar .crumb { color: var(--muted); font-size: var(--fs-sm); }
 .chip { display: inline-flex; align-items: center; gap: 6px; height: 24px; padding: 0 8px 0 4px; border-radius: var(--r-sm); border: 1px solid var(--line); background: var(--raised); color: var(--text-2); font-size: var(--fs-xs); }
@@ -677,7 +684,7 @@ tg-integrations { display: block; }
 .note p { margin: 0 0 6px; }
 
 .res-anchor { position: relative; display: inline-flex; }
-.res-btn { height: 18px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+.res-btn { height: 18px; display: inline-flex; align-items: center; gap: 6px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
 .res-btn:hover, .res-btn.open { background: var(--hover); color: var(--text-2); }
 .res-backdrop { position: fixed; inset: 0; z-index: 30; }
 .res-pop { position: absolute; right: 0; bottom: calc(100% + 8px); z-index: 31; width: 520px; max-width: calc(100vw - 32px); display: flex; flex-direction: column; gap: 2px; padding: 12px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-pop); font-size: var(--fs-sm); color: var(--text-2); }
@@ -729,12 +736,21 @@ tg-integrations { display: block; }
 .crumb-title { color: var(--text); font-weight: 500; max-width: 420px; }
 .tb-cost { color: var(--muted); font-size: var(--fs-xs); white-space: nowrap; }
 /* Chat / Code / Agents (board TopBar). */
-.tb-views { flex: none; display: inline-flex; gap: 2px; padding: 2px; border-radius: var(--r-sm); background: var(--hover); }
-.tb-views button { height: 24px; padding: 0 12px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); font: 500 var(--fs-sm) var(--font); cursor: pointer; transition: background-color var(--t-quick) var(--ease-standard), color var(--t-quick) var(--ease-standard); }
+.tb-views { flex: none; display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--hover); }
+.tb-views button { height: 32px; display: inline-flex; align-items: center; justify-content: center; gap: 7px; padding: 0 18px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font: 500 14px var(--font); white-space: nowrap; cursor: pointer; transition: background-color var(--t-quick) var(--ease-standard), color var(--t-quick) var(--ease-standard); }
 .tb-views button:hover { color: var(--text); }
-.tb-views button.on { background: var(--raised); color: var(--text); box-shadow: 0 1px 2px var(--shadow-soft); }
+.tb-views button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px var(--shadow-soft); }
+.tb-views .ic { width: 15px; height: 15px; }
+.tb-views .tb-badge { margin-left: 0; }
 .tb-views button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
-.tb-perf .res-btn { height: 22px; padding: 0 8px; border: 1px solid var(--line); border-radius: var(--r-full); color: var(--muted); font: var(--fs-xs) var(--mono); font-variant-numeric: tabular-nums; }
+.tb-perf .res-btn { height: 28px; display: inline-flex; align-items: center; gap: 8px; padding: 0 10px; border: 1px solid var(--line); border-radius: var(--r-sm); color: var(--text-2); font: 12px var(--mono); font-variant-numeric: tabular-nums; }
+.res-btn b { color: var(--text); font-weight: 500; }
+.res-spark { flex: none; }
+.res-spark polyline { fill: none; stroke: var(--accent); stroke-width: 1.5; stroke-linejoin: round; }
+.res-sep { width: 1px; height: 12px; background: var(--line); }
+.titlebar .icon-btn { width: 32px; height: 32px; }
+.titlebar .icon-btn:disabled { opacity: 0.4; cursor: default; background: transparent; }
+.titlebar .tb-theme { background: var(--hover); }
 .tb-chip { flex: none; height: 20px; display: inline-flex; align-items: center; padding: 0 8px; border: 1px solid var(--line-strong); border-radius: var(--r-full); color: var(--muted); font-size: var(--fs-xs); cursor: default; }
 .icon-btn { width: 30px; height: var(--h-sm); padding: 0; flex: none; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); cursor: pointer; }
 .icon-btn:hover, .icon-btn.on { background: var(--hover); color: var(--text); }
@@ -790,7 +806,15 @@ tg-integrations { display: block; }
 /* Chat column */
 /* The chat keeps a readable column: the code panel gives way first. */
 .center.chat { min-width: 420px; background: var(--surface-bg); position: relative; }
-.chat-tabs { flex: none; display: flex; justify-content: center; gap: 2px; padding: 8px 16px 0; }
+/* Row heading the chat (board `Chat`): agent, title, status, tabs · folder, branch, `…`. */
+.ch-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px 6px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.ch-title { margin: 0; min-width: 0; flex: 0 1 auto; font-size: 15px; font-weight: 600; }
+.ch-tabs { flex: none; display: flex; gap: 2px; }
+.ch-where { display: inline-flex; align-items: center; gap: 6px; min-width: 0; max-width: 340px; height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: 13px; cursor: pointer; }
+.ch-where:hover { background: var(--hover); color: var(--text); }
+.ch-where b { color: var(--text); font-weight: 600; }
+.ch-where .ic { flex: none; width: 15px; height: 15px; }
+.ch-head .repo-edit input { width: min(36vw, 420px); }
 .chat-tab { height: 26px; padding: 0 12px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; }
 .chat-tab.active { background: var(--hover); color: var(--text); }
 .chat-scroll { flex: 1; min-height: 0; overflow: auto; padding: 20px 24px 12px; }
@@ -1061,13 +1085,57 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 
 /* Side panel: 45% of the room after the sidebar (or the width dragged to). It sits beside the chat,
    never over it, and shrinks first, so the chat and its approval card stay whole at 1024px. */
-.side { flex: 0 1 var(--w-side, calc((100% - var(--sb)) * 0.45)); min-width: 320px; position: relative; display: flex; border-left: 1px solid var(--line); background: var(--surface-panel); min-height: 0; }
+.side { flex: 0 1 var(--w-side, 45%); min-width: 320px; position: relative; display: flex; border-left: 1px solid var(--line); background: var(--surface-panel); min-height: 0; }
 .side.closed { display: none; }
 .side-files { flex: 0 0 var(--w-files, 220px); display: flex; flex-direction: column; min-height: 0; overflow: auto; border-right: 1px solid var(--line); }
 .side-files.hidden, .sp-files > .splitter.hidden { display: none; }
 .side-work { flex: 1; min-width: 0; display: flex; flex-direction: column; min-height: 0; background: var(--surface-bg); }
 .side-files .segmented button { white-space: nowrap; }
 .tabs > .tabs-tool { align-self: center; margin: 0 4px; }
+
+/* Code view (board `Code`): the side panel takes the whole width. The tab row runs across, the file
+   column down the left, the editor over the terminal on the right. Panes are only re-laid, never
+   re-created, so tabs, buffers and the shell stay as they were in the chat's panel. */
+.side.code { flex: 1; min-width: 0; border-left: 0; display: grid; grid-template-columns: var(--w-files, 260px) auto minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr) auto; background: var(--surface-bg); }
+.side.code > .split-edge, .side.code > .sp-tabs, .side.code > .sp-pane:not(.sp-files) { display: none; }
+.side.code > .sp-files, .side.code:has(> tg-terminal.max) > .sp-files { display: contents; }
+.side.code .side-files { grid-column: 1; grid-row: 2 / 4; padding: 10px 8px; background: transparent; }
+.side.code .sp-files > .splitter { grid-column: 2; grid-row: 2 / 4; }
+.side.code .side-work { display: contents; }
+.side.code .side-work > .tabs { grid-column: 1 / -1; grid-row: 1; height: 44px; padding: 0 12px; gap: 2px; background: transparent; }
+.side.code .side-work > .stage { grid-column: 3; grid-row: 2; }
+.side.code > tg-terminal.sp-drawer { grid-column: 3; grid-row: 3; min-width: 0; }
+.side.code:has(> tg-terminal.max) .side-work > .stage { display: none; }
+.side.code:has(> tg-terminal.max) > tg-terminal.sp-drawer { grid-row: 2 / 4; }
+.side.code .tab { border-right: 0; }
+.side.code .tab.active { background: transparent; box-shadow: inset 0 -2px 0 var(--accent); }
+.side.code .tab-open { font-size: 13.5px; padding: 0 4px 0 14px; }
+.side-files > tg-explorer { display: contents; }
+.side-files > tg-explorer.hidden { display: none; }
+.cv-back { flex: none; display: flex; align-items: center; gap: 8px; margin-right: 6px; padding: 0 12px; border: 0; border-right: 1px solid var(--line); background: transparent; color: var(--text-2); font: 14px var(--font); cursor: pointer; }
+.cv-back:hover { color: var(--text); }
+.cv-tools { flex: none; margin-left: auto; display: flex; align-items: center; gap: 8px; padding-left: 8px; white-space: nowrap; }
+.cv-tools .chip { height: 28px; padding: 0 10px; font-size: 12.5px; color: var(--text-2); cursor: pointer; }
+.cv-tools .chip:hover:not(:disabled) { color: var(--text); background: var(--hover); }
+.cv-tools .chip:disabled { opacity: 0.5; cursor: default; }
+.cv-branch { padding: 4px 10px; border-radius: var(--r-sm); background: var(--accent-soft); color: var(--accent-text); font-size: 13px; font-weight: 600; }
+.cv-seg { flex: none; display: flex; gap: 2px; margin: 0 4px 10px; padding: 2px; border-radius: var(--r-sm); background: var(--hover); }
+.cv-seg button { flex: 1; height: 26px; padding: 0 4px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text-2); font: 12.5px var(--font); white-space: nowrap; cursor: pointer; }
+.cv-seg button.on { background: var(--raised); color: var(--text); font-weight: 600; box-shadow: 0 1px 2px var(--shadow-soft); }
+.cv-changed { display: flex; flex-direction: column; gap: 1px; }
+.cv-file { display: flex; align-items: center; gap: 7px; min-width: 0; height: 30px; padding: 0 8px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--text); font: 13.5px var(--font); text-align: left; cursor: pointer; }
+.cv-file:hover:not(:disabled), .cv-file.on { background: var(--hover); }
+.cv-file:disabled { color: var(--muted); cursor: default; }
+.cv-st { margin-left: auto; font-size: 11px; font-weight: 600; color: var(--wait); }
+.cv-st[data-st='A'], .cv-st[data-st='?'] { color: var(--done); }
+.cv-st[data-st='D'] { color: var(--fail); }
+.cv-none { margin: 8px 10px; font-size: var(--fs-sm); }
+.ed-edited { display: inline-flex; align-items: center; gap: 6px; color: var(--text-2); font-size: var(--fs-sm); white-space: nowrap; }
+.ed-edited .link { color: var(--accent-text); }
+/* Board Code: the path over the editor in the UI font, the file's name in accent. */
+.side.code .editor-bar { height: 42px; padding: 0 20px; gap: 12px; font-size: 13px; }
+.side.code .editor-bar .crumbs { font-family: var(--font); gap: 8px; color: var(--text-2); }
+.side.code .editor-bar .crumb-last { color: var(--accent-text); font-weight: 600; }
 @media (max-width: 1099px) {
   .center.chat { min-width: 360px; }
 }
@@ -2332,7 +2400,7 @@ button.ac-where { cursor: pointer; background: transparent; font: inherit; font-
 .tb-views { position: relative; display: inline-grid; grid-auto-flow: column; grid-auto-columns: 1fr; }
 .tb-views button { position: relative; z-index: 1; }
 .tb-views button.on { background: transparent; box-shadow: none; }
-.tb-thumb { position: absolute; top: 2px; bottom: 2px; left: 2px; width: calc((100% - 8px) / 3); border-radius: var(--r-xs); background: var(--raised); box-shadow: 0 1px 2px var(--shadow-soft); transform: translateX(calc(var(--tb-i, 0) * (100% + 2px))); transition: transform var(--t-base) var(--ease-standard); }
+.tb-thumb { position: absolute; top: 3px; bottom: 3px; left: 3px; width: calc((100% - 10px) / 3); border-radius: var(--r-sm); background: var(--raised); box-shadow: 0 1px 2px var(--shadow-soft); transform: translateX(calc(var(--tb-i, 0) * (100% + 2px))); transition: transform var(--t-base) var(--ease-standard); }
 /* Count changes: the badge bounces once. */
 .mo-bump { display: inline-block; animation: mo-bump var(--t-slow) var(--ease-spring); }
 @keyframes mo-bump { 30% { transform: scale(1.35); } 55% { transform: scale(0.92); } 80% { transform: scale(1.06); } }

@@ -3,7 +3,7 @@ import { AgentBackend } from '../core/backend';
 import { MockBackend } from '../core/mock/mock-backend';
 import { ResourceReport, UsageGroup } from '../core/protocol';
 import { RunsService } from '../services/runs/runs.service';
-import { ResourceMeter } from './resource-meter';
+import { ResourceMeter, sparkPoints } from './resource-meter';
 
 const mb = 1024 * 1024;
 const proc = (pid: number, parent: number | null, name: string) => ({ pid, parent, name, cpu: 1, memory: 100 * mb });
@@ -29,7 +29,13 @@ async function render(groups: UsageGroup[]) {
 describe('ResourceMeter', () => {
   it('shows the total in the status bar', async () => {
     const { el } = await render([{ kind: 'app', runId: null, cpu: 3, memory: 400 * mb, processes: [proc(1, null, 'tg-studio')] }]);
-    expect(el.textContent).toContain('TG · 400 MB · 3%');
+    expect(el.textContent).toContain('CPU 3%');
+    expect(el.textContent).toContain('RAM 400 MB');
+  });
+
+  it('draws the CPU line scaled to the busiest reading', () => {
+    expect(sparkPoints([])).toBe('0,14 44,14');
+    expect(sparkPoints([0, 50, 100])).toBe('0,14 22,8 44,2');
   });
 
   it('stops a conversation through its run, and leftovers by their top process', async () => {

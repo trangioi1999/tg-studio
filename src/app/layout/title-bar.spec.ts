@@ -4,8 +4,6 @@ import { MockBackend } from '../core/mock/mock-backend';
 import { AgentEvent, DetectedAgent } from '../core/protocol';
 import { UiService } from '../services/app/ui.service';
 import { RunsService } from '../services/runs/runs.service';
-import { ConfirmService } from '../services/app/confirm.service';
-import { ThreadsService } from '../services/runs/threads.service';
 import { Run } from '../services/runs/run';
 import { TitleBar } from './title-bar';
 
@@ -32,8 +30,6 @@ async function setup() {
   return { runs, ui: TestBed.inject(UiService), el, render };
 }
 
-const more = (el: HTMLElement) => el.querySelector<HTMLButtonElement>('[aria-label="Thao tác cuộc trò chuyện"][aria-haspopup]');
-
 describe('Title bar', () => {
   it('the Agent view carries the count of approval cards, hidden at 0', async () => {
     const { runs, el, render } = await setup();
@@ -44,36 +40,26 @@ describe('Title bar', () => {
     expect(agentTab().querySelector('.tb-badge')?.textContent?.trim()).toBe('2');
   });
 
-  it('shows the … menu only for an open conversation, and the panel toggle only on the chat', async () => {
-    const { runs, ui, el, render } = await setup();
-    expect(more(el)).toBeNull();
-    runs.runs.set([run({})]);
-    runs.selectedId.set('r');
-    render();
-    expect(more(el)).toBeTruthy();
+  it('shows the panel toggle only on the chat view, and Back / Forward follow the history', async () => {
+    const { ui, el, render } = await setup();
+    const back = () => el.querySelector<HTMLButtonElement>('[aria-label="Quay lại"]')!;
     expect(el.querySelector('[aria-label="Panel"]')).toBeTruthy();
-    ui.openSettings();
+    expect(back().disabled).toBe(true);
+    ui.setView('code');
+    TestBed.tick();
     render();
-    expect(more(el)).toBeNull();
     expect(el.querySelector('[aria-label="Panel"]')).toBeNull();
+    expect(back().disabled).toBe(false);
+    back().click();
+    TestBed.tick();
+    render();
+    expect(ui.view()).toBe('chat');
   });
 
-  it('deletes the conversation after a confirmation', async () => {
-    const { runs, el, render } = await setup();
-    runs.runs.set([run({ place: 'direct' })]);
-    runs.selectedId.set('r');
-    render();
-    const remove = vi.spyOn(TestBed.inject(ThreadsService), 'remove').mockResolvedValue();
-    more(el)!.click();
-    render();
-    el.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click();
-    render();
-    // The menu closes and the confirmation dialog (board `ConfirmDelete`) asks.
-    expect(el.querySelector('.tb-menu')).toBeNull();
-    expect(remove).not.toHaveBeenCalled();
-    const ask = TestBed.inject(ConfirmService).current()!;
-    expect(ask.note).toContain('không bị đụng tới');
-    await ask.run();
-    expect(remove).toHaveBeenCalledWith('t');
+  it('lists the views in board order with their icons', async () => {
+    const { el } = await setup();
+    const tabs = [...el.querySelectorAll<HTMLButtonElement>('.tb-views button')];
+    expect(tabs.map((b) => b.textContent!.trim())).toEqual(['Chat', 'Agent', 'Code']);
+    expect(tabs.every((b) => b.querySelector('svg'))).toBe(true);
   });
 });

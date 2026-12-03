@@ -27,7 +27,7 @@ function render(opts: { runs?: Run[]; collapsed?: boolean; threads?: Thread[] } 
   const runs = signal(opts.runs ?? []);
   const screen = signal('chat');
   const sidebarCollapsed = signal(opts.collapsed ?? false);
-  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), toggleSidebar: vi.fn(), setView: vi.fn(), openProject: vi.fn(), openSettings: vi.fn(), agentWindow: signal(null), sideOpen: signal(false), sessionsOpen: signal(false) };
+  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), showChat: vi.fn(), toggleSidebar: vi.fn(), setView: vi.fn(), openProject: vi.fn(), openSettings: vi.fn(), agentWindow: signal(null), sideOpen: signal(false), sessionsOpen: signal(false) };
   TestBed.configureTestingModule({ providers: [
     { provide: AgentBackend, useValue: new MockBackend() },
     { provide: RunsService, useValue: { runs } },
@@ -85,7 +85,7 @@ describe('ThreadList · khung sidebar', () => {
 
   it('Ctrl/⌘+1–3 chuyển Chat / Code / Agent', () => {
     const { ui } = render();
-    for (const [key, view] of [['1', 'chat'], ['2', 'code'], ['3', 'agents']]) {
+    for (const [key, view] of [['1', 'chat'], ['2', 'agents'], ['3', 'code']]) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true }));
       expect(ui.setView).toHaveBeenLastCalledWith(view);
     }

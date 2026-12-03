@@ -1,11 +1,13 @@
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ChatBanners } from './banners';
+import { ChatHeader } from './chat-header';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { isQuiet, turnStart } from '../../services/runs/run';
 import { fmtDuration } from '../../shared/utils/format';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { UiService } from '../../services/app/ui.service';
+import { WorkspaceService } from '../../services/workspace.service';
 import { ThemeService } from '../../services/app/theme.service';
 import { splitAttachments } from '../../shared/utils/attachments';
 import { ChangesCard } from './conversation/changes-card';
@@ -28,18 +30,15 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-agent-panel',
-  imports: [AgentAvatar, ChangesCard, ChatBanners, EmptyState, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
+  imports: [AgentAvatar, ChangesCard, ChatBanners, ChatHeader, EmptyState, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
   providers: [ChatState],
   template: `
     @if (chat.menu()) { <div class="pop-backdrop" (click)="chat.menu.set(null)"></div> }
+    <!-- The start screen names its folder itself; the row returns there only to show a bad path. -->
+    @if (chat.run() || workspace.folderError()) { <tg-chat-header /> }
     <tg-chat-banners />
 
     @if (chat.run(); as r) {
-      <div class="chat-tabs" role="tablist" [attr.aria-label]="t('chat.tabsLabel')">
-        @for (tab of panelTabs; track tab.id) {
-          <button role="tab" class="chat-tab" [class.active]="chat.tab() === tab.id" [attr.aria-selected]="chat.tab() === tab.id" (click)="chat.tab.set(tab.id)">{{ t(tab.label) }}</button>
-        }
-      </div>
       <div class="chat-scroll" #scroller (scroll)="measure()">
         <div class="chat-col">
           @switch (chat.tab()) {
@@ -90,8 +89,8 @@ import { t } from '../../i18n/translate';
 export class AgentPanel {
   protected readonly chat = inject(ChatState);
   protected readonly ui = inject(UiService);
+  protected readonly workspace = inject(WorkspaceService);
   protected readonly meta = AGENT_META;
-  protected readonly panelTabs = [{ id: 'thread', label: 'chat.tabThread' }, { id: 'plan', label: 'chat.tabPlan' }] as const;
   protected readonly t = t;
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly remeasure = effect(() => {
@@ -202,6 +201,8 @@ export class AgentPanel {
       }
       return;
     }
+    // Hidden behind the Code view: Esc must not stop an agent nobody is looking at.
+    if (this.ui.view() === 'code') return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
       e.preventDefault();
       chat.toggleMenu('agent');

@@ -12,11 +12,11 @@ describe('App', () => {
     }).compileComponents();
   });
 
-  it('renders the shell with the brand', async () => {
+  it('renders the shell with its view switcher', async () => {
     const fixture = TestBed.createComponent(App);
     await fixture.whenStable();
     const el = fixture.nativeElement as HTMLElement;
-    expect(el.querySelector('.titlebar .brand-mark')?.textContent).toContain('TG');
+    expect(el.querySelectorAll('.titlebar .tb-views [role="tab"]').length).toBe(3);
   });
 
   it('loads the accounts at startup, so the chat menu lists them before Settings is opened', async () => {
