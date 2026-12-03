@@ -138,5 +138,7 @@ export const shell = {
   'quick.signedIn': 'Đã đăng nhập',
   'quick.signedOut': 'Chưa đăng nhập',
   'quick.accountsLink': 'Tài khoản…',
-  'quick.networkLink': 'Mạng…',
+  'quick.noProxy': 'không qua proxy',
+  'quick.gatewaySub': 'gateway · Claude',
+  'quick.proxiesLink': 'Proxy…',
 } as const;

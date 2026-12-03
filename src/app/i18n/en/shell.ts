@@ -139,5 +139,7 @@ export const shell: Record<keyof typeof vi, string> = {
   'quick.signedIn': 'Signed in',
   'quick.signedOut': 'Signed out',
   'quick.accountsLink': 'Accounts…',
-  'quick.networkLink': 'Network…',
+  'quick.noProxy': 'no proxy',
+  'quick.gatewaySub': 'gateway · Claude',
+  'quick.proxiesLink': 'Proxies…',
 };

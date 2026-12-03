@@ -1,29 +1,26 @@
 import { Component, ElementRef, HostListener, computed, inject, signal } from '@angular/core';
-import { AgentBackend } from '../core/backend';
-import { Account, AgentId, ProxyMode, ProxySettings } from '../core/protocol';
-import { t, type I18nKey } from '../i18n/translate';
+import { Account, AgentId } from '../core/protocol';
+import { t } from '../i18n/translate';
 import { ACCOUNT_AGENTS, AccountsService, DEFAULT_ACCOUNT, accountKey } from '../services/agents/accounts.service';
 import { AGENT_META } from '../services/agents/agent-meta';
+import { ProxiesService, Route } from '../services/app/proxies.service';
 import { UiService } from '../services/app/ui.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { errorText } from '../shared/utils/errors';
 
-const MODES: { id: ProxyMode; label: I18nKey }[] = [
-  { id: 'off', label: 'network.off' },
-  { id: 'system', label: 'network.system' },
-  { id: 'manual', label: 'network.manual' },
-];
+const shortName = (a: AgentId) => AGENT_META[a].name.replace(/ (Code|CLI)$/, '');
 
 /**
- * Quick switch (board `QuickSwitch`): the row at the bottom of the sidebar opens a popover
- * to pick the account each agent uses and the proxy, without going to Cài đặt.
+ * Quick switch (board `QuickSwitch`): the row at the bottom of the sidebar opens a popover to pick
+ * the account each agent uses and the route (Direct, a Claude gateway or a saved proxy), the same
+ * radio group as Cài đặt › Mạng (`ProxiesService`).
  */
 @Component({
   selector: 'tg-quick-switch',
   imports: [AgentAvatar],
   template: `
     @if (open()) {
-      <div class="qs-pop" role="dialog" [attr.aria-label]="t('quick.title')">
+      <div class="qs-pop" role="dialog" [attr.aria-label]="t('quick.title')" [style.left.px]="at().left" [style.bottom.px]="at().bottom">
         <span class="qs-lbl">{{ t('quick.accounts') }}</span>
         @for (agent of agents; track agent) {
           <div role="radiogroup" [attr.aria-label]="meta[agent].name">
@@ -31,31 +28,35 @@ const MODES: { id: ProxyMode; label: I18nKey }[] = [
               <button type="button" class="qs-row" role="radio" [attr.aria-checked]="accounts.active(agent) === a.id" (click)="use(agent, a.id)">
                 <span class="qs-radio" aria-hidden="true"></span>
                 <tg-agent-avatar [agent]="agent" [size]="16" />
-                <span class="qs-text"><span class="ellipsis">{{ meta[agent].name }} · {{ a.name }}</span><small class="ellipsis">{{ sub(agent, a.id) }}</small></span>
+                <span class="qs-text"><b class="ellipsis">{{ short(agent) }} · {{ a.name }}</b><small class="ellipsis">{{ sub(agent, a.id) }}</small></span>
               </button>
             }
           </div>
         }
-        <span class="qs-lbl">{{ t('quick.proxy') }}</span>
+        <span class="qs-lbl qs-sep">{{ t('quick.proxy') }}</span>
         <div role="radiogroup" [attr.aria-label]="t('quick.proxy')">
-          @for (m of modes; track m.id) {
-            <button type="button" class="qs-row" role="radio" [attr.aria-checked]="proxy()?.mode === m.id" [disabled]="!proxy() || (m.id === 'manual' && !proxy()!.url)" (click)="setMode(m.id)">
+          <button type="button" class="qs-row" role="radio" [attr.aria-checked]="!proxies.current()" (click)="route(null)">
+            <span class="qs-radio" aria-hidden="true"></span>
+            <span class="qs-text"><b>{{ t('quick.direct') }}</b><small class="mono">{{ t('quick.noProxy') }}</small></span>
+          </button>
+          @for (r of proxies.routes(); track r.kind + r.id) {
+            <button type="button" class="qs-row" role="radio" [attr.aria-checked]="proxies.current()?.id === r.id && proxies.current()?.kind === r.kind" (click)="route(r)">
               <span class="qs-radio" aria-hidden="true"></span>
-              <span class="qs-text"><span>{{ t(m.label) }}</span>@if (m.id === 'manual' && proxy()?.url) { <small class="mono ellipsis">{{ proxy()!.url }}</small> }</span>
+              <span class="qs-text"><b class="ellipsis">{{ routeName(r) }}</b><small class="mono ellipsis">{{ routeSub(r) }}</small></span>
             </button>
           }
         </div>
         @if (error(); as e) { <p class="error-text qs-err" role="alert">{{ e }}</p> }
         <div class="qs-links">
           <button type="button" class="link" (click)="go('accounts')">{{ t('quick.accountsLink') }}</button>
-          <button type="button" class="link" (click)="go('network')">{{ t('quick.networkLink') }}</button>
+          <button type="button" class="link" (click)="go('proxies')">{{ t('quick.proxiesLink') }}</button>
         </div>
       </div>
     }
-    <button type="button" class="qs-trigger" [attr.aria-expanded]="open()" aria-haspopup="dialog" (click)="toggle()">
-      <span class="qs-who" aria-hidden="true"><svg class="ic" viewBox="0 0 24 24"><path d="M12 5.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zM5 20a7 7 0 0 1 14 0"/></svg></span>
-      <span class="qs-text"><b class="ellipsis">{{ t('quick.title') }}</b><small class="ellipsis">{{ summary() }}</small></span>
-      <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 10l4-4 4 4M8 14l4 4 4-4"/></svg>
+    <button type="button" class="qs-trigger" [attr.aria-expanded]="open()" aria-haspopup="dialog" [attr.aria-label]="t('quick.title') + ' · ' + summary()" (click)="toggle()">
+      <span class="qs-who" aria-hidden="true">{{ who().initial }}</span>
+      <span class="qs-text"><b class="ellipsis">{{ who().name }}</b><small class="ellipsis">{{ summary() }}</small></span>
+      <svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 9l5-5 5 5M7 15l5 5 5-5"/></svg>
     </button>
   `,
 })
@@ -63,31 +64,42 @@ export class QuickSwitch {
   protected readonly t = t;
   protected readonly meta = AGENT_META;
   protected readonly agents = ACCOUNT_AGENTS;
-  protected readonly modes = MODES;
+  protected readonly short = shortName;
   protected readonly accounts = inject(AccountsService);
-  private readonly backend = inject(AgentBackend);
+  protected readonly proxies = inject(ProxiesService);
   private readonly ui = inject(UiService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   protected readonly open = signal(false);
-  protected readonly proxy = signal<ProxySettings | null>(null);
   protected readonly error = signal<string | null>(null);
+  /** Where the popover sits: fixed, so it can be wider than the sidebar (board: 330 px). */
+  protected readonly at = signal({ left: 8, bottom: 72 });
 
   constructor() {
-    void this.accounts.ready();
-    void this.loadProxy();
+    void this.load();
   }
 
-  /** "Claude · Cá nhân · Không dùng proxy": the account of the first agent, then the proxy. */
-  protected readonly summary = computed(() => {
-    const parts = this.agents.filter((a) => this.accounts.active(a) !== DEFAULT_ACCOUNT)
-      .map((a) => `${AGENT_META[a].name} · ${this.accounts.label(a, this.accounts.active(a))}`);
-    const mode = this.proxy()?.mode ?? 'off';
-    parts.push(mode === 'off' ? t('quick.direct') : t(MODES.find((m) => m.id === mode)!.label));
-    return parts.join(' · ');
+  /**
+   * The board's "Gioi": the app has no profile, so the name is the signed-in Claude account's
+   * email before the @ (then Codex's), else "Accounts & network".
+   */
+  protected readonly who = computed(() => {
+    const info = this.accounts.info();
+    const email = this.agents.map((a) => info[accountKey(a, this.accounts.active(a))]?.email).find(Boolean);
+    const name = email ? email.split('@')[0] : t('quick.title');
+    return { name, initial: name.charAt(0).toUpperCase() };
   });
 
+  /** "Personal · cc-gateway": Claude's account, then the route. */
+  protected readonly summary = computed(() => {
+    const route = this.proxies.current();
+    const claude = this.accounts.active('claude');
+    const account = route?.kind === 'gateway' ? null : this.accounts.label('claude', claude);
+    return [account, route ? this.routeName(route) : t('quick.direct')].filter(Boolean).join(' · ');
+  });
+
+  /** Gateways are routes (the Proxy group), not accounts. */
   protected accountsOf(agent: AgentId): Account[] {
-    return this.accounts.of(agent);
+    return this.accounts.of(agent).filter((a) => a.kind !== 'gateway');
   }
 
   protected sub(agent: AgentId, id: string): string {
@@ -96,13 +108,23 @@ export class QuickSwitch {
     return info.loggedIn ? info.plan ?? info.email ?? t('quick.signedIn') : t('quick.signedOut');
   }
 
+  protected routeName(r: Route): string {
+    return r.kind === 'gateway' ? r.account.name : r.entry.name;
+  }
+
+  /** `gateway · Claude`, or the proxy address (`http://` dropped, other schemes kept). */
+  protected routeSub(r: Route): string {
+    return r.kind === 'gateway' ? t('quick.gatewaySub') : r.entry.url.replace(/^https?:\/\//, '');
+  }
+
   protected toggle(): void {
     const next = !this.open();
     this.open.set(next);
     this.error.set(null);
     if (next) {
-      void this.accounts.refresh();
-      void this.loadProxy();
+      const r = this.host.nativeElement.getBoundingClientRect();
+      this.at.set({ left: Math.max(8, r.left), bottom: Math.max(8, window.innerHeight - r.top + 8) });
+      void this.load();
       for (const agent of this.agents) for (const a of this.accounts.of(agent)) void this.accounts.refreshInfo(agent, a.id);
     }
   }
@@ -112,21 +134,19 @@ export class QuickSwitch {
     try { await this.accounts.use(agent, id); } catch (e) { this.error.set(errorText(e)); }
   }
 
-  protected async setMode(mode: ProxyMode): Promise<void> {
-    const cur = this.proxy();
-    if (!cur || cur.mode === mode) return;
+  protected async route(r: Route | null): Promise<void> {
     this.error.set(null);
-    try { this.proxy.set(await this.backend.saveProxy({ ...cur, mode })); } catch (e) { this.error.set(errorText(e)); }
+    try { await this.proxies.use(r); } catch (e) { this.error.set(errorText(e)); }
   }
 
-  protected go(tab: 'accounts' | 'network'): void {
+  protected go(tab: 'accounts' | 'proxies'): void {
     this.open.set(false);
     this.ui.openSettings(tab);
     this.ui.closePeek();
   }
 
-  private async loadProxy(): Promise<void> {
-    try { this.proxy.set(await this.backend.getProxy()); } catch { /* The popover keeps the last value. */ }
+  private async load(): Promise<void> {
+    try { await this.accounts.refresh(); await this.proxies.load(); } catch { /* The popover keeps the last values. */ }
   }
 
   @HostListener('document:keydown.escape')

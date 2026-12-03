@@ -7,13 +7,14 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Xong đợt nào thì push đợt đó lên nhánh của phiên và `main` (ví dụ `git push origin HEAD:claude/vigilant-shannon-1kotbi && git push origin HEAD:main`).
 - Commit message viết bằng tiếng Anh. Theme dùng chung (`src/theme/`, `_palette.scss` là nơi duy nhất có hex).
 
-## Tiến độ (ước lượng ~63 % của kế hoạch)
+## Tiến độ (ước lượng ~65 % của kế hoạch)
 
 Đã xong và đã push: Đợt 0, T1.1, T1.3, T2.2, phần lớn T3.1, T3.2 bước 1–2, T3.3, và các tab của T3.4:
 - Agent, Chung, Tài khoản, Proxy, Mạng, Ngân sách và giá.
 - Chẩn đoán (`acb38c1`).
 - Giới thiệu (`f8c14de`).
 - Kết nối (MCP + Skills).
+- QuickSwitch (board `QuickSwitch`).
 
 ## Đã xong: T3.4 tab Kết nối (board `Connections`, `Skills`)
 
@@ -23,7 +24,6 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 
 - **T3.4:**
   - Hộp thêm tài khoản (board `AddAccount*`).
-  - QuickSwitch (board `QuickSwitch`; dùng `ProxiesService.routes` cho phần proxy).
 - **T3.5** (mỗi màn một commit): Chat, ChatDark, AskOnly, ResumeChat, Compare, Pipeline, AgentWindow, Review.
 - **Đợt 4:**
   - T4.1 lớp phủ: QuickOpen, Search, ConfirmDelete, GitMenus, ApprovalEdit, Notices.
