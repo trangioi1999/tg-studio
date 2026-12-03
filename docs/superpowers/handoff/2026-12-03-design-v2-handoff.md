@@ -7,7 +7,7 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Xong đợt nào thì push đợt đó lên nhánh của phiên và `main` (ví dụ `git push origin HEAD:claude/vigilant-shannon-1kotbi && git push origin HEAD:main`).
 - Commit message viết bằng tiếng Anh, theo Conventional Commits: `type(scope): subject` (ví dụ `feat(notices): …`, `docs(design): …`, `fix(chat): …`), như các commit cũ `feat(settings): …`. Theme dùng chung (`src/theme/`, `_palette.scss` là nơi duy nhất có hex).
 
-## Tiến độ (ước lượng ~89 % của kế hoạch)
+## Tiến độ (ước lượng ~90 % của kế hoạch)
 
 Đã xong và đã push: Đợt 0, T1.1, T1.3, T2.2, phần lớn T3.1, T3.2 bước 1–2, T3.3, và các tab của T3.4:
 - Agent, Chung, Tài khoản, Proxy, Mạng, Ngân sách và giá.
@@ -19,6 +19,7 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Hộp Thêm proxy › Gateway (board `AddAccountScreen`). **T3.4 xong.**
 - T3.5 Chat, ChatDark, AskOnly, ResumeChat, Compare, Pipeline, AgentWindow, Review (lệch board ở `06` §6.4–6.10). **T3.5 xong.**
 - T4.1: QuickOpen + Search (`b400781`), ConfirmDelete (`cd0554c`), GitMenus (thẻ PR, `d7f0837`), ApprovalEdit (`f2b9da9`), Notices (toast + banner). Lệch board ở `06` §6.11. **T4.1 xong.**
+- T2.1 thanh bên: nhãn CAPS, hàng cuộc trò chuyện hai dòng theo board `Sidebar` (lệch ghi ở plan T2.1). **T2.1 xong.**
 
 ## Đã xong: T3.4 tab Kết nối (board `Connections`, `Skills`)
 
@@ -31,7 +32,6 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 - **Phần sót của các đợt trước:**
   - T1.2: onboarding, trạng thái trống của tab Thay đổi (love), agent bị dừng (oops).
   - T1.4: cuối dải KPI, thông báo hệ điều hành (head Tegi 30 px, board `Notices`; cần plugin notification của Tauri, có thể gọi từ `NoticesService` khi `document.hidden`).
-  - T2.1: nhãn CAPS và pill trạng thái ở thanh bên.
   - T2.3: menu composer.
   - T3.1: khoảng Hôm nay/14 ngày, bảng gom theo cuộc trò chuyện.
   - T3.2 bước 3: khối lệnh OSC 633, Phóng to, phím tắt.

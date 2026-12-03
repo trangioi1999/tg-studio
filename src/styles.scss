@@ -716,9 +716,11 @@ tg-integrations { display: block; }
 .win-controls button.close:hover { background: var(--win-close); color: var(--text-strong); }
 
 /* Sidebar */
-.tl-dot { flex: none; width: 6px; height: 6px; margin: 0 4px; border-radius: var(--r-full); background: var(--run); }
-.tl-dot[data-status='needs_you'] { margin: 0; background: var(--wait); }
-.tl-status { flex: none; display: inline-flex; align-items: center; gap: 6px; color: var(--wait); font-size: var(--fs-xs); font-weight: 500; white-space: nowrap; }
+.tl-dot { width: 8px; height: 8px; border-radius: var(--r-full); background: var(--faint); }
+.tl-dot[data-status='running'] { background: var(--run); }
+.tl-dot[data-status='needs_you'] { background: var(--wait); }
+.tl-dot[data-status='failed'] { background: var(--fail); }
+.tl-dot[data-status='waiting'] { background: var(--done); }
 .tl-new { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); color: var(--text); font-weight: 500; cursor: pointer; }
 .tl-new:hover { background: var(--hover); border-color: var(--line-strong); }
 .tl-tree { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
@@ -726,32 +728,32 @@ tg-integrations { display: block; }
 .tl-project + .tl-project { margin-top: 16px; }
 .tl-project-head { margin-bottom: 4px; }
 .tl-project-head { display: flex; align-items: center; gap: 2px; }
-.tl-project-name { flex: 1; min-width: 0; height: 24px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; text-align: left; cursor: pointer; }
-.tl-project-name .folder { width: 14px; height: 14px; }
+.tl-project-name { flex: 1; min-width: 0; height: 30px; display: flex; align-items: center; gap: 8px; padding: 0 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: var(--fs-md); font-weight: 600; text-align: left; cursor: pointer; }
+.tl-project-name .folder { width: 15px; height: 15px; }
+.tl-branch { margin-left: auto; max-width: 45%; color: var(--faint); font-size: 11px; font-weight: 400; }
 .tl-project-head.current .tl-project-name { color: var(--text-2); }
 .tl-project-name:hover, .tl-add:hover, .tl-thread:hover { background: var(--hover); }
 .tl-add { flex: none; width: 24px; height: 24px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--faint); cursor: pointer; }
-.tl-thread { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-2); text-align: left; cursor: pointer; }
-.tl-thread.active { background: var(--hover); color: var(--text); }
-.tl-title { flex: 1; }
+.tl-thread { width: 100%; display: grid; grid-template-columns: 20px minmax(0, 1fr) 8px; gap: 4px 10px; align-items: center; padding: 7px 10px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text); text-align: left; cursor: pointer; }
+.tl-thread.active { background: var(--accent-soft); }
+.tl-logo { width: 18px; height: 18px; border-radius: 4px; }
+.tl-title { font-size: 13.5px; font-weight: 600; }
+.tl-sub { grid-column: 2 / 4; color: var(--text-2); font-size: 12.5px; }
 .tl-item { width: 100%; }
 .tl-item { position: relative; }
 /* Shown on hover over the pill's place, so a long title keeps its width. */
-.tl-del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: none; align-items: center; justify-content: center; border: 0; border-radius: var(--r-sm); background: var(--hover); color: var(--muted); cursor: pointer; }
+.tl-del { position: absolute; top: 4px; right: 4px; width: 24px; height: 24px; display: none; align-items: center; justify-content: center; border: 0; border-radius: var(--r-sm); background: var(--hover); color: var(--muted); cursor: pointer; }
 .tl-del .ic { width: 14px; height: 14px; }
 .tl-del:hover:not(:disabled) { color: var(--fail); background: var(--fail-bg); }
 .tl-del:disabled { opacity: 0.45; cursor: default; }
 .tl-item:hover .tl-del, .tl-del:focus-visible { display: inline-flex; }
-.tl-item:hover .tl-thread .pill { visibility: hidden; }
+.tl-item:hover .tl-thread .tl-dot { visibility: hidden; }
 .btn.danger { background: var(--fail); border-color: var(--fail); color: var(--bg); font-weight: 500; }
-.tl-agents { flex: none; display: inline-flex; }
-.tl-agents .avatar + .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--panel); }
-.tl-thread.active .tl-agents .avatar + .avatar { box-shadow: 0 0 0 2px var(--hover); }
 .tl-empty { margin: 4px 0; padding: 4px 8px; font-size: var(--fs-sm); }
 .tl-scope { padding: 6px 8px 2px; color: var(--faint); font-size: var(--fs-xs); }
 /* "Dự án" with its open-folder button: adding a project sits beside the projects. */
-.tl-group-head { display: flex; align-items: center; gap: 4px; padding: 4px 0 0 8px; }
-.tl-group-name { flex: 1; color: var(--faint); font-size: var(--fs-xs); }
+.tl-group-head { display: flex; align-items: center; gap: 4px; padding: 6px 0 2px 10px; }
+.tl-group-name { flex: 1; color: var(--faint); font-size: 11px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; }
 .tl-group-head .tl-add { display: inline-flex; align-items: center; justify-content: center; }
 .tl-new:disabled { opacity: 0.5; cursor: default; }
 .dot-badge { position: absolute; top: 3px; right: 5px; min-width: 15px; height: 15px; padding: 0 4px; border-radius: var(--r-full); background: var(--wait-bg); color: var(--wait); font-size: var(--fs-xs); font-weight: 500; line-height: 16px; }

@@ -172,4 +172,9 @@ export const shell: Record<keyof typeof vi, string> = {
   'notice.limitLead': '{agent} hit the {name} limit.',
   'notice.limitResets': 'Resets at {time}.',
   'notice.switchAccount': 'Switch account',
+  'shell.subApprove': 'Needs approval · {what}',
+  'shell.subApproveBare': 'Needs approval',
+  'shell.subAgents': '{n} agents',
+  'shell.subReadOnly': 'Read only · {n, plural, one {# turn} other {# turns}}',
+  'shell.subTurns': '{n, plural, one {# turn} other {# turns}}',
 };

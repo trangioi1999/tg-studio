@@ -9,9 +9,9 @@ import { QuickOpenService } from '../services/app/quick-open.service';
 import { ConfirmService } from '../services/app/confirm.service';
 import { Screen, UiService, View } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
-import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { t } from '../i18n/translate';
 import { Run } from '../services/runs/run';
+import { ConsoleLine, lineText } from '../features/chat/conversation/describe-line';
 
 export interface Fleet { working: number; needs: number; idle: number }
 
@@ -27,13 +27,34 @@ export function fleetOf(runs: readonly Run[]): Fleet {
   return fleet;
 }
 
+/**
+ * The row's second line (board `Sidebar`): what the conversation is doing or did. The status
+ * itself is the dot (with its label for screen readers), so this line names the detail.
+ */
+export function threadSub(th: Thread): string {
+  const run = th.latest;
+  const last = (tone: ConsoleLine['tone']) => {
+    for (let i = run.lines.length - 1; i >= 0; i--) if (run.lines[i].tone === tone) return lineText(run.lines[i]).split('\n')[0].trim();
+    return '';
+  };
+  if (th.status === 'needs_you') {
+    const what = run.permissions[0]?.toolCall?.title?.split('\n')[0].trim();
+    return what ? t('shell.subApprove', { what }) : t('shell.subApproveBare');
+  }
+  if (th.status === 'running') return last('tool') || THREAD_STATUS_LABEL.running;
+  if (th.status === 'failed') return last('error') || THREAD_STATUS_LABEL.failed;
+  if (th.agents.length > 1) return t('shell.subAgents', { n: th.agents.length });
+  const turns = Math.max(1, run.lines.filter((l) => l.tone === 'user').length);
+  return run.perm === 'read' ? t('shell.subReadOnly', { n: turns }) : t('shell.subTurns', { n: turns });
+}
+
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 /** Ctrl/⌘ + digit → view, in the order of the title bar switch. */
 const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents' };
 
 @Component({
   selector: 'tg-thread-list',
-  imports: [AgentAvatar, NgTemplateOutlet, QuickSwitch],
+  imports: [NgTemplateOutlet, QuickSwitch],
   template: `
     @if (ui.sidebarCollapsed()) {
       <div class="rail-nav" role="navigation" [attr.aria-label]="t('shell.sidebarCollapsed')">
@@ -78,16 +99,11 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents
     <ng-template #row let-th>
         <div class="tl-item">
             <button class="tl-thread" [class.active]="th.id === threads.selectedId() && ui.screen() === 'chat'" [title]="th.title + ' · ' + labelOf(th)" (click)="open(th)">
-                <span class="tl-agents" aria-hidden="true">
-                  @for (a of th.agents.slice(0, 3); track a) { <tg-agent-avatar [agent]="a" [size]="20" /> }
-                </span>
+                <img class="tl-logo" [src]="'agents/' + th.agents[0] + '.svg'" [alt]="agentName(th)" width="18" height="18" />
                 <span class="tl-title ellipsis">{{ th.title }}</span>
-                <!-- The turn header owns the spinner; here a dot says the same without moving. -->
-                @switch (th.status) {
-                  @case ('running') { <span class="tl-dot" data-status="running" role="img" [attr.aria-label]="labelOf(th)"></span> }
-                  @case ('needs_you') { <span class="tl-status"><span class="tl-dot" data-status="needs_you" aria-hidden="true"></span>{{ labelOf(th) }}</span> }
-                  @default { <span class="pill" [attr.data-status]="th.status"><span class="pill-dot" aria-hidden="true"></span>{{ labelOf(th) }}</span> }
-                }
+                <!-- The turn header owns the spinner; here a still dot says the same. -->
+                <span class="tl-dot" [attr.data-status]="th.status" role="img" [attr.aria-label]="labelOf(th)"></span>
+                <span class="tl-sub ellipsis">{{ subOf(th) }}</span>
               </button>
           <button class="tl-del" [attr.aria-label]="t('shell.deleteNamed', { name: th.title })"
             [disabled]="th.status === 'running' || th.status === 'needs_you'"
@@ -114,6 +130,7 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents
               <svg class="ic folder" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
               <span class="ellipsis">{{ p.name }}</span>
               @if (hidden().has(p.root) && waitingIn(p.threads); as n) { <span class="needs" [title]="t('shell.needsYou', { n })">{{ n }}</span> }
+              @else if (branchOf(p.root); as b) { <span class="tl-branch mono ellipsis">{{ b }}</span> }
             </button>
             <button class="tl-add" [attr.aria-label]="t('shell.projectSettingsOf', { name: p.name })" [title]="t('shell.projectSettings')" (click)="ui.openProject(p.root); ui.closePeek()"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg></button>
             <button class="tl-add" [attr.aria-label]="t('shell.newChatIn', { name: p.name })" [title]="t('shell.newChatInProject')" (click)="startNew(p.root)"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg></button>
@@ -237,6 +254,20 @@ export class ThreadList {
   /** The row template's context is untyped, so the label goes through a typed method. */
   protected labelOf(t: Thread): string {
     return this.label[t.status];
+  }
+
+  protected agentName(th: Thread): string {
+    return this.meta[th.agents[0]].name;
+  }
+
+  protected subOf(th: Thread): string {
+    return threadSub(th);
+  }
+
+  /** Only the open folder's branch is known (`WorkspaceService.repo`). */
+  protected branchOf(root: string): string | null {
+    const repo = this.workspace.repo();
+    return repo && repo.root === root ? repo.branch : null;
   }
 
   /** Deleting goes through the confirmation dialog (board `ConfirmDelete`). */

@@ -171,4 +171,9 @@ export const shell = {
   'notice.limitLead': '{agent} đã chạm hạn mức {name}.',
   'notice.limitResets': 'Đặt lại lúc {time}.',
   'notice.switchAccount': 'Đổi tài khoản',
+  'shell.subApprove': 'Cần duyệt · {what}',
+  'shell.subApproveBare': 'Cần duyệt',
+  'shell.subAgents': '{n} agent',
+  'shell.subReadOnly': 'Chỉ hỏi · {n} lượt',
+  'shell.subTurns': '{n} lượt',
 } as const;
