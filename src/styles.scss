@@ -686,7 +686,7 @@ tg-integrations { display: block; }
 .tl-thread { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-2); text-align: left; cursor: pointer; }
 .tl-thread.active { background: var(--hover); color: var(--text); }
 .tl-title { flex: 1; }
-.tl-item, .tl-confirm { width: 100%; }
+.tl-item { width: 100%; }
 .tl-item { position: relative; }
 /* Shown on hover over the pill's place, so a long title keeps its width. */
 .tl-del { position: absolute; top: 6px; right: 6px; width: 24px; height: 24px; display: none; align-items: center; justify-content: center; border: 0; border-radius: var(--r-sm); background: var(--hover); color: var(--muted); cursor: pointer; }
@@ -695,9 +695,7 @@ tg-integrations { display: block; }
 .tl-del:disabled { opacity: 0.45; cursor: default; }
 .tl-item:hover .tl-del, .tl-del:focus-visible { display: inline-flex; }
 .tl-item:hover .tl-thread .pill { visibility: hidden; }
-.tl-confirm { display: flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 8px; border: 1px solid var(--fail-line); border-radius: var(--r-md); background: var(--fail-tint); font-size: var(--fs-sm); color: var(--text-2); }
 .btn.danger { background: var(--fail); border-color: var(--fail); color: var(--bg); font-weight: 500; }
-.tl-err { margin: 2px 8px 6px; font-size: var(--fs-sm); }
 .tl-agents { flex: none; display: inline-flex; }
 .tl-agents .avatar + .avatar { margin-left: -6px; box-shadow: 0 0 0 2px var(--panel); }
 .tl-thread.active .tl-agents .avatar + .avatar { box-shadow: 0 0 0 2px var(--hover); }
@@ -1071,7 +1069,7 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 
 @media (prefers-reduced-motion: reduce) {
   .md.typing > div > :last-child::after, .md.revealing > div > :last-child::after { animation: none; }
-  .proposal-card, .boot-status, .pending-col .msg-user, .chat-col > .msg-user:last-of-type, .dots i { animation: none; }
+  .cd, .cd-backdrop, .proposal-card, .boot-status, .pending-col .msg-user, .chat-col > .msg-user:last-of-type, .dots i { animation: none; }
 }
 
 /* Integrations v2 */
@@ -1309,6 +1307,23 @@ tg-page, tg-agents-panel, tg-price-settings { display: block; }
 .at-input:focus-visible { outline: 2px solid var(--run-line); outline-offset: 0; }
 
 /* The big agent window ("Mở to"): the conversation's agents left, one agent's terminal right. */
+/* Confirmation dialog (board `ConfirmDelete`) */
+.cd-backdrop { position: fixed; inset: 0; z-index: 60; background: var(--scrim); animation: tg-fade var(--t-quick) var(--ease-standard); }
+.cd { position: fixed; z-index: 61; top: 50%; left: 50%; width: min(420px, calc(100vw - 32px)); display: flex; flex-direction: column; gap: 12px; padding: 18px; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--panel); box-shadow: var(--shadow-pop); transform: translate(-50%, -50%); animation: cd-in var(--t-base) var(--ease-decel); }
+@keyframes cd-in { from { opacity: 0; transform: translate(-50%, calc(-50% + 6px)) scale(0.98); } }
+.cd-icon { display: grid; place-items: center; width: 36px; height: 36px; border-radius: var(--r-md); background: var(--fail-bg); color: var(--fail); }
+.cd-icon svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; }
+.cd-title { font-size: 16px; font-weight: 600; overflow-wrap: anywhere; }
+.cd-desc { color: var(--text-2); font-size: 13px; line-height: 1.5; }
+.cd-items { display: flex; flex-direction: column; gap: 4px; max-height: 160px; overflow-y: auto; padding: 8px 10px; border: 1px solid var(--line-soft); border-radius: 9px; background: var(--surface-panel); }
+.cd-item { display: flex; gap: 8px; font-size: 12.5px; }
+.cd-item .ellipsis { flex: 1; min-width: 0; }
+.cd-val { flex: none; color: var(--text-2); }
+.cd-val[data-tone='gone'] { color: var(--fail); }
+.cd-val[data-tone='diff'] { color: var(--done); }
+.cd-note { color: var(--muted); font-size: 12px; }
+.cd-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.cd .error-text { margin: 0; }
 .aw-backdrop { position: fixed; inset: 0; z-index: 50; background: var(--scrim-strong); }
 .aw { position: fixed; z-index: 51; inset: 48px 24px; margin: auto; max-width: 1040px; max-height: 780px; display: flex; border-radius: var(--r-xl); overflow: hidden; background: var(--bg); box-shadow: var(--shadow-pop); outline: none; }
 .aw-list { flex: none; width: 220px; display: flex; flex-direction: column; gap: 2px; padding: 12px 8px; border-right: 1px solid var(--line-soft); background: var(--surface-panel); }
@@ -1531,8 +1546,6 @@ tg-terminal.sp-drawer { flex: none; display: flex; flex-direction: column; min-h
 .tb-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 31; min-width: 220px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); }
 .tb-menu-item { height: 32px; display: flex; align-items: center; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--fail); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
 .tb-menu-item:hover { background: var(--hover); }
-.tb-menu-note { margin: 0; padding: 4px 8px; font-size: var(--fs-sm); }
-.tb-menu-actions { display: flex; justify-content: flex-end; gap: 4px; padding: 4px; }
 .set-section .hk-form { max-width: 640px; margin: 0; }
 
 /* Đợt 3: làn agent */
@@ -1579,7 +1592,7 @@ tg-agent-lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; 
 .ln-legend i { width: 10px; height: 6px; border-radius: var(--r-xs); }
 .ln-empty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 48px 16px; color: var(--muted); font-size: var(--fs-sm); text-align: center; }
 .ln-empty p { margin: 0; max-width: 280px; }
-[data-motion='off'] .ln-lane, [data-motion='off'] .ln-log { animation: none; }
+[data-motion='off'] .ln-lane, [data-motion='off'] .ln-log, [data-motion='off'] .cd, [data-motion='off'] .cd-backdrop { animation: none; }
 [data-motion='off'] .ln-chev { transition: none; }
 @media (prefers-reduced-motion: reduce) {
   .ln-lane, .ln-log { animation: none; }

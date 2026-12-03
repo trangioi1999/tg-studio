@@ -7,8 +7,8 @@ import { costOf } from '../services/usage/pricing';
 import { RunsService } from '../services/runs/runs.service';
 import { UiService } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
+import { ConfirmService } from '../services/app/confirm.service';
 import { ThreadsService } from '../services/runs/threads.service';
-import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
 import { ResourceMeter } from './resource-meter';
 import { View } from '../services/app/ui.service';
@@ -73,16 +73,7 @@ import { View } from '../services/app/ui.service';
           @if (menuOpen()) {
             <div class="tb-menu-scrim" (pointerdown)="closeMenu()"></div>
             <div class="tb-menu" role="menu" [attr.aria-label]="t('shell.chatActions')" (keydown.escape)="closeMenu()">
-              @if (confirming()) {
-                <p class="tb-menu-note">{{ confirmText() }}</p>
-                @if (failed(); as f) { <p class="error-text tb-menu-note" role="alert">{{ f }}</p> }
-                <div class="tb-menu-actions">
-                  <button class="btn ghost sm" (click)="closeMenu()">{{ t('common.cancel') }}</button>
-                  <button class="btn danger sm" [disabled]="removing()" (click)="remove(id)">{{ t('common.delete') }}</button>
-                </div>
-              } @else {
-                <button class="tb-menu-item" role="menuitem" (click)="confirming.set(true)">{{ t('shell.deleteChatEllipsis') }}</button>
-              }
+              <button class="tb-menu-item" role="menuitem" (click)="ask(id, $event)">{{ t('shell.deleteChatEllipsis') }}</button>
             </div>
           }
         </div>
@@ -138,43 +129,26 @@ export class TitleBar {
   });
 
   private readonly threads = inject(ThreadsService);
+  private readonly confirm = inject(ConfirmService);
   protected readonly menuOpen = signal(false);
-  protected readonly confirming = signal(false);
-  protected readonly removing = signal(false);
-  protected readonly failed = signal<string | null>(null);
   /** The open conversation, which the `…` menu acts on. Deleting is all `ThreadsService` offers. */
   protected readonly threadId = computed(() => (this.ui.screen() === 'chat' ? (this.runs.selected()?.thread ?? null) : null));
 
-  /** Only a draft loses work; changes made in the folder itself stay there. */
-  protected confirmText(): string {
-    const id = this.threadId();
-    const drafts = this.runs.runs().some((r) => r.thread === id && r.task && r.perm !== 'read' && r.place !== 'direct');
-    return drafts ? t('shell.confirmDeleteDrafts') : t('shell.confirmDeleteKeep');
-  }
-
   protected toggleMenu(): void {
     if (this.menuOpen()) return this.closeMenu();
-    this.confirming.set(false);
-    this.failed.set(null);
     this.menuOpen.set(true);
   }
 
   protected closeMenu(): void {
     this.menuOpen.set(false);
-    this.confirming.set(false);
   }
 
-  protected async remove(id: string): Promise<void> {
-    this.removing.set(true);
-    this.failed.set(null);
-    try {
-      await this.threads.remove(id);
-      this.closeMenu();
-    } catch (e) {
-      this.failed.set(errorText(e));
-    } finally {
-      this.removing.set(false);
-    }
+  /** Deleting goes through the confirmation dialog (board `ConfirmDelete`); focus returns to `…`. */
+  protected ask(id: string, e: Event): void {
+    const spec = this.threads.removeConfirm(id);
+    const more = (e.currentTarget as HTMLElement).closest('.tb-more')?.querySelector<HTMLElement>('button');
+    this.closeMenu();
+    if (spec) this.confirm.ask(spec, more ?? null);
   }
 
   protected win(action: 'minimize' | 'maximize' | 'close'): void {

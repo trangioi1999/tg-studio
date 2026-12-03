@@ -1,6 +1,7 @@
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentId, FileDiff, OwnChange, SyncStatus } from '../../core/protocol';
 import { AgentBackend } from '../../core/backend';
+import { ConfirmItem, ConfirmService } from '../../services/app/confirm.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService } from '../../services/workspace.service';
@@ -36,22 +37,12 @@ import { t } from '../../i18n/translate';
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
           </button>
           @if (direct() === true && files().length) {
-            @if (confirmingRevertAll()) {
-              <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingRevertAll.set(false)">{{ t('code.chg.keep') }}</button>
-              <button class="btn warn sm" [disabled]="busy() || running()" (click)="revert(paths())">{{ t('code.chg.confirmRevertAll', { n: files().length }) }}</button>
-            } @else {
-              <button class="rv-ib rv-danger" [disabled]="busy() || running()" (click)="confirmingRevertAll.set(true)" [attr.aria-label]="t('code.chg.revertAll')" [title]="t('code.chg.revertAll')">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-              </button>
-            }
+            <button class="rv-ib rv-danger" [disabled]="busy() || running()" (click)="askRevertAll($event)" [attr.aria-label]="t('code.chg.revertAll')" [title]="t('code.chg.revertAll')">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </button>
           }
           @if (direct() === false && !running()) {
-            @if (confirmingDiscard()) {
-              <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(false)">{{ t('code.chg.keep') }}</button>
-              <button class="btn warn sm" [disabled]="busy()" (click)="discard()">{{ t('code.chg.confirmDiscard') }}</button>
-            } @else {
-              <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(true)">{{ t('code.chg.discard') }}</button>
-            }
+            <button class="btn ghost sm" [disabled]="busy()" (click)="askDiscard($event)">{{ t('code.chg.discard') }}</button>
             @if (files().length) {
               <button class="btn primary sm" [disabled]="busy()" (click)="apply()">{{ t('code.chg.apply') }}</button>
             }
@@ -168,6 +159,7 @@ import { t } from '../../i18n/translate';
 export class DiffViewer {
   private readonly runs = inject(RunsService);
   private readonly backend = inject(AgentBackend);
+  private readonly confirm = inject(ConfirmService);
   protected readonly workspace = inject(WorkspaceService);
   readonly runId = input.required<string>();
   readonly agent = input.required<AgentId>();
@@ -189,8 +181,6 @@ export class DiffViewer {
   protected readonly error = signal<string | null>(null);
   protected readonly committed = signal<string | null>(null);
   protected readonly edited = signal<string | null>(null);
-  protected readonly confirmingDiscard = signal(false);
-  protected readonly confirmingRevertAll = signal(false);
   /** The file whose revert waits for a second click: it throws the agent's work on that file away. */
   protected readonly confirmingRevert = signal<string | null>(null);
   protected readonly message = computed(() => this.edited() ?? this.suggestion());
@@ -343,15 +333,20 @@ export class DiffViewer {
     await this.guard(() => this.backend.openUrl(url));
   }
 
-  protected async revert(paths: string[]): Promise<void> {
+  /** `strict`: from the dialog, which shows the error itself and stays open. */
+  protected async revert(paths: string[], strict = false): Promise<void> {
     if (!paths.length) return;
     const id = this.runId();
-    this.confirmingRevertAll.set(false);
     this.confirmingRevert.set(null);
-    await this.guard(async () => {
+    if (strict) {
       await this.runs.revertFiles(id, paths);
       this.committed.set(null);
-    });
+    } else {
+      await this.guard(async () => {
+        await this.runs.revertFiles(id, paths);
+        this.committed.set(null);
+      });
+    }
     await this.load();
     void this.workspace.refresh(id);
   }
@@ -391,8 +386,26 @@ export class DiffViewer {
     this.workspace.applied.update(({ [runId]: _, ...rest }) => (paths.length ? { ...rest, [runId]: paths } : rest));
   }
 
-  protected async discard(): Promise<void> {
-    await this.guard(() => this.runs.discardWorktree(this.runId()));
+  /** The files of a confirmation (board `ConfirmDelete`): path and +added −removed. */
+  private items(): ConfirmItem[] {
+    return this.files().map((f) => ({ name: f.path, value: f.binary ? t('code.chg.binary') : `+${this.count(f, '+')} −${this.count(f, '-')}`, tone: 'diff' as const }));
+  }
+
+  protected askRevertAll(e: Event): void {
+    const n = this.files().length;
+    this.confirm.ask({
+      icon: 'undo', title: t('code.chg.revertTitle', { n }), desc: t('code.chg.revertDesc'), items: this.items(),
+      note: t('code.chg.revertNote'), cta: t('code.chg.confirmRevertAll', { n }),
+      run: () => this.revert(this.paths(), true),
+    }, e.currentTarget as HTMLElement);
+  }
+
+  protected askDiscard(e: Event): void {
+    this.confirm.ask({
+      icon: 'trash', title: t('code.chg.discardTitle'), desc: t('code.chg.discardDesc'), items: this.items(),
+      note: t('code.chg.discardNote'), cta: t('code.chg.confirmDiscard'),
+      run: () => this.runs.discardWorktree(this.runId()),
+    }, e.currentTarget as HTMLElement);
   }
 
   private async guard(work: () => Promise<void>): Promise<void> {

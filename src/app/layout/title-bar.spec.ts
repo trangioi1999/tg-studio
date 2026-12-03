@@ -4,6 +4,7 @@ import { MockBackend } from '../core/mock/mock-backend';
 import { AgentEvent, DetectedAgent } from '../core/protocol';
 import { UiService } from '../services/app/ui.service';
 import { RunsService } from '../services/runs/runs.service';
+import { ConfirmService } from '../services/app/confirm.service';
 import { ThreadsService } from '../services/runs/threads.service';
 import { Run } from '../services/runs/run';
 import { TitleBar } from './title-bar';
@@ -67,11 +68,12 @@ describe('Title bar', () => {
     render();
     el.querySelector<HTMLButtonElement>('[role="menuitem"]')!.click();
     render();
-    expect(el.querySelector('.tb-menu')!.textContent).toContain('Code của bạn giữ nguyên');
-    [...el.querySelectorAll<HTMLButtonElement>('.tb-menu button')].find((b) => b.textContent!.trim() === 'Xoá')!.click();
-    await flush();
-    render();
-    expect(remove).toHaveBeenCalledWith('t');
+    // The menu closes and the confirmation dialog (board `ConfirmDelete`) asks.
     expect(el.querySelector('.tb-menu')).toBeNull();
+    expect(remove).not.toHaveBeenCalled();
+    const ask = TestBed.inject(ConfirmService).current()!;
+    expect(ask.note).toContain('không bị đụng tới');
+    await ask.run();
+    expect(remove).toHaveBeenCalledWith('t');
   });
 });

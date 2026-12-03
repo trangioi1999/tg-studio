@@ -6,10 +6,10 @@ import { AGENT_META } from '../services/agents/agent-meta';
 import { RunsService } from '../services/runs/runs.service';
 import { THREAD_STATUS_LABEL, Thread, ThreadsService } from '../services/runs/threads.service';
 import { QuickOpenService } from '../services/app/quick-open.service';
+import { ConfirmService } from '../services/app/confirm.service';
 import { Screen, UiService, View } from '../services/app/ui.service';
 import { WorkspaceService } from '../services/workspace.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
-import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
 import { Run } from '../services/runs/run';
 
@@ -76,13 +76,6 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents
       </button>
     </div>
     <ng-template #row let-th>
-      @if (confirming() === th.id) {
-        <div class="tl-confirm" role="group" [attr.aria-label]="t('shell.deleteNamed', { name: th.title })">
-          <span class="grow">{{ confirmText(th) }}</span>
-          <button class="btn ghost sm" (click)="confirming.set(null)">{{ t('common.cancel') }}</button>
-          <button class="btn danger sm" [disabled]="removing()" (click)="remove(th)">{{ t('common.delete') }}</button>
-        </div>
-      } @else {
         <div class="tl-item">
             <button class="tl-thread" [class.active]="th.id === threads.selectedId() && ui.screen() === 'chat'" [title]="th.title + ' · ' + labelOf(th)" (click)="open(th)">
                 <span class="tl-agents" aria-hidden="true">
@@ -99,12 +92,10 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'code', '3': 'agents
           <button class="tl-del" [attr.aria-label]="t('shell.deleteNamed', { name: th.title })"
             [disabled]="th.status === 'running' || th.status === 'needs_you'"
             [title]="th.status === 'running' || th.status === 'needs_you' ? t('shell.stopBeforeDelete') : t('shell.deleteChat')"
-            (click)="ask(th)">
+            (click)="ask(th, $event)">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3"/></svg>
           </button>
         </div>
-      }
-      @if (failed()?.id === th.id) { <p class="error-text tl-err">{{ failed()!.message }}</p> }
     </ng-template>
     <nav class="tl-tree" [attr.aria-label]="t('shell.projectsAndChats')">
       <!-- On the welcome screen its big button opens a folder; a second one here would only repeat it. -->
@@ -170,6 +161,7 @@ export class ThreadList {
   protected readonly workspace = inject(WorkspaceService);
   protected readonly ui = inject(UiService);
   private readonly runs = inject(RunsService);
+  private readonly confirm = inject(ConfirmService);
   private readonly quickOpen = inject(QuickOpenService);
   protected readonly meta = AGENT_META;
   protected readonly label = THREAD_STATUS_LABEL;
@@ -242,37 +234,15 @@ export class ThreadList {
     await this.threads.select(t);
   }
 
-  /** The conversation waiting for the user to confirm its deletion. */
-  protected readonly confirming = signal<string | null>(null);
-  protected readonly removing = signal(false);
-  protected readonly failed = signal<{ id: string; message: string } | null>(null);
-
   /** The row template's context is untyped, so the label goes through a typed method. */
   protected labelOf(t: Thread): string {
     return this.label[t.status];
   }
 
-  /** Only a draft loses work; changes made in the folder itself stay there. */
-  protected confirmText(th: Thread): string {
-    const drafts = this.runs.runs().some((r) => r.thread === th.id && r.task && r.perm !== 'read' && r.place !== 'direct');
-    return drafts ? t('shell.confirmDeleteDrafts') : t('shell.confirmDeleteKeep');
-  }
-
-  protected ask(t: Thread): void {
-    this.failed.set(null);
-    this.confirming.set(t.id);
-  }
-
-  protected async remove(t: Thread): Promise<void> {
-    this.removing.set(true);
-    try {
-      await this.threads.remove(t.id);
-    } catch (e) {
-      this.failed.set({ id: t.id, message: errorText(e) });
-    } finally {
-      this.removing.set(false);
-      this.confirming.set(null);
-    }
+  /** Deleting goes through the confirmation dialog (board `ConfirmDelete`). */
+  protected ask(th: Thread, e: Event): void {
+    const spec = this.threads.removeConfirm(th.id);
+    if (spec) this.confirm.ask(spec, e.currentTarget as HTMLElement);
   }
 
   protected async startNew(root?: string): Promise<void> {

@@ -4,6 +4,7 @@ import { MockBackend } from '../../core/mock/mock-backend';
 import { FileDiff, OwnChanges, Project, SyncStatus } from '../../core/protocol';
 import { WorkspaceService } from '../../services/workspace.service';
 import { setLang } from '../../i18n/translate';
+import { ConfirmService } from '../../services/app/confirm.service';
 import { DiffViewer } from './diff-viewer';
 
 const file = (path: string, status = 'M', added = 2, removed = 1): FileDiff => ({
@@ -131,7 +132,11 @@ describe('DiffViewer (changes as git sees them)', () => {
     (el.querySelector('[aria-label="Hoàn tác tất cả"]') as HTMLButtonElement).click();
     await settle();
     expect(backend.calls.length).toBe(1);
-    button('Xác nhận hoàn tác').click();
+    // Board `ConfirmDelete`: the dialog lists the files with their +added −removed.
+    const ask = TestBed.inject(ConfirmService).current()!;
+    expect(ask.title).toBe('Hoàn tác thay đổi ở 1 tệp?');
+    expect(ask.items).toEqual([{ name: 'src/new.ts', value: expect.stringMatching(/^\+\d+ −\d+$/), tone: 'diff' }]);
+    await ask.run();
     await settle();
     expect(backend.calls[1]).toEqual(['revert', ['src/new.ts']]);
     expect(el.querySelector('.review-bar')!.textContent).toContain('không còn thay đổi');

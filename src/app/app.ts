@@ -19,6 +19,7 @@ import { TitleBar } from './layout/title-bar';
 import { Splitter } from './shared/ui/splitter';
 import { QuickOpen } from './features/files/quick-open';
 import { AgentWindow } from './features/chat/agent-window/agent-window';
+import { ConfirmDialog } from './layout/confirm-dialog';
 import { LayoutService } from './services/app/layout';
 import { Backdrop } from './layout/backdrop';
 
@@ -27,7 +28,7 @@ import { UsageScreen } from './features/usage/usage-screen';
 import { ProjectPage } from './features/project/project-page';
 @Component({
   selector: 'app-root',
-  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, SessionsDrawer, UsageScreen, ProjectPage],
+  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, ConfirmDialog, SessionsDrawer, UsageScreen, ProjectPage],
   templateUrl: './app.html',
 })
 export class App {
