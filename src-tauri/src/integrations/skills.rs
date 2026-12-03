@@ -136,6 +136,17 @@ pub fn import_from(root: &Path, name: &str, library: &Path) -> Result<Skill, App
     save_in(library, &content)
 }
 
+/// Copies `<dir>/SKILL.md` (a skill folder the user picked) into the library; never replaces one.
+pub fn import_folder(dir: &Path, library: &Path) -> Result<Skill, AppError> {
+    let path = dir.join("SKILL.md");
+    let content = fs::read_to_string(&path).map_err(|e| app_err!("integrations.skillReadFailed", "Không đọc được {path}: {detail}", path = path.display(), detail = e))?;
+    let (named, _) = front_matter(&content)?;
+    if list_in(library).iter().any(|s| s.name == named) {
+        return Err(app_err!("integrations.skillInLibrary", "Thư viện đã có skill {name}.", name = named));
+    }
+    save_in(library, &content)
+}
+
 #[tauri::command(async)]
 pub fn list_skills(app: AppHandle) -> Result<Vec<Skill>, AppError> {
     Ok(list_in(&library(&app)?))
@@ -168,6 +179,12 @@ pub fn install_skill(app: AppHandle, name: String, scope: String, repo: Option<S
     install_into(&root, &skill.name, &skill.content, crate::system::clock::now_ms())
 }
 
+/// Import folder: a folder holding a SKILL.md goes into the library.
+#[tauri::command(async)]
+pub fn import_skill_folder(app: AppHandle, path: String) -> Result<Skill, AppError> {
+    import_folder(Path::new(&path), &library(&app)?)
+}
+
 /// Puts a skill an agent already has (in the repo's or the user's folder) into the library.
 #[tauri::command(async)]
 pub fn import_skill(app: AppHandle, agent: String, name: String, scope: String, repo: Option<String>) -> Result<Skill, AppError> {
@@ -190,6 +207,19 @@ mod tests {
     }
 
     use super::*;
+
+    #[test]
+    fn import_folder_reads_skill_md_and_keeps_library_skills() {
+        let base = std::env::temp_dir().join(format!("tg-skill-folder-{}", uuid::Uuid::new_v4()));
+        let (picked, library) = (base.join("picked"), base.join("library"));
+        fs::create_dir_all(&picked).unwrap();
+        assert_eq!(import_folder(&picked, &library).unwrap_err().code, "integrations.skillReadFailed");
+        fs::write(picked.join("SKILL.md"), SKILL).unwrap();
+        assert_eq!(import_folder(&picked, &library).unwrap().name, "review-checklist");
+        assert_eq!(fs::read_to_string(library.join("review-checklist/SKILL.md")).unwrap(), SKILL);
+        assert_eq!(import_folder(&picked, &library).unwrap_err().code, "integrations.skillInLibrary");
+        fs::remove_dir_all(base).unwrap();
+    }
 
     const SKILL: &str = "---\nname: review-checklist\ndescription: \"Checklist khi review\"\n---\n\n# Review\n- test\n";
 

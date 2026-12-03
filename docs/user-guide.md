@@ -154,8 +154,8 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 Ở **Cài đặt → Kết nối**.
 
 
-- **MCP servers**: thêm server (stdio: lệnh + tham số + biến môi trường; http: URL + header), tick agent nào được dùng. App đưa server vào từng phiên của agent, không sửa tệp cấu hình của agent. Server http chỉ gửi cho agent báo hỗ trợ. Biến môi trường và header lưu trong máy, không mã hóa.
-- **Skills**: thư viện `SKILL.md`. Cài vào Claude Code ở mức repo (`.claude/skills`) hoặc mức máy (`~/.claude/skills`); bản khác sẵn có được sao lưu trước khi ghi.
+- **MCP servers**: bên trái là tg-bridge và các server, bên phải là thẻ của server đang chọn. **+ Thêm server** (stdio: lệnh + tham số + biến môi trường; http: URL + header; có mẫu GitHub, Filesystem, Playwright). Thẻ cho chọn agent được dùng, xem phạm vi (mọi dự án, hoặc chỉ dự án đang mở lúc thêm), **Kiểm tra kết nối** (chạy server, liệt kê tool, lưu kết quả) và Sửa / Gỡ. Công tắc trên mỗi hàng tắt server mà không xoá. App đưa server vào từng phiên của agent, không sửa tệp cấu hình của agent. Server http chỉ gửi cho agent báo hỗ trợ. Giá trị biến môi trường và header lưu trong Keychain của máy.
+- **Skills**: mỗi agent một chip (Claude, Codex, Kiro) với các skill agent đó đọc được, gom theo Dự án này / Skill của bạn / Từ plugin; ô **Lọc skill** tìm theo tên và mô tả. Chip **Thư viện** là các `SKILL.md` lưu trong app: **Skill mới**, **Nhập thư mục** (chọn một thư mục có `SKILL.md`), rồi cài cho từng agent ở mức dự án hoặc mức máy; bản khác sẵn có được sao lưu trước khi ghi.
 
 ### Nhiều tài khoản, gateway và proxy
 

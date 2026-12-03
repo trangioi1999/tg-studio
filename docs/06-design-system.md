@@ -148,6 +148,14 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Biểu đồ cột chồng theo ngày, màu `chart` của agent, khe 2 px, bo đỉnh 4 px, lưới đô la có nhãn; hôm nay có viền và nhãn số. Hover hiện tooltip. Chú giải kèm tổng.
 - "Theo agent": thanh xếp hạng. Hạn mức gói theo tài khoản (ngưỡng mục 2.5). Bảng "Cuộc trò chuyện tốn nhất": logo, In / Out / Cache, thanh chi phí.
 
+### 6.3 Cài đặt › Kết nối
+
+- Đầu trang: segmented `MCP servers · N | Skills · N` (N của MCP gồm tg-bridge; N của Skills là tổng skill các agent báo), bên phải nút tối **+ Add server**, hoặc **Import folder** + **+ New skill**.
+- MCP: lưới 1.5fr / 1fr. Trái: tg-bridge rồi từng server (chữ tắt 34 px = hai ký tự đầu của tên, dòng mono `transport · lệnh/host · N tools` hoặc `· <dự án> only`, lỗi kiểm tra thay cho dòng đó), pill `Always on` / `Connected` / `Error` / `Off` / `Not tested` (lỗi kiểm tra thắng `Off`), công tắc 36×20. Phải: thẻ của hàng đang chọn (Command, Secrets "· stored in Keychain", Available to, Scope, Tools · N, Test connection / Edit / Remove).
+- Lệch board, giữ hành vi thật: chữ tắt không chọn tay (board có GH, FG, PG); mẫu GitHub/Filesystem/Playwright nằm trong hộp Thêm server ("Start from").
+- Skills: chip agent (logo 16, tên ngắn, số), ô Filter skills (≥ 220 px); nhóm = nhãn CAPS + đường dẫn mono, lưới 3 cột thẻ `/tên` (Codex `$tên`) + tag `project` / `user` / `plugin`.
+- Lệch board, giữ hành vi thật: chip **Library** (thư viện SKILL.md của app) sau các agent; nút đọc lại cạnh ô lọc; nút Cài / Cập nhật / Đưa vào thư viện trong thẻ; nhóm "Có trong thư viện, <agent> chưa có".
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

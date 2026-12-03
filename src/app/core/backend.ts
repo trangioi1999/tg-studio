@@ -173,6 +173,8 @@ export abstract class AgentBackend {
   abstract installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled>;
   /** Copies a skill `agent` already has in its project or user folder into the library. */
   abstract importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null): Promise<Skill>;
+  /** Import folder: copies `<path>/SKILL.md` into the library; never replaces a library skill. */
+  abstract importSkillFolder(path: string): Promise<Skill>;
   abstract onEvent(handler: (event: AgentEvent) => void): Promise<Unlisten>;
   /** Where the run's agent works: its draft, or the project folder with the subfolder. */
   abstract runDir(runId: string): Promise<string>;
@@ -437,6 +439,9 @@ export class TauriBackend extends AgentBackend {
   }
   importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null) {
     return invoke<Skill>('import_skill', { agent, name, scope, repo });
+  }
+  importSkillFolder(path: string) {
+    return invoke<Skill>('import_skill_folder', { path });
   }
   runDir(runId: string) {
     return invoke<string>('run_dir', { runId });

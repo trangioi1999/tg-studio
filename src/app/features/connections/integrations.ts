@@ -6,48 +6,40 @@ import { SkillEditor } from './skills/skill-editor';
 import { SkillLibrary } from './skills/skill-library';
 import { t } from '../../i18n/translate';
 
-/** MCP servers (enabled once, handed to every agent's sessions) and the SKILL.md library. */
+/** Settings › Connections (boards `Connections`, `Skills`): MCP servers handed to agent sessions, and skills. */
 @Component({
   selector: 'tg-integrations',
   imports: [McpEditor, McpServers, SkillEditor, SkillLibrary],
   providers: [IntegrationsState],
   template: `
-    <div class="conn-page">
-      <p class="dim set-lead">{{ t('connections.lead') }}</p>
-      <div class="conn-bar">
-        <div class="segmented" role="tablist" [attr.aria-label]="t('connections.kind')">
+    <div class="cn-page">
+      <div class="cn-bar">
+        <div class="cn-seg" role="tablist" [attr.aria-label]="t('connections.kind')">
           <button
             id="conn-mcp-tab"
+            type="button"
             role="tab"
             aria-controls="conn-mcp"
-            [class.active]="conn.tab() === 'mcp'"
             [attr.aria-selected]="conn.tab() === 'mcp'"
             (click)="conn.tab.set('mcp')"
-          >
-            MCP server <span class="pg-count">{{ conn.servers().length }}</span>
-          </button>
+          >{{ t('connections.mcpTab', { n: conn.servers().length + 1 }) }}</button>
           <button
             id="conn-skills-tab"
+            type="button"
             role="tab"
             aria-controls="conn-skills"
-            [class.active]="conn.tab() === 'skills'"
             [attr.aria-selected]="conn.tab() === 'skills'"
             (click)="conn.tab.set('skills')"
-          >
-            Skill <span class="pg-count">{{ conn.skills().length }}</span>
-          </button>
+          >{{ t('connections.skillsTab', { n: conn.skillTotal() }) }}</button>
         </div>
-        <div class="conn-actions">
-          @if (conn.tab() === 'skills') {
-            <button class="btn sm icon-text" (click)="conn.rescan()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5"/></svg>{{ t('connections.rescan') }}</button>
+        <span class="cn-actions">
+          @if (conn.tab() === 'mcp') {
+            <button type="button" class="btn cn-dark" (click)="conn.preset('custom')">+ {{ t('connections.addServer') }}</button>
+          } @else {
+            <button type="button" class="btn" [disabled]="conn.busy()" (click)="conn.importFolder()">{{ t('connections.importFolder') }}</button>
+            <button type="button" class="btn cn-dark" (click)="conn.editSkill(conn.skillTemplate)">+ {{ t('connections.newSkill') }}</button>
           }
-          <button
-            class="btn primary sm"
-            (click)="conn.tab() === 'mcp' ? conn.preset('custom') : conn.editSkill(conn.skillTemplate)"
-          >
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>{{ conn.tab() === 'mcp' ? t('connections.addServer') : t('connections.addSkill') }}
-          </button>
-        </div>
+        </span>
       </div>
       @if (conn.tab() === 'mcp') {
         <tg-mcp-servers />

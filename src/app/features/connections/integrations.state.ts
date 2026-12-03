@@ -67,14 +67,24 @@ export class IntegrationsState {
     { id: 'playwright', label: 'Playwright', key: null },
     { id: 'custom', label: '', key: 'connections.presetCustom' },
   ] as const;
+  /** tg-bridge's tools, in the order of `bridge.rs`. */
   readonly bridgeTools = [
+    { name: 'delegate', description: 'connections.tool.delegate' },
+    { name: 'wait_delegated', description: 'connections.tool.waitDelegated' },
+    { name: 'resolve_delegated', description: 'connections.tool.resolveDelegated' },
+    { name: 'handoff_to', description: 'connections.tool.handoff' },
     { name: 'report_progress', description: 'connections.tool.reportProgress' },
     { name: 'write_note', description: 'connections.tool.writeNote' },
     { name: 'read_notes', description: 'connections.tool.readNotes' },
-    { name: 'handoff_to', description: 'connections.tool.handoff' },
     { name: 'request_approval', description: 'connections.tool.requestApproval' },
     { name: 'get_task_context', description: 'connections.tool.taskContext' },
   ] as const;
+  /** The MCP row whose card shows on the right: `bridge` or a server id; `null` picks the first server. */
+  readonly selected = signal<string | null>(null);
+  /** The server Test connection is running for. */
+  readonly testing = signal<string | null>(null);
+  /** The Skills tab's filter box. */
+  readonly skillFilter = signal('');
   private returnFocus: HTMLElement | null = null;
   private readonly dismissInfo = effect((onCleanup) => {
     if (!this.info()) return;
@@ -96,6 +106,17 @@ export class IntegrationsState {
   readonly error = signal<string | null>(null);
   readonly info = signal<string | null>(null);
   private readonly repo = computed(() => this.workspace.repo()?.root ?? null);
+  /** The open repo, which a server can be limited to. */
+  readonly repoRoot = this.repo;
+  /** The selected row: `bridge`, or a server. */
+  readonly current = computed<'bridge' | McpServer>(() => {
+    const id = this.selected();
+    const list = this.servers();
+    if (id === 'bridge') return 'bridge';
+    return list.find((s) => s.id === id) ?? list[0] ?? 'bridge';
+  });
+  /** Skills every agent reports, for the Skills tab's count. */
+  readonly skillTotal = computed(() => this.skillAgents().reduce((n, a) => n + this.seenCount(a), 0));
   private readonly installed = inject(AgentsService);
   readonly folderName = computed(
     () => this.workspace.folder()?.split(/[\\/]/).filter(Boolean).pop() ?? null,
@@ -212,6 +233,54 @@ export class IntegrationsState {
       .filter((k) => !keys.has(k.name))
       .map((skill) => ({ skill, targets: targets[skill.name] ?? [] }));
   });
+
+  /** Whether a skill passes the filter box (name or description). */
+  matches(name: string, description: string): boolean {
+    const q = this.skillFilter().trim().toLowerCase();
+    return !q || name.toLowerCase().includes(q) || description.toLowerCase().includes(q);
+  }
+
+  /** The pill of a server: a failed test shows even when it is off, as on the board. */
+  status(s: McpServer): 'ok' | 'fail' | 'off' | 'untested' {
+    if (s.tested && !s.tested.ok) return 'fail';
+    if (!s.enabled) return 'off';
+    return s.tested ? 'ok' : 'untested';
+  }
+
+  /** The command or host, short: `npx server-github`, `mcp.figma.com`. */
+  shortTarget(s: McpServer): string {
+    if (s.transport === 'http') {
+      try {
+        return new URL(s.url ?? '').host;
+      } catch {
+        return s.url ?? '';
+      }
+    }
+    const first = s.args.find((a) => !a.startsWith('-'));
+    const pkg = first?.replace(/^@modelcontextprotocol\//, '').replace(/(.)@[^/@]+$/, '$1');
+    return [s.command, pkg].filter(Boolean).join(' ');
+  }
+
+  /** A project root's folder name. */
+  projectName(root: string): string {
+    return root.split(/[\\/]/).filter(Boolean).pop() ?? root;
+  }
+
+  /** The row's second line: transport, target, then tools or the project it is for; a failed test shows its error. */
+  summary(s: McpServer): string {
+    if (s.tested && !s.tested.ok) return [s.transport, s.tested.error ?? t('connections.testFailed')].join(' · ');
+    const tail = s.projects.length
+      ? t('connections.onlyIn', { name: s.projects.map((p) => this.projectName(p)).join(', ') })
+      : s.tested
+        ? t('connections.toolCount', { n: s.tested.tools.length })
+        : null;
+    return [s.transport, this.shortTarget(s), tail].filter(Boolean).join(' · ');
+  }
+
+  /** Names of the values kept in Keychain (env for stdio, headers for http). */
+  secretNames(s: McpServer): string[] {
+    return (s.transport === 'stdio' ? s.env : s.headers).map((p) => p.name).filter(Boolean);
+  }
 
   /** Agents that have this library skill installed as it is in the library. */
   installedIn(name: string): AgentId[] {
@@ -332,7 +401,8 @@ export class IntegrationsState {
   }
 
   edit(s: McpServer): void {
-    this.returnFocus = document.activeElement as HTMLElement;
+    // A preset picked inside the open drawer keeps the button that opened it.
+    if (!this.draft()) this.returnFocus = document.activeElement as HTMLElement;
     this.skillDraft.set(null);
     this.draft.set({
       ...s,
@@ -370,6 +440,35 @@ export class IntegrationsState {
 
   async remove(s: McpServer): Promise<void> {
     await this.guard(() => this.backend.deleteMcpServer(s.id));
+    if (this.selected() === s.id) this.selected.set(null);
+  }
+
+  /** Off keeps the server but hands it to no session. */
+  async setEnabled(s: McpServer, on: boolean): Promise<void> {
+    await this.guard(() => this.backend.saveMcpServer({ ...s, enabled: on }).then(() => undefined));
+  }
+
+  /** Starts the server and lists its tools; the result stays on the server. */
+  async test(s: McpServer): Promise<void> {
+    this.testing.set(s.id);
+    try {
+      await this.guard(async () => {
+        const done = await this.backend.testMcpServer(s.id);
+        if (done.tested?.ok) this.info.set(t('connections.testOk', { name: done.name, n: done.tested.tools.length }));
+      });
+    } finally {
+      this.testing.set(null);
+    }
+  }
+
+  /** Import folder: a folder with a SKILL.md goes into the library. */
+  async importFolder(): Promise<void> {
+    const path = await this.backend.pickFolder().catch(() => null);
+    if (!path) return;
+    await this.guard(async () => {
+      const skill = await this.backend.importSkillFolder(path);
+      this.info.set(t('connections.imported', { name: skill.name }));
+    });
   }
 
   async saveSkill(): Promise<void> {

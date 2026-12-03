@@ -77,7 +77,16 @@ export class MockBackend extends AgentBackend {
       row('gemini', 'gemini-2.5-pro', 1.25, 10, 0.31, null, 169),
     ];
   })();
-  private mcp: McpServer[] = [];
+  /** The Connections board's servers: one tested, one for a single project, one failing, one off. */
+  private mcp: McpServer[] = [
+    { id: 'gh', name: 'github', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: [{ name: 'GITHUB_TOKEN', value: '' }], url: null, headers: [], agents: ['claude', 'codex', 'kiro'], enabled: true, projects: [],
+      tested: { ok: true, tools: ['create_issue', 'create_pull_request', 'get_file_contents', 'list_commits', 'search_code', 'add_issue_comment', 'create_branch', 'create_or_update_file', 'fork_repository', 'get_issue', 'get_pull_request', 'get_pull_request_diff', 'list_branches', 'list_issues', 'list_pull_requests', 'merge_pull_request', 'push_files', 'search_issues', 'search_repositories', 'search_users', 'update_issue', 'update_pull_request', 'get_me', 'list_tags', 'get_commit', 'create_repository'], error: null, at: Date.now() - 3_600_000 } },
+    { id: 'fg', name: 'figma', transport: 'http', command: null, args: [], env: [], url: 'https://mcp.figma.com/mcp', headers: [{ name: 'Authorization', value: '' }], agents: ['claude'], enabled: true, projects: ['/Users/you/projects/tg-studio'],
+      tested: { ok: true, tools: ['get_code', 'get_image', 'get_variable_defs'], error: null, at: Date.now() - 7_200_000 } },
+    { id: 'pg', name: 'postgres-local', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost:5432/dev'], env: [], url: null, headers: [], agents: ['claude'], enabled: false, projects: [],
+      tested: { ok: false, tools: [], error: 'could not reach localhost:5432', at: Date.now() - 600_000 } },
+    { id: 'pw', name: 'playwright', transport: 'stdio', command: 'npx', args: ['@playwright/mcp'], env: [], url: null, headers: [], agents: ['claude', 'codex'], enabled: false, projects: [], tested: null },
+  ];
   private skills = new Map<string, string>();
   private installed = new Map<string, string>();
   private settings = new Map<string, string>();
@@ -1003,6 +1012,14 @@ export class MockBackend extends AgentBackend {
     if (this.skills.has(name)) throw appError('integrations.skillInLibrary', `Thư viện đã có skill ${name}.`, { name });
     const description = mockCommands(agent).find((c) => c.name.replace(/^[/$]/, '') === name)?.description ?? name;
     return this.saveSkill(`---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`);
+  }
+
+  /** The mock folder holds a skill named after its last path part. */
+  async importSkillFolder(path: string): Promise<Skill> {
+    const name = path.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase().replace(/[^a-z0-9-]/g, '-') ?? '';
+    if (path.includes('missing')) throw appError('integrations.skillReadFailed', `Không đọc được ${path}/SKILL.md`, { path: path + '/SKILL.md', detail: 'not found' });
+    if (this.skills.has(name)) throw appError('integrations.skillInLibrary', `Thư viện đã có skill ${name}.`, { name });
+    return this.saveSkill(`---\nname: ${name}\ndescription: Imported from ${path}.\n---\n\n# ${name}\n`);
   }
 
   async installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled> {
