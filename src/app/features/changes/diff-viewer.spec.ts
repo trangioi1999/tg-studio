@@ -78,7 +78,7 @@ describe('DiffViewer (changes as git sees them)', () => {
     fixture.detectChanges();
     expect(el.querySelector('.review-bar')!.textContent).toContain('2 files · +7 −1');
     expect(el.textContent).toContain('Your edits');
-    expect(button('Commit').textContent).toContain('Commit 2 files');
+    expect(button('Commit').textContent).toContain('Commit 2 selected');
     expect(el.querySelector('.file-status')!.getAttribute('title')).toBe('Modified');
   });
 
@@ -88,8 +88,23 @@ describe('DiffViewer (changes as git sees them)', () => {
     const boxes = [...el.querySelectorAll<HTMLInputElement>('.chg-row input[type=checkbox]')];
     expect(boxes.map((b) => b.checked)).toEqual([true, true, false]);
     expect(el.textContent).toContain('Bạn tự sửa');
-    expect(button('Commit').textContent).toContain('Commit 2 tệp');
+    expect(button('Commit').textContent).toContain('Commit 2 tệp đã chọn');
     expect(el.querySelector('textarea')!.value).toBe('Thêm export CSV');
+  });
+
+  it('counts the selection and picks all or none, like the Review board', async () => {
+    const { el, button, settle } = await setup();
+    const sel = () => el.querySelector('.rv-sel')!;
+    expect(sel().textContent).toContain('2 / 3 tệp đã chọn');
+    expect(sel().querySelector<HTMLInputElement>('input')!.indeterminate).toBe(true);
+    button('Chọn hết').click();
+    await settle();
+    expect([...el.querySelectorAll<HTMLInputElement>('.chg-row input')].map((b) => b.checked)).toEqual([true, true, true]);
+    expect(button('Commit').textContent).toContain('Commit 3 tệp đã chọn');
+    button('Bỏ chọn').click();
+    await settle();
+    expect(sel().textContent).toContain('0 / 3');
+    expect(button('Commit').disabled).toBe(true);
   });
 
   it('commits exactly the picked files, the user\'s own only when ticked', async () => {
@@ -113,7 +128,7 @@ describe('DiffViewer (changes as git sees them)', () => {
     (el.querySelector('[aria-label="Xác nhận hoàn tác src/a.ts"]') as HTMLButtonElement).click();
     await settle();
     expect(backend.calls).toEqual([['revert', ['src/a.ts']]]);
-    button('Hoàn tác tất cả').click();
+    (el.querySelector('[aria-label="Hoàn tác tất cả"]') as HTMLButtonElement).click();
     await settle();
     expect(backend.calls.length).toBe(1);
     button('Xác nhận hoàn tác').click();

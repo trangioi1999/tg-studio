@@ -193,6 +193,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Modal rộng tối đa 1040, bo 18, nền `--bg` trên scrim. Đầu: logo 30, cột tiêu đề (`Codex · sub-agent of Claude` 15 px đậm, dòng phụ 12.5 px `việc · draft of “việc của cha”` khi con làm trong bản nháp), pill trạng thái kèm thời gian khi đang chạy, rồi nút chữ `Pin to log`, `Stop` (chữ `--fail`) và `Esc ✕`. Thân: terminal tối (`tg-terminal-scope`, cả hai theme) bên trái, cột 240 px viền trái với nhãn CAPS Task, Files (chữ trạng thái A/M/D màu, tên, `+N`), Usage (mono `in · out · $ · ctx %`), When done.
 - Lệch board, giữ hành vi thật: vẫn giữ danh sách agent của cuộc trò chuyện bên trái (↑↓ đổi agent) và ô nhắn riêng ở đáy cho agent nhận tin (board không có hai phần này); When done chỉ hiện cho agent con (gộp về bản nháp của cha, hoặc đã nằm trong thư mục khi cha làm thẳng); Usage ẩn khi chưa có số; bấm một tệp mở tab Thay đổi của run đó.
 
+### 6.10 Thay đổi (board `Review`)
+
+- Tab Thay đổi của panel phải: thẻ chọn trên cùng (ô chọn ba trạng thái + `N of M selected`, `Select all` / `None`, vạch ngăn, tổng `N files · +a −r`, nút icon Tải lại và Hoàn tác tất cả màu `--fail`); nhóm nhãn CAPS `By the agent · N` / `In the draft · N` và `Your edits · N`; mỗi hàng: ô chọn màu accent, chữ trạng thái mono (A `--done`, M `--wait`, D `--fail`), tên trên thư mục, logo agent 14, `+N` (và `−N` khi có), nút icon hoàn tác 24 px (bấm lần hai mới hoàn tác). Đáy: thẻ commit (nhãn CAPS, ô mono 5 dòng, ghi chú, nút accent `Commit N selected`), thẻ đồng bộ (icon nhánh, tên nhánh, `→ upstream`, `↑a ↓b` mono, Push / Create PR hoặc Open PR chia đôi).
+- Lệch board, giữ hành vi thật: app không có stage/unstage/stash (diff so với tree "đã nhận", commit `--only` các tệp đã chọn) nên không có nhóm Staged/Changes, các nút Stage/Unstage/Stash và thẻ Stashes; không có nút Generate (lời commit gợi ý từ yêu cầu, sửa tự do); không có menu phụ cạnh nút Commit; khung diff bên phải của board là tab tệp/diff của panel (bấm tên tệp để mở), không nằm trong tab Thay đổi; bản nháp có thêm Bỏ bản nháp / Áp vào thư mục trên thẻ đầu và không có ô chọn.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):
