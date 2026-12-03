@@ -4,6 +4,7 @@ import { KEYS } from '../../../shared/utils/keys';
 import { errorText } from '../../../shared/utils/errors';
 import { RunsService } from '../../../services/runs/runs.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
+import { Mascot } from '../../../shared/ui/mascot';
 import { t } from '../../../i18n/translate';
 
 /**
@@ -13,14 +14,17 @@ import { t } from '../../../i18n/translate';
  */
 @Component({
   selector: 'tg-permission-card',
-  imports: [AgentAvatar],
+  imports: [AgentAvatar, Mascot],
   template: `
     <section class="permission" tabindex="-1" role="alertdialog" [attr.aria-label]="t('chat.perm.askLabel', { title: title() })"
       (keydown.meta.enter)="allowOnce()" (keydown.control.enter)="allowOnce()"
       (keydown.meta.backspace)="deny()" (keydown.control.backspace)="deny()">
       <div class="permission-head">
-        <tg-agent-avatar [agent]="agent()" [size]="16" />
-        <span>{{ t('chat.perm.needsYou') }}</span>
+        <tg-mascot class="permission-tegi" pose="waiting" [size]="32" />
+        <span class="permission-who">
+          <span class="permission-line"><tg-agent-avatar [agent]="agent()" [size]="16" /><span>{{ t('chat.perm.needsYou') }}</span></span>
+          <span class="permission-hold dim">{{ t('chat.perm.tegiHolds') }}</span>
+        </span>
       </div>
       <!-- A title that only repeats the command would say it twice. -->
       @if (title().trim() !== command()?.trim()) { <div class="permission-title">{{ title() }}</div> }

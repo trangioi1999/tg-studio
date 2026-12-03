@@ -176,6 +176,7 @@ export const chat = {
   'chat.dock.thinking': 'đang suy nghĩ…',
   'chat.dock.writing': 'đang viết câu trả lời…',
   'chat.perm.askLabel': 'Xin duyệt: {title}',
+  'chat.perm.tegiHolds': 'Tegi đang giữ lượt chạy tới khi bạn chọn',
   'chat.perm.needsYou': 'Cần bạn duyệt',
   'chat.perm.deny': 'Từ chối',
   'chat.perm.always': 'Luôn cho phép',

@@ -79,7 +79,7 @@ function stateKind(p: MascotPose): string {
       </div>
     } @else {
       <div class="ln-empty">
-        <tg-mascot pose="sleep" [size]="72" />
+        <tg-mascot pose="sleep" [size]="96" />
         <p>{{ t('conversation.lanesEmpty') }}</p>
       </div>
     }

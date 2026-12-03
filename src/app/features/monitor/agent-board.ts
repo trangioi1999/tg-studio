@@ -26,7 +26,7 @@ type Filter = BoardState | 'all';
         }
       </div>
       @if (!cards().length) {
-        <div class="ab-empty"><tg-mascot pose="sleep" [size]="90" /><p>{{ t('board.empty') }}</p></div>
+        <div class="ab-empty"><tg-mascot pose="sleep" [size]="96" [lead]="true" /><p>{{ t('board.empty') }}</p></div>
       } @else if (!visible().length) {
         <div class="ab-empty"><p>{{ emptyText() }}</p><button class="btn" (click)="filter.set('all')">{{ t('board.showAll') }}</button></div>
       } @else {

@@ -1,3 +1,4 @@
+import { fleetOf } from './thread-list';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Run } from '../services/runs/run';
@@ -63,10 +64,10 @@ describe('ThreadList · khung sidebar', () => {
     expect(el.querySelector('tg-project-settings')).toBeNull();
   });
 
-  it('đáy chỉ có một nút Cài đặt; không còn Đang chạy hay dải màn hình cũ', () => {
+  it('đáy có dòng Tegi (chỉ khi có phiên sống) rồi nút Cài đặt; không còn Đang chạy hay dải màn hình cũ', () => {
     const { el, screen } = render({ runs: [run('A')] });
     const foot = el.querySelector('.sb-foot')!;
-    const buttons = foot.querySelectorAll('button');
+    const buttons = [...foot.querySelectorAll('button')].filter((b) => !b.classList.contains('sb-fleet'));
     expect(buttons).toHaveLength(1);
     expect(buttons[0].textContent).toContain('Cài đặt');
     buttons[0].click();
@@ -135,5 +136,20 @@ describe('ThreadList · song ngữ', () => {
     expect(text).toContain('Settings');
     expect(text).not.toContain('Trò chuyện mới');
     expect(el.querySelector('.sb-count')?.getAttribute('aria-label')).toBe('1 request awaiting approval');
+  });
+});
+
+describe('fleetOf', () => {
+  const r = (over: Partial<import('../services/runs/run').Run>) => ({ id: 'a', status: 'idle', permissions: [], restored: false, ...over }) as import('../services/runs/run').Run;
+  it('counts live top-level sessions only', () => {
+    expect(fleetOf([
+      r({ id: '1', status: 'running' }),
+      r({ id: '2', status: 'running', permissions: [{}] as never }),
+      r({ id: '3', status: 'idle' }),
+      r({ id: '4', status: 'idle', restored: true }),
+      r({ id: '5', status: 'running', parent: '1' }),
+      r({ id: '1~1', status: 'running' }),
+      r({ id: '6', status: 'done' }),
+    ])).toEqual({ working: 1, needs: 1, idle: 1 });
   });
 });

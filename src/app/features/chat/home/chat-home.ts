@@ -18,7 +18,7 @@ import { t } from '../../../i18n/translate';
   <div class="home-col">
     @if (!chat.workspace.folder()) {
       <header class="home-head">
-        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
+        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="homePose()" [size]="112" [lead]="true" (waved)="pose.set('idle')" /></button>
         <h1>{{ t('chat.home.title') }}</h1>
         <p class="dim">{{ t('chat.home.lede') }}</p>
         <button class="btn primary lg" (click)="chat.workspace.pickFolder()">
@@ -31,7 +31,7 @@ import { t } from '../../../i18n/translate';
       <tg-composer />
     } @else {
       <header class="home-head">
-        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="pose()" [size]="112" (waved)="pose.set('idle')" /></button>
+        <button class="home-mascot" type="button" [title]="t('chat.home.hello')" (click)="pose.set('wave')"><tg-mascot [pose]="homePose()" [size]="112" [lead]="true" (waved)="pose.set('idle')" /></button>
         <h1>{{ projectName() }}</h1>
         <p class="home-repo dim">
           @switch (chat.workspace.project()?.git) {
@@ -88,6 +88,12 @@ export class ChatHome {
   protected readonly ui = inject(UiService);
   /** Waves hello when the screen opens (and when clicked), then stands by. */
   protected readonly pose = signal<MascotPose>('wave');
+  /** Hello first; then the face says how the folder stands (no Git yet → thinking). */
+  protected readonly homePose = computed<MascotPose>(() => {
+    if (this.pose() === 'wave') return 'wave';
+    const git = this.chat.workspace.project()?.git;
+    return this.chat.workspace.folder() && git && git !== 'ready' ? 'thinking' : 'idle';
+  });
   protected readonly ready = computed(() => this.chat.agents.agents().filter((a) => a.path && a.auth !== 'none'));
   /** Installed but not logged in; with nothing installed, every agent and how to install it. */
   protected readonly attention = computed(() => {

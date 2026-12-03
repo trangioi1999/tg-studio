@@ -1,6 +1,7 @@
 import type { conversation as vi } from '../vi/conversation';
 
 export const conversation: Record<keyof typeof vi, string> = {
+  'conversation.waitFirst': 'Waiting for {agent} to answer',
   'conversation.statusRunning': 'Running',
   'conversation.statusNeedsYou': 'Needs you',
   'conversation.statusNeedsYouLong': 'Waiting for your approval',

@@ -1,19 +1,26 @@
 import { Component, computed, effect, input, output, SimpleChanges } from '@angular/core';
 import { I18nKey, t } from '../../i18n/translate';
 
-export type MascotPose = 'idle' | 'thinking' | 'typing' | 'running' | 'waiting' | 'success' | 'error' | 'sleep' | 'wave';
+export type MascotPose = 'idle' | 'thinking' | 'typing' | 'running' | 'waiting' | 'success' | 'love' | 'error' | 'sleep' | 'wave';
 
-/** Eight horizontal frames per sheet; fps from the mockup's pet/manifest.json. */
-export const SPRITES: Record<Exclude<MascotPose, 'wave'>, { frames: 8; fps: number }> = {
-  idle: { frames: 8, fps: 5 },
-  thinking: { frames: 8, fps: 6 },
-  typing: { frames: 8, fps: 10 },
-  running: { frames: 8, fps: 12 },
-  waiting: { frames: 8, fps: 8 },
-  success: { frames: 8, fps: 10 },
-  error: { frames: 8, fps: 6 },
-  sleep: { frames: 8, fps: 4 },
+/** Tegi's stills in public/mascot/tegi/. The face must match the state (docs/06 §7). */
+export const TEGI: Record<MascotPose, string> = {
+  idle: 'hero',
+  thinking: 'think',
+  typing: 'think',
+  running: 'think',
+  waiting: 'hero',
+  success: 'cheer',
+  love: 'love',
+  error: 'oops',
+  sleep: 'sleep',
+  wave: 'wave',
 };
+
+/** Below this the body is unreadable: show the round head with a status ring instead. */
+export const BODY_MIN = 96;
+/** How long the one-shot wave hop lasts; matches `mascot-hop` in styles.scss. */
+export const WAVE_MS = 900;
 
 const LABEL: Record<MascotPose, I18nKey> = {
   idle: 'shell.mascotIdle',
@@ -22,36 +29,38 @@ const LABEL: Record<MascotPose, I18nKey> = {
   running: 'shell.mascotRunning',
   waiting: 'shell.mascotWaiting',
   success: 'shell.mascotSuccess',
+  love: 'shell.mascotLove',
   error: 'shell.mascotError',
   sleep: 'shell.mascotSleep',
   wave: 'shell.mascotWave',
 };
 
+/** Tegi, the app's mascot. Motion is CSS on the still image and stops with the motion setting. */
 @Component({
   selector: 'tg-mascot',
-  template: `<span class="mascot" [attr.data-pose]="pose()" [attr.data-lead]="lead() ? '' : null"
+  template: `<span class="mascot" [attr.data-pose]="pose()" [attr.data-form]="head() ? 'head' : 'body'" [attr.data-lead]="lead() ? '' : null"
     [style.width.px]="size()" [style.height.px]="size()" role="img" [attr.aria-label]="label()">
-    <span class="mascot-strip" [style.background-image]="image()" [style.animation-duration]="duration()"
-      (animationiteration)="finishWave()" (animationend)="finishWave()" aria-hidden="true"></span>
+    <img class="mascot-img" [src]="src()" alt="" draggable="false" aria-hidden="true"
+      (animationiteration)="finishWave()" (animationend)="finishWave()" />
   </span>`,
 })
 export class Mascot {
   readonly pose = input<MascotPose>('idle');
   /** Square viewport in px. */
   readonly size = input(120);
+  /** The one Tegi on screen allowed to move when motion is set to light. */
   readonly lead = input(false);
   readonly waved = output<void>();
   private waveDone = false;
   protected readonly label = computed(() => t(LABEL[this.pose()]));
-  private readonly sprite = computed(() => this.pose() === 'wave' ? 'waiting' : this.pose() as Exclude<MascotPose, 'wave'>);
-  protected readonly image = computed(() => `url("mascot/sprite/${this.sprite()}.webp")`);
-  protected readonly duration = computed(() => `${SPRITES[this.sprite()].frames / SPRITES[this.sprite()].fps}s`);
+  protected readonly head = computed(() => this.size() < BODY_MIN);
+  protected readonly src = computed(() => `mascot/tegi/${this.head() ? 'head' : TEGI[this.pose()]}.webp`);
 
   constructor() {
     effect((onCleanup) => {
       if (this.pose() !== 'wave') return;
       // Motion can be disabled in CSS, so a transient greeting must also finish without animation events.
-      const timer = setTimeout(() => this.finishWave(), 1000 * SPRITES.waiting.frames / SPRITES.waiting.fps);
+      const timer = setTimeout(() => this.finishWave(), WAVE_MS);
       onCleanup(() => clearTimeout(timer));
     });
   }

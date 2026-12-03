@@ -1,6 +1,7 @@
 /** The conversation: turns, work log, delegations, agent terminal and window, agent lanes, runs. */
 export const conversation = {
   // Turn and thread states (chat header, sidebar, lanes, terminal).
+  'conversation.waitFirst': 'Đang chờ {agent} trả lời',
   'conversation.statusRunning': 'Đang chạy',
   'conversation.statusNeedsYou': 'Chờ duyệt',
   'conversation.statusNeedsYouLong': 'Chờ bạn duyệt',

@@ -14,13 +14,14 @@ import { t } from '../../../i18n/translate';
 import { UserMessage } from './user-message';
 import { segmentsOf } from './timeline';
 import { middleTruncate } from './tool-step';
-import { TURN_STATUS_LABEL, turnStatus } from './turn-status';
+import { TURN_STATUS_LABEL, turnStatus, waitingFirstToken } from './turn-status';
+import { Mascot } from '../../../shared/ui/mascot';
 import { ChatState } from '../chat.state';
 
 /** One run of the conversation: the user's message, then what the agent said and did. */
 @Component({
   selector: 'tg-chat-turn',
-  imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, UserMessage],
+  imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, Mascot, UserMessage],
   template: `
 
     <ng-template #step let-st>
@@ -120,6 +121,14 @@ import { ChatState } from '../chat.state';
           </div>
         }
       }
+      @if (waiting()) {
+        <div class="tgw" role="status">
+          <tg-mascot pose="thinking" [size]="32" />
+          <span class="tgw-dot" aria-hidden="true"></span>
+          <span class="ellipsis">{{ tr.progress?.step ?? t('conversation.waitFirst', { agent: meta[tr.agent].name }) }}</span>
+          <span class="dots" aria-hidden="true"><i></i><i></i><i></i></span>
+        </div>
+      }
       <tg-delegations [parent]="tr" [except]="placed()" [subagents]="lastDelegate() < 0 ? null : false" />
       @if (turnStatus(tr) === 'failed') { <div class="turn-error" role="alert">{{ failureOf(tr) }}</div> }
     </article>
@@ -158,6 +167,8 @@ export class ChatTurn {
     return ends;
   });
   protected readonly copied = signal<string | null>(null);
+  /** First-token wait: Tegi holds the reply slot until the answer starts. */
+  protected readonly waiting = computed(() => waitingFirstToken(this.run(), this.segments(), this.chat.runs.now()));
 
   /** Path-like arguments split into a clipped folder prefix and a bold file name; anything else stays whole. */
   protected argParts(arg: string, tool: string): [string, string] {

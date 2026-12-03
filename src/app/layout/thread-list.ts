@@ -10,6 +10,21 @@ import { WorkspaceService } from '../services/workspace.service';
 import { AgentAvatar } from '../shared/ui/agent-avatar';
 import { errorText } from '../shared/utils/errors';
 import { t } from '../i18n/translate';
+import { Run } from '../services/runs/run';
+
+export interface Fleet { working: number; needs: number; idle: number }
+
+/** What the sidebar's Tegi row counts: live top-level sessions (sub-agents and history excluded). */
+export function fleetOf(runs: readonly Run[]): Fleet {
+  const fleet: Fleet = { working: 0, needs: 0, idle: 0 };
+  for (const r of runs) {
+    if (r.restored || r.parent || r.id.includes('~')) continue;
+    if (r.permissions.length) fleet.needs++;
+    else if (r.status === 'running') fleet.working++;
+    else if (r.status === 'idle') fleet.idle++;
+  }
+  return fleet;
+}
 
 /** Left column: new chat, search, the agent board, then projects and their conversations; Settings at the foot. */
 @Component({
@@ -129,6 +144,15 @@ import { t } from '../i18n/translate';
       }
     </nav>
     <div class="sb-foot">
+      @if (fleet(); as f) {
+        <button class="sb-fleet" type="button" (click)="toggleScreen('mission')" [attr.aria-label]="fleetText(f)">
+          <span class="sb-fleet-head"><img src="mascot/tegi/head.webp" alt="" aria-hidden="true" /><span class="sb-fleet-dot" [attr.data-status]="f.needs ? 'wait' : f.working ? 'run' : 'idle'" aria-hidden="true"></span></span>
+          <span class="sb-fleet-text">
+            <span class="ellipsis">{{ f.needs ? t('shell.fleetBusyNeeds', { n: f.working, k: f.needs }) : t('shell.fleetBusy', { n: f.working }) }}</span>
+            @if (f.idle) { <span class="dim ellipsis">{{ t('shell.fleetIdle', { n: f.idle }) }}</span> }
+          </span>
+        </button>
+      }
       <button class="sb-nav" [attr.aria-current]="ui.screen() === 'settings' ? 'page' : null" (click)="toggleScreen('settings')">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="icons.settings"/></svg>
         <span class="sb-nav-label">{{ t('shell.settings') }}</span>
@@ -168,6 +192,15 @@ export class ThreadList {
       e.preventDefault();
       this.ui.toggleSidebar();
     }
+  }
+  /** The Tegi status row; hidden when nothing is open. */
+  protected readonly fleet = computed(() => {
+    const f = fleetOf(this.runs.runs());
+    return f.working || f.needs || f.idle ? f : null;
+  });
+  protected fleetText(f: Fleet): string {
+    const busy = f.needs ? t('shell.fleetBusyNeeds', { n: f.working, k: f.needs }) : t('shell.fleetBusy', { n: f.working });
+    return f.idle ? `${busy} · ${t('shell.fleetIdle', { n: f.idle })}` : busy;
   }
   /** Approval cards open in any conversation. */
   protected readonly waiting = computed(() => this.runs.runs().reduce((n, r) => n + r.permissions.length, 0));

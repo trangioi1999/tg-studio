@@ -746,6 +746,10 @@ tg-integrations { display: block; }
 .cx-approve .permission { margin: 0; padding: 10px 12px 10px 16px; border: 0; border-radius: 0; background: transparent; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
 .cx-approve .permission code { display: inline-block; padding: 3px 8px; border-radius: var(--r-sm); background: var(--surface-bg); }
 .cx-approve .permission-actions { margin-left: auto; }
+.permission-head:has(.permission-tegi) { gap: 10px; }
+.permission-who { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
+.permission-line { display: inline-flex; align-items: center; gap: 6px; }
+.permission-hold { font-size: var(--fs-xs); }
 .cx-approve .permission-actions .btn { border-radius: var(--r-full); }
 .cx-approve .ap-child-label { margin: 8px 16px 0; font-size: var(--fs-sm); }
 .cx-approve-more { margin: 0 16px 8px; font-size: var(--fs-xs); }
@@ -836,18 +840,35 @@ tg-integrations { display: block; }
 .home-mascot { margin: 0 0 4px; padding: 0; border: 0; background: none; cursor: pointer; border-radius: var(--r-lg); }
 .home-mascot:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
 
-/* Eight-frame sheets, enlarged like the mockup: each frame is 118% of the viewport. */
-.mascot { position: relative; display: inline-block; flex: none; overflow: hidden; }
-.mascot::before { content: ''; position: absolute; left: 18%; right: 18%; bottom: 0; height: 9%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklch, var(--accent) 35%, transparent), transparent); }
-.mascot-strip { position: absolute; left: -9%; bottom: -4%; width: 944%; height: 118%; background-size: 100% 100%; background-repeat: no-repeat; user-select: none; animation: mascot-frames 1s steps(8) infinite; }
-.mascot[data-pose='wave'] .mascot-strip { animation-iteration-count: 1; }
-@keyframes mascot-frames { from { transform: translateX(0); } to { transform: translateX(-100%); } }
-/* Remove the timeline as well as pausing it so switching modes resets to frame zero. */
-[data-motion='off'] .mascot-strip,
-[data-motion='light'] .mascot:not([data-lead]) .mascot-strip { animation-name: none; animation-play-state: paused; transform: translateX(0); }
-@media (prefers-reduced-motion: reduce) {
-  .mascot .mascot-strip { animation-name: none; animation-play-state: paused; transform: translateX(0); }
-}
+/* Tegi (docs/06 §7). Body ≥ 96 px; smaller is the round head with a status ring.
+   Motion is transform/opacity on the still; [data-motion] and reduced motion stop it. */
+.mascot { position: relative; display: inline-flex; align-items: flex-end; justify-content: center; flex: none; }
+.mascot-img { display: block; max-width: 100%; max-height: 100%; object-fit: contain; user-select: none; transform-origin: 50% 100%; }
+.mascot[data-form='body']::before { content: ''; position: absolute; left: 22%; right: 22%; bottom: 0; height: 7%; border-radius: 50%; background: radial-gradient(closest-side, color-mix(in oklch, var(--accent) 30%, transparent), transparent); }
+.mascot[data-form='head'] { align-items: center; border-radius: 50%; }
+.mascot[data-form='head'] .mascot-img { border-radius: 50%; transform-origin: 50% 60%; }
+.mascot[data-form='head']::after { content: ''; position: absolute; inset: -3px; border-radius: 50%; box-shadow: 0 0 0 2px var(--ring, transparent); pointer-events: none; }
+.mascot[data-form='head'][data-pose='thinking'], .mascot[data-form='head'][data-pose='typing'], .mascot[data-form='head'][data-pose='running'] { --ring: var(--run); }
+.mascot[data-form='head'][data-pose='waiting'] { --ring: var(--wait); }
+.mascot[data-form='head'][data-pose='success'], .mascot[data-form='head'][data-pose='love'] { --ring: var(--done); }
+.mascot[data-form='head'][data-pose='error'] { --ring: var(--fail); }
+.mascot[data-form='head'][data-pose='sleep'] .mascot-img { opacity: 0.6; }
+.mascot[data-pose='idle'] .mascot-img, .mascot[data-pose='love'] .mascot-img { animation: mascot-breathe 3.2s var(--ease-standard) infinite; }
+.mascot[data-pose='sleep'] .mascot-img { animation: mascot-breathe 4s var(--ease-standard) infinite; }
+.mascot[data-pose='thinking'] .mascot-img, .mascot[data-pose='typing'] .mascot-img { animation: mascot-tilt 2.4s var(--ease-standard) infinite; }
+.mascot[data-pose='running'] .mascot-img { animation: mascot-bob 1.2s var(--ease-standard) infinite; }
+.mascot[data-pose='waiting']::after { animation: mascot-ring 1.6s var(--ease-standard) infinite; }
+.mascot[data-pose='success'] .mascot-img { animation: mascot-hop 0.9s var(--ease-spring) 3; }
+.mascot[data-pose='error'] .mascot-img { animation: mascot-shake 0.5s var(--ease-standard) 1; }
+.mascot[data-pose='wave'] .mascot-img { animation: mascot-hop 0.9s var(--ease-spring) 1; }
+@keyframes mascot-breathe { 50% { transform: scale(1.015, 1.03); } }
+@keyframes mascot-tilt { 25% { transform: rotate(-3deg); } 75% { transform: rotate(3deg); } }
+@keyframes mascot-bob { 50% { transform: translateY(-4%); } }
+@keyframes mascot-ring { 50% { opacity: 0.35; } }
+@keyframes mascot-hop { 30% { transform: translateY(-12%) scale(1.02, 0.98); } 60% { transform: translateY(0) scale(1.03, 0.96); } }
+@keyframes mascot-shake { 20%, 60% { transform: translateX(-3%); } 40%, 80% { transform: translateX(3%); } }
+/* Light motion: only the lead Tegi moves. */
+[data-motion='light'] .mascot:not([data-lead]) .mascot-img, [data-motion='light'] .mascot:not([data-lead])::after { animation: none; }
 
 /* Standing on the top edge of the dock, at the right; the chat scrolls clear of it. */
 .dock-col { position: relative; }
@@ -919,6 +940,10 @@ tg-integrations { display: block; }
 .pending-col .msg-user, .chat-col > .msg-user:last-of-type { animation: tg-fade-in var(--t-base) var(--ease-standard); }
 @keyframes tg-fade-in { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: none; } }
 .dots { display: inline-flex; gap: 4px; }
+/* First-token wait (board ChatWaiting): Tegi's head holds the reply slot; the dots carry the motion. */
+.tgw { display: inline-flex; align-items: center; gap: 8px; max-width: 100%; margin: 4px 0; padding: 4px 14px 4px 4px; border: 1px solid var(--line); border-radius: var(--r-full); background: var(--raised); color: var(--text-2); font-size: var(--fs-sm); animation: tg-fade-in var(--t-base) var(--ease-decel); }
+.tgw .mascot-img, .tgw .mascot::after { animation: none; }
+.tgw-dot { width: 6px; height: 6px; flex: none; border-radius: 50%; background: var(--run); }
 .dots i { width: 4px; height: 4px; border-radius: 50%; background: var(--run); animation: tg-dot 1.2s infinite var(--ease-standard); }
 .dots i:nth-child(2) { animation-delay: 0.15s; } .dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes tg-dot { 0%, 80%, 100% { opacity: 0.25; } 40% { opacity: 1; } }
@@ -1295,6 +1320,16 @@ html[data-backdrop] body { background: transparent; }
 .sb-nav .kbd { margin-left: 0; }
 .sb-count { flex: none; min-width: 18px; height: 18px; padding: 0 5px; border-radius: var(--r-full); background: var(--wait); color: var(--wait-ink); font-size: var(--fs-xs); font-weight: 600; line-height: 18px; text-align: center; }
 .sb-foot { flex: none; padding: 8px; border-top: 1px solid var(--line); }
+/* Tegi status row (board Sidebar): a static head, one status dot, counts. */
+.sb-fleet { width: 100%; display: flex; align-items: center; gap: 10px; margin-bottom: 4px; padding: 6px 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--text-2); font-size: var(--fs-sm); text-align: left; cursor: pointer; transition: background-color var(--t-quick) var(--ease-standard); }
+.sb-fleet:hover { background: var(--hover); }
+.sb-fleet:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.sb-fleet-head { position: relative; flex: none; width: 32px; height: 32px; }
+.sb-fleet-head img { width: 100%; height: 100%; border-radius: 50%; }
+.sb-fleet-dot { position: absolute; right: -1px; bottom: -1px; width: 10px; height: 10px; border: 2px solid var(--surface-panel); border-radius: 50%; background: var(--muted); }
+.sb-fleet-dot[data-status='run'] { background: var(--run); }
+.sb-fleet-dot[data-status='wait'] { background: var(--wait); }
+.sb-fleet-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.35; }
 /* Đợt 2 · Task 4: panel phải */
 .side { flex-direction: column; }
 .side > .split-edge { position: absolute; top: 0; bottom: 0; left: -4px; margin: 0; }

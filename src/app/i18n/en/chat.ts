@@ -177,6 +177,7 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.dock.thinking': 'thinking…',
   'chat.dock.writing': 'writing the answer…',
   'chat.perm.askLabel': 'Approval: {title}',
+  'chat.perm.tegiHolds': 'Tegi is holding the run until you choose',
   'chat.perm.needsYou': 'Needs your approval',
   'chat.perm.deny': 'Deny',
   'chat.perm.always': 'Always allow',

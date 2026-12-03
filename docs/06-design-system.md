@@ -173,7 +173,7 @@ Quy tắc:
 7. `think.webp` và `oops.webp` là bản sửa mặt từ `hero.webp`; khi có bản 3D vẽ lại cùng tư thế thì thay đúng tên tệp.
 8. Trước khi phát hành, chủ repo xác nhận quyền dùng ảnh gốc.
 
-`tg-mascot` hiện tại dùng sprite 8 khung (`public/mascot/sprite/`). Kế hoạch v2 chuyển sang ảnh tĩnh Tegi + chuyển động CSS (mục Tegi trong plan).
+`tg-mascot` (`shared/ui/mascot.ts`) dùng ảnh tĩnh Tegi (`TEGI` map pose → ảnh) và chuyển động CSS (`mascot-breathe`, `-tilt`, `-bob`, `-hop`, `-shake`). Dưới 96 px tự dùng `head.webp` với vòng màu theo trạng thái. Pill chờ token đầu dùng head 32 px (board vẽ 28 px; theo quy tắc 4 thì < 32 px chỉ là chấm).
 
 ## 8. Theme trong code
 
