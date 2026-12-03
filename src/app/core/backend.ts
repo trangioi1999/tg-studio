@@ -112,6 +112,8 @@ export abstract class AgentBackend {
   /** `id`, or `default:<agent>` for the agent's own configuration. */
   abstract accountInfo(id: string): Promise<AccountInfo>;
   abstract accountUsage(id: string): Promise<LimitWindow[] | null>;
+  /** Signs a plan login out of its CLI (`claude auth logout`, `codex logout`). */
+  abstract signOut(id: string): Promise<void>;
   /** A terminal running the agent's login for this account (key `login:<id>`). */
   abstract startLogin(id: string, cols: number, rows: number): Promise<TerminalInfo>;
   abstract codexApiLogin(id: string, key: string): Promise<void>;
@@ -339,6 +341,7 @@ export class TauriBackend extends AgentBackend {
   revealAccountSecret(id: string, key: string) { return invoke<string>('reveal_account_secret', { id, key }); }
   accountInfo(id: string) { return invoke<AccountInfo>('account_info', { id }); }
   accountUsage(id: string) { return invoke<LimitWindow[] | null>('account_usage', { id }); }
+  signOut(id: string) { return invoke<void>('sign_out', { id }); }
   startLogin(id: string, cols: number, rows: number) { return invoke<TerminalInfo>('start_login', { id, cols, rows }); }
   codexApiLogin(id: string, key: string) { return invoke<void>('codex_api_login', { id, key }); }
   importClaudeSettings() { return invoke<string>('import_claude_settings'); }

@@ -94,6 +94,7 @@ pub fn run() {
             accounts::reveal_account_secret,
             accounts::login::account_info,
             accounts::login::account_usage,
+            accounts::login::sign_out,
             accounts::login::start_login,
             accounts::login::codex_api_login,
             accounts::login::import_claude_settings,

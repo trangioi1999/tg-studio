@@ -90,6 +90,13 @@ export class AccountsService {
     await this.refresh();
   }
 
+  /** Signs the CLI of one plan login out, then reads its status again. */
+  async signOut(agent: AgentId, id: string): Promise<void> {
+    await this.backend.signOut(accountKey(agent, id));
+    this.usage.update((all) => ({ ...all, [accountKey(agent, id)]: null }));
+    await this.refreshInfo(agent, id);
+  }
+
   async refreshInfo(agent: AgentId, id: string): Promise<void> {
     const key = accountKey(agent, id);
     try {

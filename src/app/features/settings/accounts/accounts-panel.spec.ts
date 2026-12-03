@@ -28,38 +28,44 @@ describe('AccountsPanel', () => {
   });
   afterEach(() => TestBed.resetTestingModule());
 
-  it('shows the cc-gateway row only for accounts that have one set up', async () => {
-    const fixture = TestBed.createComponent(AccountsPanel);
-    fixture.detectChanges();
-    const accounts = TestBed.inject(AccountsService);
-    await accounts.refresh();
-    const plain = { id: 'c0ffee00c0ffee00c0ffee00c0ffee07', agent: 'claude' as const, name: 'Mới', kind: 'subscription' as const, items: [], viaGateway: null, createdAt: 7 };
-    const blank = { ...plain, id: 'c0ffee00c0ffee00c0ffee00c0ffee08', name: 'Trống', viaGateway: { url: '', enabled: false } };
-    accounts.state.update((s) => ({ ...s, accounts: [...s.accounts, plain, blank] }));
-    await settle();
-    fixture.detectChanges();
-    const root: HTMLElement = fixture.nativeElement;
-    const rows = [...root.querySelectorAll('[data-agent="claude"] .ac-row')];
-    const via = (name: string) => rows.find((r) => r.querySelector('.ac-name strong')?.textContent?.trim() === name)!.querySelector('.ac-via');
-    expect(via('Công việc')).not.toBeNull();
-    expect(via('Mới')).toBeNull();
-    expect(via('Trống')).toBeNull();
-  });
-
-  it('lists Claude accounts with the default first and switches on Dùng', async () => {
+  const open = async () => {
     const fixture = TestBed.createComponent(AccountsPanel);
     fixture.detectChanges();
     await TestBed.inject(AccountsService).refresh();
     await settle();
     fixture.detectChanges();
-    const root: HTMLElement = fixture.nativeElement;
-    const claude = root.querySelector('[data-agent="claude"]')!;
-    const names = [...claude.querySelectorAll('.ac-name strong')].map((n) => n.textContent?.trim());
-    expect(names).toEqual(['Mặc định', 'Công việc', 'tg-gateway']);
+    return { fixture, root: fixture.nativeElement as HTMLElement };
+  };
+  const names = (root: HTMLElement, agent: string) => [...root.querySelectorAll(`.ac-card[data-agent="${agent}"] .ac-card-name b`)].map((n) => n.textContent?.trim());
+
+  it('shows one card per login, filters by agent and switches on "Dùng cho"', async () => {
+    const { fixture, root } = await open();
+    expect(names(root, 'claude')).toEqual(['Mặc định', 'Công việc', 'tg-gateway']);
+    expect(root.querySelectorAll('.ac-card[data-agent="gemini"]').length).toBe(1);
+    const chips = [...root.querySelectorAll<HTMLButtonElement>('.ac-filter')];
+    expect(chips[0].textContent).toContain('Tất cả');
+    expect(chips[0].querySelector('span')?.textContent).toBe(String(root.querySelectorAll('.ac-card').length));
+    chips.find((c) => c.textContent?.includes('Codex'))!.click();
+    fixture.detectChanges();
+    expect([...root.querySelectorAll('.ac-card')].every((c) => c.getAttribute('data-agent') === 'codex')).toBe(true);
     const use = vi.spyOn(TestBed.inject(AccountsService), 'use');
-    const gatewayRow = [...claude.querySelectorAll('.ac-row')].find((r) => r.textContent?.includes('tg-gateway'))!;
-    (gatewayRow.querySelector('.ac-use') as HTMLButtonElement).click();
-    expect(use).toHaveBeenCalledWith('claude', 'c0ffee00c0ffee00c0ffee00c0ffee02');
+    const ready = [...root.querySelectorAll('.ac-card')].find((c) => c.querySelector('.st-status')?.getAttribute('data-state') === 'ready')!;
+    (ready.querySelector('.ac-actions .btn.primary') as HTMLButtonElement).click();
+    expect(use).toHaveBeenCalledWith('codex', expect.any(String));
+  });
+
+  it('marks the account in use and signs a plan login out', async () => {
+    const { fixture, root } = await open();
+    const card = root.querySelector('.ac-card.on[data-agent="claude"]')!;
+    expect(root.querySelectorAll('.ac-card.on[data-agent="claude"]').length).toBe(1);
+    expect(card.querySelector('.st-status')?.textContent?.trim()).toBe('Đang dùng');
+    const out = [...card.querySelectorAll<HTMLButtonElement>('.ac-actions .btn')].find((b) => b.textContent?.trim() === 'Đăng xuất')!;
+    out.click();
+    await settle(); await settle();
+    fixture.detectChanges();
+    const after = [...root.querySelectorAll('.ac-card[data-agent="claude"]')].find((c) => c.querySelector('.ac-card-name b')?.textContent === card.querySelector('.ac-card-name b')?.textContent)!;
+    expect(after.querySelector('.st-status')?.getAttribute('data-state')).toBe('out');
+    expect(after.querySelector('.ac-w-note')?.textContent).toContain('Đăng nhập để xem hạn mức');
   });
 });
 

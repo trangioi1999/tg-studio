@@ -111,6 +111,37 @@ pub async fn account_info(store: tauri::State<'_, Store>, id: String) -> Result<
     }
 }
 
+/// Signs one account's CLI out (`claude auth logout`, `codex logout`) in its own config dir.
+/// Only for a plan login: an API key or gateway account has nothing to sign out of.
+#[tauri::command]
+pub async fn sign_out(store: tauri::State<'_, Store>, id: String) -> Result<(), AppError> {
+    let (agent, dir, account) = account_of(&store, &id)?;
+    if account.as_ref().is_some_and(|a| a.kind != super::AccountKind::Subscription) {
+        return Err(app_err!("accounts.signOutUnsupported", "Tài khoản này không đăng nhập bằng gói, không có gì để đăng xuất."));
+    }
+    let (program, args): (&str, &[&str]) = match agent {
+        AgentKind::Claude => ("claude", &["auth", "logout"]),
+        AgentKind::Codex => ("codex", &["logout"]),
+        _ => return Err(app_err!("accounts.loginUnsupported", "{agent} chưa đăng nhập được từ app.", agent = agent.display_name())),
+    };
+    let Some(bin) = crate::system::env::which(program) else {
+        return Err(app_err!("accounts.signOutFailed", "Không đăng xuất được: {detail}", detail = format!("không thấy {program}")));
+    };
+    let env = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
+    let mut cmd = crate::system::env::command(bin);
+    cmd.args(args).env("PATH", crate::system::env::login_path()).current_dir(quiet_dir())
+        .stdin(std::process::Stdio::null()).kill_on_drop(true);
+    apply(&mut cmd, &env);
+    let out = tokio::time::timeout(std::time::Duration::from_secs(20), cmd.output()).await
+        .map_err(|_| app_err!("accounts.signOutFailed", "Không đăng xuất được: {detail}", detail = "quá 20 giây"))?
+        .map_err(|e| app_err!("accounts.signOutFailed", "Không đăng xuất được: {detail}", detail = e))?;
+    if !out.status.success() {
+        let detail = String::from_utf8_lossy(&out.stderr).trim().chars().take(300).collect::<String>();
+        return Err(app_err!("accounts.signOutFailed", "Không đăng xuất được: {detail}", detail = detail));
+    }
+    Ok(())
+}
+
 /// The plan limits of one account. Claude: `/usage` (local, no tokens) at most once a
 /// minute per account; Codex: its own `sessions/`. None for a gateway or API key.
 #[tauri::command]

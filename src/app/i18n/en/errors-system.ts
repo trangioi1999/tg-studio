@@ -6,6 +6,8 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.accounts.inUse': 'Account {name} is in use by an agent. Stop that agent, then delete it.',
   'err.accounts.infoFailed': 'Could not read the account details: {detail}',
   'err.accounts.loginFailed': 'Sign-in failed: {detail}',
+  'err.accounts.signOutFailed': 'Could not sign out: {detail}',
+  'err.accounts.signOutUnsupported': 'This account does not use a plan login, so there is nothing to sign out of.',
   'err.accounts.loginUnsupported': '{agent} cannot be signed in from the app yet.',
   'err.accounts.invalidName': 'An account name needs 1 to 40 characters.',
   'err.accounts.keychainFailed': 'Could not use the keychain: {detail}',

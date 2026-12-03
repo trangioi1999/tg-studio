@@ -674,6 +674,7 @@ export class MockBackend extends AgentBackend {
       c0ffee00c0ffee00c0ffee00c0ffee01: { loggedIn: true, email: 'an.nguyen@congty.vn', plan: 'max_5x', method: 'claude.ai' },
       c0ffee00c0ffee00c0ffee00c0ffee03: { loggedIn: true, email: 'an.ng@gmail.com', plan: 'plus', method: 'chatgpt' },
     };
+    if (this.signedOut.has(id)) return { loggedIn: false, email: null, plan: null, method: null };
     const since = this.loginStarted.get(id);
     if (!samples[id] && since && Date.now() - since > 6000) return { loggedIn: true, email: 'an.dev@studio.example', plan: 'max_5x', method: 'claude.ai' };
     return samples[id] ?? { loggedIn: false, email: null, plan: null, method: null };
@@ -681,6 +682,12 @@ export class MockBackend extends AgentBackend {
 
   /** A new account "signs in" a few seconds after its login opens, so the flow can be walked. */
   private readonly loginStarted = new Map<string, number>();
+  private readonly signedOut = new Set<string>();
+
+  async signOut(id: string): Promise<void> {
+    if (this.accounts.accounts.some((a) => a.id === id && a.kind !== 'subscription')) throw appError('accounts.signOutUnsupported', 'Tài khoản này không đăng nhập bằng gói, không có gì để đăng xuất.');
+    this.signedOut.add(id);
+  }
 
   async accountUsage(id: string): Promise<LimitWindow[] | null> {
     const at = (h: number) => Date.now() + h * 3_600_000;
@@ -692,6 +699,7 @@ export class MockBackend extends AgentBackend {
   async startLogin(id: string, cols: number, rows: number): Promise<TerminalInfo> {
     const info = await this.terminalOpen(`login:${id}`, '/tmp', cols, rows);
     this.loginStarted.set(id, Date.now());
+    this.signedOut.delete(id);
     setTimeout(() => this.outputHandlers.forEach((h) => h(info.id, 'Mở trình duyệt để đăng nhập…\r\n')), 300);
     return info;
   }

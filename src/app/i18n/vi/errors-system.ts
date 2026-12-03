@@ -4,6 +4,8 @@ export const errorsSystem = {
   'err.accounts.inUse': 'Tài khoản {name} đang được một agent dùng. Dừng agent đó rồi xoá lại.',
   'err.accounts.infoFailed': 'Không đọc được thông tin tài khoản: {detail}',
   'err.accounts.loginFailed': 'Đăng nhập không thành công: {detail}',
+  'err.accounts.signOutFailed': 'Không đăng xuất được: {detail}',
+  'err.accounts.signOutUnsupported': 'Tài khoản này không đăng nhập bằng gói, không có gì để đăng xuất.',
   'err.accounts.loginUnsupported': '{agent} chưa đăng nhập được từ app.',
   'err.accounts.invalidName': 'Tên tài khoản cần từ 1 đến 40 ký tự.',
   'err.accounts.keychainFailed': 'Không dùng được Keychain: {detail}',
