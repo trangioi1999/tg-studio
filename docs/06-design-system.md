@@ -188,6 +188,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Trên đầu cuộc trò chuyện: nhãn CAPS `Pipeline · one draft · steps run in order`, rồi một thẻ cho mỗi bước (bo 14, đệm 12, cao bằng nhau, mũi tên `→` giữa các thẻ): `STEP N` mono + pill trạng thái (Done / Running / Waiting / Failed), logo 24 + tên bước 15 px, mô tả cho bước có sẵn (Plan, Build, Review), dòng mono `thời gian · chi phí`, `thời gian · running` hoặc `starts after step N`. Bước đang chạy nền `--run-tint`, viền `--run-line`; bước chưa tới nền `--surface-panel`; bước đang xem có vòng `--accent-soft`. Bấm thẻ mở run của bước.
 - Lệch board, giữ hành vi thật: không có màn Pipeline riêng; khung "live output", thẻ "Hand-off between steps", thẻ "Draft" và "Add a step" không có (log của bước nằm trong chat và khung Log, bản nháp ở tab Thay đổi, bước sửa ở ô chat); không có nút "Pause after this step" (Dừng ở composer dừng bước đang chạy); bước người dùng tự đặt tên không có mô tả.
 
+### 6.9 Cửa sổ agent con (board `AgentWindow`)
+
+- Modal rộng tối đa 1040, bo 18, nền `--bg` trên scrim. Đầu: logo 30, cột tiêu đề (`Codex · sub-agent of Claude` 15 px đậm, dòng phụ 12.5 px `việc · draft of “việc của cha”` khi con làm trong bản nháp), pill trạng thái kèm thời gian khi đang chạy, rồi nút chữ `Pin to log`, `Stop` (chữ `--fail`) và `Esc ✕`. Thân: terminal tối (`tg-terminal-scope`, cả hai theme) bên trái, cột 240 px viền trái với nhãn CAPS Task, Files (chữ trạng thái A/M/D màu, tên, `+N`), Usage (mono `in · out · $ · ctx %`), When done.
+- Lệch board, giữ hành vi thật: vẫn giữ danh sách agent của cuộc trò chuyện bên trái (↑↓ đổi agent) và ô nhắn riêng ở đáy cho agent nhận tin (board không có hai phần này); When done chỉ hiện cho agent con (gộp về bản nháp của cha, hoặc đã nằm trong thư mục khi cha làm thẳng); Usage ẩn khi chưa có số; bấm một tệp mở tab Thay đổi của run đó.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

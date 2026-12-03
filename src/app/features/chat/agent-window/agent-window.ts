@@ -7,7 +7,8 @@ import { costOf } from '../../../services/usage/pricing';
 import { WorkspaceService } from '../../../services/workspace.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { Mascot } from '../../../shared/ui/mascot';
-import { fmtUsd } from '../../../shared/utils/format';
+import { fmtTokens, fmtUsd } from '../../../shared/utils/format';
+import { FileDiff } from '../../../core/protocol';
 import { errorText } from '../../../shared/utils/errors';
 import { mascotPose } from '../dock/dock-mascot';
 import { AgentTerminal, TURN_LABEL, canMessage, clock, runEnd, taskOf } from '../conversation/agent-terminal';
@@ -15,11 +16,10 @@ import { turnStatus } from '../conversation/turn-status';
 import { logSections } from '../../workbench/log-sections';
 import { t } from '../../../i18n/translate';
 
-type Tab = 'live' | 'changes' | 'task';
-
 /**
- * "Mở to": one agent of the conversation over the chat. Left, every agent of the conversation
- * (children under their parent, ↑↓ to switch); right, its full terminal, changes and task.
+ * "Mở to" (board `AgentWindow`): one agent of the conversation over the chat. Left, every agent of
+ * the conversation (children under their parent, ↑↓ to switch); then its full terminal, and beside
+ * it the task, files, usage and what happens when it ends.
  */
 @Component({
   selector: 'tg-agent-window',
@@ -47,42 +47,36 @@ type Tab = 'live' | 'changes' | 'task';
         </aside>
         <section class="aw-main">
           <header class="aw-head">
-            <tg-agent-avatar [agent]="r.agent" [size]="20" />
-            <strong>{{ meta[r.agent].name }}</strong>
-            <span class="ellipsis aw-task" [title]="task()">{{ task() }}@if (parentName(); as p) {<span class="dim">{{ t('conversation.awChildOf', { name: p }) }}</span>}</span>
-            <span class="pill" [attr.data-status]="stateOf(r)">{{ labelOf(r) }}</span>
-            <span class="mono dim aw-meta">{{ elapsed() }}@if (cost() !== null) { @if (elapsed()) { · }{{ usd(cost()) }} }@if (r.context?.percent != null) { @if (elapsed() || cost() !== null) { · }ctx {{ r.context!.percent }}% }</span>
-            <button class="aw-icon" (click)="ui.pinLog(r.id)" [attr.aria-label]="t('conversation.awPin')" [title]="t('conversation.awPin')">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M3 14h18"/></svg>
-            </button>
-            @if (r.status === 'running' && !subagent(r)) {
-              <button class="aw-icon aw-stop" (click)="runs.stop(r.id)" [attr.aria-label]="t('conversation.awStop', { name: meta[r.agent].name })" [title]="t('common.stop')">
-                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg>
-              </button>
-            }
-            <button class="aw-icon" (click)="ui.closeAgentWindow()" [attr.aria-label]="t('conversation.awClose')" [title]="t('conversation.awCloseKey')">
-              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M18 6 6 18M6 6l12 12"/></svg>
-            </button>
+            <tg-agent-avatar [agent]="r.agent" [size]="30" />
+            <span class="aw-title">
+              <b class="ellipsis">@if (parentName(); as p) {{{ t('conversation.awSubOf', { name: short(r.agent), parent: p }) }}} @else {{{ meta[r.agent].name }}}</b>
+              <span class="ellipsis aw-task" [title]="subtitle()">{{ subtitle() }}</span>
+            </span>
+            <span class="pill" [attr.data-status]="stateOf(r)">@if (r.status === 'running') {<span class="pill-dot" aria-hidden="true"></span>}{{ labelOf(r) }}@if (r.status === 'running' && elapsed()) { {{ elapsed() }}}</span>
+            <span class="aw-actions">
+              <button class="btn aw-btn" (click)="ui.pinLog(r.id)" [title]="t('conversation.awPin')">{{ t('conversation.awPinShort') }}</button>
+              @if (r.status === 'running' && !subagent(r)) {
+                <button class="btn aw-btn aw-stop" (click)="runs.stop(r.id)" [attr.aria-label]="t('conversation.awStop', { name: meta[r.agent].name })">{{ t('common.stop') }}</button>
+              }
+              <button class="btn aw-btn" (click)="ui.closeAgentWindow()" [attr.aria-label]="t('conversation.awClose')" [title]="t('conversation.awCloseKey')">Esc ✕</button>
+            </span>
           </header>
-          <div class="aw-tabs" role="tablist" [attr.aria-label]="t('conversation.awTabs')">
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'live'" [attr.aria-selected]="tab() === 'live'" (click)="tab.set('live')">{{ t('conversation.awLive') }}</button>
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'changes'" [attr.aria-selected]="tab() === 'changes'" (click)="tab.set('changes')">{{ t('conversation.awChanges', { n: files().length }) }}</button>
-            <button role="tab" class="aw-tab" [class.active]="tab() === 'task'" [attr.aria-selected]="tab() === 'task'" (click)="tab.set('task')">{{ t('conversation.awTask') }}</button>
-          </div>
-          <div class="aw-body" role="tabpanel">
-            @switch (tab()) {
-              @case ('live') { <tg-agent-terminal [run]="r" [compact]="false" [bare]="true" /> }
-              @case ('changes') {
+          <div class="aw-split">
+            <div class="aw-body tg-terminal-scope"><tg-agent-terminal [run]="r" [compact]="false" [bare]="true" /></div>
+            <aside class="aw-facts" [attr.aria-label]="t('conversation.awFacts')">
+              <div class="aw-fact"><span class="st-lbl">{{ t('conversation.awTask') }}</span><p class="aw-prompt">{{ r.prompt }}</p></div>
+              <div class="aw-fact"><span class="st-lbl">{{ t('conversation.awFiles') }}</span>
                 <div class="aw-files">
                   @for (f of files(); track f.path) {
-                    <button class="aw-file mono" (click)="openChanges(r.id)"><span class="aw-fst" [attr.data-st]="f.status">{{ f.status }}</span> {{ f.path }}</button>
+                    <button class="aw-file" (click)="openChanges(r.id)">@let st = f.status.charAt(0).toUpperCase();<span class="aw-fst mono" [attr.data-st]="st" [title]="f.status">{{ st }}</span><span class="ellipsis grow">{{ f.path }}</span><span class="aw-add mono">+{{ added(f) }}</span></button>
                   } @empty {
                     <p class="dim">{{ r.task ? t('conversation.awNoEditsYet') : t('conversation.awNoEdits') }}</p>
                   }
                 </div>
-              }
-              @case ('task') { <pre class="aw-prompt">{{ r.prompt }}</pre> }
-            }
+              </div>
+              @if (usage(); as u) { <div class="aw-fact"><span class="st-lbl">{{ t('conversation.awUsage') }}</span><span class="mono aw-usage">{{ u }}</span></div> }
+              @if (whenDone(); as w) { <div class="aw-fact"><span class="st-lbl">{{ t('conversation.awWhenDone') }}</span><p class="aw-done">{{ w }}</p></div> }
+            </aside>
           </div>
           @if (dm()) {
             <div class="aw-foot">
@@ -110,7 +104,6 @@ export class AgentWindow {
   protected readonly t = t;
   protected readonly subagent = isSubagent;
   protected readonly taskOf = taskOf;
-  protected readonly tab = signal<Tab>('live');
   protected readonly sendError = signal<string | null>(null);
   private readonly dialog = viewChild<ElementRef<HTMLElement>>('dialog');
   private readonly box = viewChild<ElementRef<HTMLInputElement>>('box');
@@ -124,10 +117,17 @@ export class AgentWindow {
     logSections(this.runs.runs(), this.run()?.thread).map((s) => ({ run: s.run, nested: s.role !== 'main' })),
   );
   protected readonly task = computed(() => taskOf(this.run()?.prompt ?? ''));
+  /** Board `AgentWindow`: "<task> · draft of “<parent's task>”" for a child working in a draft. */
+  protected readonly subtitle = computed(() => {
+    const r = this.run();
+    const parent = r?.parent ? this.runs.runs().find((p) => p.id === r.parent) : null;
+    if (!r || !parent || r.place === 'direct' || isSubagent(r)) return this.task();
+    return `${this.task()} · ${t('conversation.awDraftOf', { task: taskOf(parent.prompt) })}`;
+  });
   protected readonly parentName = computed(() => {
     const id = this.run()?.parent;
     const parent = id ? this.runs.runs().find((r) => r.id === id) : null;
-    return parent ? AGENT_META[parent.agent].name : null;
+    return parent ? this.short(parent.agent) : null;
   });
   protected readonly files = computed(() => {
     const id = this.run()?.id;
@@ -145,6 +145,24 @@ export class AgentWindow {
     const r = this.run();
     return r ? clock(runEnd(r, r.status === 'running' ? this.runs.now() : 0) - turnStart(r)) : '';
   });
+  /** "18.2k in · 3.1k out · $0.05 · ctx 12%" (board `AgentWindow`'s Usage). */
+  protected readonly usage = computed(() => {
+    const r = this.run();
+    if (!r) return null;
+    const parts: string[] = [];
+    if (r.usage) parts.push(`${fmtTokens(r.usage.inputTokens + r.usage.cachedInputTokens)} in`, `${fmtTokens(r.usage.outputTokens)} out`);
+    const usd = this.cost();
+    if (usd != null) parts.push(fmtUsd(usd));
+    if (r.context?.percent != null) parts.push(`ctx ${r.context.percent}%`);
+    return parts.length ? parts.join(' · ') : null;
+  });
+  /** What happens to a child agent's edits when it ends: merged into the parent's draft, or already in its folder. */
+  protected readonly whenDone = computed(() => {
+    const r = this.run();
+    const parent = this.parentName();
+    if (!r || !parent || isSubagent(r)) return null;
+    return r.place === 'direct' ? t('conversation.awDoneDirect', { name: parent }) : t('conversation.awDoneMerge', { name: parent });
+  });
   protected readonly pose = computed(() => {
     const r = this.run();
     return r ? mascotPose(r, { now: this.runs.now(), lastEvent: this.runs.lastEvent()[r.id] }).pose : 'idle';
@@ -156,7 +174,7 @@ export class AgentWindow {
       if (this.ui.agentWindow() && !this.run()) untracked(() => this.ui.closeAgentWindow());
     });
     // Opened, or another run picked: its changes are read fresh, the draft is dropped and the keys
-    // keep working on its row. A new open (even on the same run) starts on Trực tiếp.
+    // keep working on its row.
     let seen: { opens: number; id: string | null } = { opens: -1, id: null };
     effect(() => {
       const opens = this.ui.agentWindowOpens();
@@ -168,7 +186,6 @@ export class AgentWindow {
       }
       seen = { opens, id };
       untracked(() => {
-        if (fresh) this.tab.set('live');
         this.sendError.set(null);
         const box = this.box()?.nativeElement;
         if (box) box.value = '';
@@ -231,6 +248,15 @@ export class AgentWindow {
     if (dialog.contains(document.activeElement) && document.activeElement?.closest('input, textarea')) return;
     const row = [...dialog.querySelectorAll<HTMLElement>('.aw-row')].find((b) => b.dataset['id'] === id);
     (row ?? dialog).focus();
+  }
+
+  /** Board `AgentWindow`: "Codex", not "Codex CLI". */
+  protected short(agent: Run['agent']): string {
+    return AGENT_META[agent].name.replace(/ (Code|CLI)$/, '');
+  }
+
+  protected added(f: FileDiff): number {
+    return f.hunks.reduce((n, h) => n + h.added, 0);
   }
 
   protected openChanges(runId: string): void {

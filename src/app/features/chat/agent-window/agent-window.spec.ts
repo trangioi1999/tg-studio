@@ -116,7 +116,7 @@ describe('Agent window', () => {
     runs.selectedId.set(null);
     ui.openAgentWindow('c');
     render();
-    el.querySelector<HTMLButtonElement>('[aria-label="Ghim xuống khung dưới"]')!.click();
+    el.querySelector<HTMLButtonElement>('[title="Ghim xuống khung dưới"]')!.click();
     render();
     expect(ui.agentWindow()).toBeNull();
     expect(ui.logRun()).toBe('c');
@@ -130,23 +130,32 @@ describe('Agent window', () => {
     const ws = TestBed.inject(WorkspaceService);
     ui.openAgentWindow('c');
     render();
-    ws.diffs.set({ c: [{ path: 'src/a.ts', status: 'modified', binary: false, patchHeader: '', hunks: [] }] });
+    ws.diffs.set({ c: [{ path: 'src/a.ts', status: 'modified', binary: false, patchHeader: '', hunks: [{ added: 4 } as never] }] });
     render();
-    const tabs = [...el.querySelectorAll<HTMLButtonElement>('[role="tab"]')];
-    expect(tabs.map((t) => t.textContent!.trim())).toEqual(['Trực tiếp', 'Thay đổi · 1', 'Việc được giao']);
-    tabs[2].click();
-    render();
+    // Board `AgentWindow`: the terminal, and beside it the task and the files, no tabs.
+    expect(el.querySelector('[role="tab"]')).toBeNull();
+    expect(el.querySelector('tg-agent-terminal')).toBeTruthy();
     expect(el.querySelector('.aw-prompt')!.textContent).toContain('chi tiết dài');
-    tabs[1].click();
-    render();
     const file = [...el.querySelectorAll<HTMLButtonElement>('.aw-file')];
     expect(file.map((f) => f.textContent)).toEqual([expect.stringContaining('src/a.ts')]);
+    expect(file[0].querySelector('.aw-fst')!.textContent).toBe('M');
+    expect(file[0].querySelector('.aw-add')!.textContent).toBe('+4');
     file[0].click();
     // The review shows in the side panel's Thay đổi tab, on the child's run.
     expect(ui.panelTab()).toBe('changes');
     expect(TestBed.inject(RunsService).selectedId()).toBe('c');
     expect(ui.sideOpen()).toBe(true);
     expect(ui.agentWindow()).toBeNull();
+  });
+
+  it('names the parent, its draft, the usage and what happens when the child ends', async () => {
+    const { ui, el, render } = await setup([parent, { ...child, place: 'draft', usage: { inputTokens: 18000, cachedInputTokens: 200, outputTokens: 3100 } as Run['usage'] }]);
+    ui.openAgentWindow('c');
+    render();
+    expect(el.querySelector('.aw-title b')!.textContent).toBe('Codex · việc con của Claude');
+    expect(el.querySelector('.aw-task')!.textContent).toBe('Review thay đổi · bản nháp của “Đổi nhãn”');
+    expect(el.querySelector('.aw-usage')!.textContent).toContain('18.2k in · 3.1k out');
+    expect(el.querySelector('.aw-done')!.textContent).toContain('bản nháp của Claude');
   });
 
   it('messages an agent that takes one, Enter focuses the box', async () => {
@@ -180,11 +189,7 @@ describe('Agent window', () => {
       render();
       expect(ui.agentWindow()).toBe('c');
     }
-    el.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2].click();
-    render();
     key(el.querySelector('.aw-prompt')!, 'ArrowDown');
-    el.querySelectorAll<HTMLButtonElement>('[role="tab"]')[1].click();
-    render();
     key(el.querySelector('.aw-files')!, 'ArrowDown');
     render();
     expect(ui.agentWindow()).toBe('c');
@@ -244,11 +249,9 @@ describe('Agent window', () => {
     expect(el.querySelector('.aw-err')).toBeNull();
   });
 
-  it('starts on Trực tiếp when closed and reopened on the same run in one tick', async () => {
+  it('shows the terminal again when closed and reopened on the same run in one tick', async () => {
     const { ui, el, render } = await setup();
     ui.openAgentWindow('c');
-    render();
-    el.querySelectorAll<HTMLButtonElement>('[role="tab"]')[2].click();
     render();
     ui.closeAgentWindow();
     ui.openAgentWindow('c');
@@ -276,7 +279,7 @@ it('ẩn thời lượng ngắn, giữ mèo và tin nhắn chữ thường trong
   const { ui, el, render } = await setup([runOf({ parent: null, status: 'idle', startedAt: 1000, endedAt: 1500, lines: [{ tone: 'text', text: '**Xong** `a.ts`' }] })]);
   ui.openAgentWindow('c');
   render();
-  expect(el.querySelector('.aw-meta')!.textContent).not.toContain('0:00');
+  expect(el.querySelector('.aw-head')!.textContent).not.toContain('0:00');
   expect(el.querySelector('.aw-cat')).toBeTruthy();
   expect(el.querySelector('.at-text')!.textContent).toBe('Xong a.ts');
 });
