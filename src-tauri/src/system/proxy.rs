@@ -33,12 +33,34 @@ pub struct ProxySettings {
     /// `HTTPS_PROXY`/`HTTP_PROXY`/`ALL_PROXY` in the app's environment. Set by `get_proxy`.
     #[serde(default)]
     pub system_supported: bool,
+    /// The saved proxy (`ProxyEntry::id`) Manual mode uses; its password is that entry's.
+    #[serde(default)]
+    pub active: Option<String>,
+}
+
+/// One saved proxy (Cài đặt › Proxy). Mạng picks one; its password stays in the keychain.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ProxyEntry {
+    #[serde(default)]
+    pub id: String,
+    pub name: String,
+    pub url: String,
+    #[serde(default)]
+    pub username: String,
+    #[serde(default)]
+    pub no_proxy: String,
+    #[serde(default)]
+    pub has_password: bool,
+    /// The last check: None until tested.
+    #[serde(default)]
+    pub tested: Option<bool>,
 }
 
 fn all_agents() -> Vec<AgentKind> { AgentKind::ALL.to_vec() }
 
 impl Default for ProxySettings {
-    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false, system_supported: false } }
+    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false, system_supported: false, active: None } }
 }
 
 /// The proxy variables for the processes of one spawn.
@@ -132,6 +154,45 @@ const KEY: &str = "proxy";
 const SECRET_ACCOUNT: &str = "proxy";
 const SECRET_KEY: &str = "password";
 
+const LIST_KEY: &str = "proxies";
+/// The proxy saved before the list existed keeps its keychain item under this id.
+const LEGACY_ID: &str = "default";
+
+/// The keychain item of one entry's password.
+fn secret_key(id: &str) -> String { if id == LEGACY_ID { SECRET_KEY.to_string() } else { format!("{SECRET_KEY}:{id}") } }
+
+/// The saved proxies. The one proxy of older versions becomes the first entry.
+pub fn load_list(store: &Store) -> Vec<ProxyEntry> {
+    let saved: Option<Vec<ProxyEntry>> = store.setting(LIST_KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok());
+    if let Some(list) = saved { return list; }
+    let old = load(store);
+    if old.url.trim().is_empty() { return vec![]; }
+    vec![ProxyEntry { id: LEGACY_ID.into(), name: host_of(&old.url), url: old.url, username: old.username, no_proxy: old.no_proxy, has_password: old.has_password, tested: None }]
+}
+
+/// "proxy.corp.local" from "http://user@proxy.corp.local:3128".
+pub fn host_of(url: &str) -> String {
+    let rest = url.split_once("://").map_or(url, |(_, r)| r);
+    let rest = rest.rsplit_once('@').map_or(rest, |(_, r)| r);
+    rest.split([':', '/']).next().unwrap_or(rest).to_string()
+}
+
+fn save_list(store: &Store, list: &[ProxyEntry]) -> Result<(), AppError> {
+    let raw = serde_json::to_string(list).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
+    store.set_setting(LIST_KEY, &raw).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))
+}
+
+fn save_settings(store: &Store, settings: &ProxySettings) -> Result<(), AppError> {
+    let raw = serde_json::to_string(settings).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
+    store.set_setting(KEY, &raw).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))
+}
+
+/// The settings that send every agent through `entry`.
+fn settings_for(entry: &ProxyEntry, system_supported: bool) -> ProxySettings {
+    ProxySettings { mode: ProxyMode::Manual, url: entry.url.clone(), username: entry.username.clone(), no_proxy: entry.no_proxy.clone(),
+        agents: all_agents(), has_password: entry.has_password, system_supported, active: Some(entry.id.clone()) }
+}
+
 pub fn load(store: &Store) -> ProxySettings {
     store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
 }
@@ -162,7 +223,8 @@ fn system_supported() -> bool {
 pub fn current(store: &Store) -> ProxyEnv {
     let settings = load(store);
     if settings.mode == ProxyMode::Off { return ProxyEnv::off(); }
-    let password = if settings.has_password { crate::accounts::secrets::get(SECRET_ACCOUNT, SECRET_KEY).ok().flatten() } else { None };
+    let key = settings.active.as_deref().map_or_else(|| SECRET_KEY.to_string(), secret_key);
+    let password = if settings.has_password { crate::accounts::secrets::get(SECRET_ACCOUNT, &key).ok().flatten() } else { None };
     let system = if settings.mode == ProxyMode::System { system_proxy() } else { None };
     build(&settings, password.as_deref(), system).unwrap_or_default()
 }
@@ -203,6 +265,83 @@ pub fn save_proxy(store: tauri::State<'_, Store>, settings: ProxySettings, passw
     let raw = serde_json::to_string(&settings).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
     store.set_setting(KEY, &raw).map_err(|e| app_err!("proxy.saveFailed", "Không lưu được proxy: {detail}", detail = e))?;
     Ok(ProxySettings { system_supported: system_supported(), ..settings })
+}
+
+#[tauri::command(async)]
+pub fn list_proxies(store: tauri::State<'_, Store>) -> Vec<ProxyEntry> { load_list(&store) }
+
+/// Adds or changes a saved proxy. `password`: `Some("")` removes it, `None` keeps it.
+/// Changing the proxy in use changes what new processes get.
+#[tauri::command(async)]
+pub fn save_proxy_entry(store: tauri::State<'_, Store>, entry: ProxyEntry, password: Option<String>) -> Result<Vec<ProxyEntry>, AppError> {
+    save_entry(&store, entry, password)
+}
+
+fn save_entry(store: &Store, entry: ProxyEntry, password: Option<String>) -> Result<Vec<ProxyEntry>, AppError> {
+    let mut entry = entry;
+    with_credentials(&entry.url, "", None)?;
+    if entry.name.trim().is_empty() { entry.name = host_of(&entry.url); }
+    let mut list = load_list(store);
+    let old = list.iter().position(|e| !entry.id.is_empty() && e.id == entry.id);
+    if old.is_none() { entry.id = uuid::Uuid::new_v4().simple().to_string(); }
+    let previous = old.map(|i| list[i].clone());
+    match password.as_deref() {
+        Some("") => { crate::accounts::secrets::delete(SECRET_ACCOUNT, &secret_key(&entry.id)); entry.has_password = false; }
+        Some(p) => { crate::accounts::secrets::set(SECRET_ACCOUNT, &secret_key(&entry.id), p)?; entry.has_password = true; }
+        None => entry.has_password = previous.as_ref().is_some_and(|p| p.has_password),
+    }
+    if previous.as_ref().is_some_and(|p| p.url != entry.url || p.username != entry.username || password.is_some()) { entry.tested = None; }
+    match old { Some(i) => list[i] = entry.clone(), None => list.push(entry.clone()) }
+    save_list(store, &list)?;
+    let settings = load(store);
+    if settings.mode == ProxyMode::Manual && settings.active.as_deref() == Some(entry.id.as_str()) {
+        save_settings(store, &settings_for(&entry, settings.system_supported))?;
+    }
+    Ok(list)
+}
+
+/// Removes a saved proxy; agents go direct if it was the one in use.
+#[tauri::command(async)]
+pub fn delete_proxy_entry(store: tauri::State<'_, Store>, id: String) -> Result<Vec<ProxyEntry>, AppError> {
+    let mut list = load_list(&store);
+    list.retain(|e| e.id != id);
+    save_list(&store, &list)?;
+    crate::accounts::secrets::delete(SECRET_ACCOUNT, &secret_key(&id));
+    let settings = load(&store);
+    if settings.active.as_deref() == Some(id.as_str()) {
+        save_settings(&store, &ProxySettings { mode: ProxyMode::Off, active: None, url: String::new(), username: String::new(), has_password: false, ..settings })?;
+    }
+    Ok(list)
+}
+
+/// Sends every agent through a saved proxy, or straight out with `None`.
+#[tauri::command(async)]
+pub fn use_proxy(store: tauri::State<'_, Store>, id: Option<String>) -> Result<ProxySettings, AppError> {
+    let supported = system_supported();
+    let settings = match id {
+        None => ProxySettings { mode: ProxyMode::Off, ..load(&store) },
+        Some(id) => {
+            let entry = load_list(&store).into_iter().find(|e| e.id == id).ok_or_else(|| app_err!("proxy.notFound", "Không tìm thấy proxy."))?;
+            settings_for(&entry, supported)
+        }
+    };
+    save_settings(&store, &settings)?;
+    Ok(ProxySettings { system_supported: supported, ..settings })
+}
+
+/// Reaches api.anthropic.com through one saved proxy and keeps the result on the entry.
+#[tauri::command]
+pub async fn test_proxy_entry(store: tauri::State<'_, Store>, id: String) -> Result<ConnTest, AppError> {
+    let entry = load_list(&store).into_iter().find(|e| e.id == id).ok_or_else(|| app_err!("proxy.notFound", "Không tìm thấy proxy."))?;
+    let password = if entry.has_password { crate::accounts::secrets::get(SECRET_ACCOUNT, &secret_key(&entry.id))? } else { None };
+    let env = build(&settings_for(&entry, false), password.as_deref(), None)?.for_agent(AgentKind::Claude);
+    let result = curl("https://api.anthropic.com/v1/models", &[], &env).await;
+    let ok = matches!(&result, Ok((status, _, _)) if *status != 407 && *status < 500);
+    let mut list = load_list(&store);
+    if let Some(e) = list.iter_mut().find(|e| e.id == id) { e.tested = Some(ok); }
+    let _ = save_list(&store, &list);
+    let (status, ms, _) = result?;
+    Ok(ConnTest { ok, status, ms })
 }
 
 /// One request with `curl`, headers in a private config file (never on the command line).
@@ -314,6 +453,32 @@ mod tests {
 
     fn manual(url: &str) -> ProxySettings { ProxySettings { mode: ProxyMode::Manual, url: url.into(), ..Default::default() } }
     fn var<'a>(env: &'a [(String, String)], key: &str) -> Option<&'a str> { env.iter().find(|(k, _)| k == key).map(|(_, v)| v.as_str()) }
+
+    #[test]
+    fn saved_proxies_keep_their_own_password_and_follow_the_one_in_use() {
+        let store = Store::open_in_memory().unwrap();
+        save_settings(&store, &manual("http://old.example:3128")).unwrap();
+        let list = load_list(&store);
+        assert_eq!((list[0].id.as_str(), list[0].name.as_str()), (LEGACY_ID, "old.example"), "proxy cũ thành mục đầu");
+        let e = ProxyEntry { id: String::new(), name: String::new(), url: "socks5://127.0.0.1:1080".into(), username: "an".into(), no_proxy: String::new(), has_password: false, tested: None };
+        let list = save_entry(&store, e, Some("pw".into())).unwrap();
+        let added = list.last().unwrap().clone();
+        assert!(added.has_password && !added.id.is_empty() && added.name == "127.0.0.1");
+        assert_eq!(crate::accounts::secrets::get(SECRET_ACCOUNT, &secret_key(&added.id)).unwrap().as_deref(), Some("pw"));
+        save_settings(&store, &settings_for(&added, false)).unwrap();
+        let env = current(&store).for_agent(AgentKind::Codex);
+        assert_eq!(var(&env, "ALL_PROXY"), Some("socks5://an:pw@127.0.0.1:1080"));
+        let moved = ProxyEntry { url: "socks5://127.0.0.1:1081".into(), ..added.clone() };
+        save_entry(&store, moved, None).unwrap();
+        assert_eq!(load(&store).url, "socks5://127.0.0.1:1081", "sửa mục đang dùng thì đổi luôn");
+        assert!(save_entry(&store, ProxyEntry { url: "proxy:1".into(), ..added }, None).is_err());
+    }
+
+    #[test]
+    fn host_is_read_from_proxy_url() {
+        assert_eq!(host_of("http://gioi@proxy.corp.local:3128"), "proxy.corp.local");
+        assert_eq!(host_of("socks5://127.0.0.1:1080/"), "127.0.0.1");
+    }
 
     #[test]
     fn proxy_env_keeps_localhost_direct() {

@@ -20,6 +20,7 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.agents.adapterSpawnFailed': 'Could not run {program}: {detail}',
   'err.agents.probeFailed': '{detail}',
   'err.agents.probeTimeout': '{agent} did not answer in time.',
+  'err.proxy.notFound': 'Proxy not found.',
   'err.proxy.gatewayFailed': 'The gateway answered {status}.',
   'err.proxy.gatewayNotJson': 'The gateway answered, but not with a JSON list of models. Check the gateway address.',
   'err.proxy.invalidUrl': 'Invalid proxy address: {url}',

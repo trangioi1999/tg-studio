@@ -78,7 +78,7 @@ describe('Settings sections', () => {
     const root = fixture.nativeElement as HTMLElement;
     expect(root.querySelector('.st-page h1')?.textContent).toBe('Cài đặt');
     const tabs = [...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim());
-    expect(tabs).toEqual(['Agent', 'Tài khoản', 'Kết nối', 'Mạng', 'Ngân sách và giá', 'Chung', 'Chẩn đoán', 'Giới thiệu']);
+    expect(tabs).toEqual(['Agent', 'Tài khoản', 'Proxy', 'Kết nối', 'Mạng', 'Ngân sách và giá', 'Chung', 'Chẩn đoán', 'Giới thiệu']);
     expect(root.querySelector('[role="tablist"]')?.getAttribute('aria-orientation')).toBe('horizontal');
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Agent');
   });
@@ -126,7 +126,7 @@ describe('Settings sections', () => {
     const { root, fixture } = await open('about');
     setLang('en'); fixture.detectChanges();
     expect(root.querySelector('.st-page h1')?.textContent).toBe('Settings');
-    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Agents', 'Accounts', 'Connections', 'Network', 'Budget & pricing', 'General', 'Diagnostics', 'About']);
+    expect([...root.querySelectorAll('[role="tab"]')].map((t) => t.textContent?.trim())).toEqual(['Agents', 'Accounts', 'Proxies', 'Connections', 'Network', 'Budget & pricing', 'General', 'Diagnostics', 'About']);
     TestBed.inject(UiService).openSettings('diagnostics'); fixture.detectChanges();
     expect(root.querySelector('.set-diag')?.textContent).toContain('Diagnostics bundle');
     TestBed.inject(UiService).openSettings('agents'); fixture.detectChanges();

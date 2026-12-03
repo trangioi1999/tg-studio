@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -125,6 +125,13 @@ export abstract class AgentBackend {
   abstract getProxy(): Promise<ProxySettings>;
   /** `password`: undefined keeps the saved one, '' removes it. */
   abstract saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings>;
+  abstract listProxies(): Promise<ProxyEntry[]>;
+  /** `password`: '' removes it, undefined keeps it. An empty id adds a new entry. */
+  abstract saveProxyEntry(entry: ProxyEntry, password?: string): Promise<ProxyEntry[]>;
+  abstract deleteProxyEntry(id: string): Promise<ProxyEntry[]>;
+  /** Every agent through a saved proxy, or direct with null. */
+  abstract useProxy(id: string | null): Promise<ProxySettings>;
+  abstract testProxyEntry(id: string): Promise<ConnTest>;
   abstract testConnection(agent: AgentId, account?: string | null): Promise<ConnTest>;
   abstract gatewayModels(url: string, key?: string | null, account?: string | null): Promise<GatewayModel[]>;
   /** The newest published version; needs the network. */
@@ -349,6 +356,11 @@ export class TauriBackend extends AgentBackend {
   setIdleLimit(minutes: number) { return invoke<number>('set_idle_limit', { minutes }); }
   getProxy() { return invoke<ProxySettings>('get_proxy'); }
   saveProxy(settings: ProxySettings, password?: string) { return invoke<ProxySettings>('save_proxy', { settings, password: password ?? null }); }
+  listProxies() { return invoke<ProxyEntry[]>('list_proxies'); }
+  saveProxyEntry(entry: ProxyEntry, password?: string) { return invoke<ProxyEntry[]>('save_proxy_entry', { entry, password: password ?? null }); }
+  deleteProxyEntry(id: string) { return invoke<ProxyEntry[]>('delete_proxy_entry', { id }); }
+  useProxy(id: string | null) { return invoke<ProxySettings>('use_proxy', { id }); }
+  testProxyEntry(id: string) { return invoke<ConnTest>('test_proxy_entry', { id }); }
   testConnection(agent: AgentId, account: string | null = null) { return invoke<ConnTest>('test_connection', { agent, account }); }
   gatewayModels(url: string, key: string | null = null, account: string | null = null) { return invoke<GatewayModel[]>('gateway_models', { url, key, account }); }
   latestVersion() {

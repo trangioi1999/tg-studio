@@ -215,6 +215,8 @@ export class AccountDialog implements OnInit {
   readonly account = input<Account | null>(null);
   /** Straight to the sign-in of an existing account. */
   readonly loginOnly = input(false);
+  /** A new account of this kind skips the first step (Proxy › Thêm proxy › Gateway). */
+  readonly startKind = input<AccountKind | null>(null);
   readonly closed = output<void>();
 
   readonly kind = signal<AccountKind>('subscription');
@@ -300,7 +302,11 @@ export class AccountDialog implements OnInit {
     this.destroy.onDestroy(() => this.stopLogin());
     this.agentPick.set(this.agent());
     const a = this.account();
-    if (!a) return;
+    if (!a) {
+      const k = this.startKind();
+      if (k) { this.kind.set(k); this.step.set('connect'); }
+      return;
+    }
     this.kind.set(a.kind);
     this.name.set(a.name);
     this.ccOn.set(!!a.viaGateway?.enabled);

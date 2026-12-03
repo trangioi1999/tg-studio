@@ -495,6 +495,20 @@ export interface ProxySettings {
   hasPassword: boolean;
   /** System mode finds a proxy here: macOS reads its settings; elsewhere only HTTPS_PROXY/HTTP_PROXY/ALL_PROXY of the app. Set by the core. */
   systemSupported?: boolean;
+  /** The saved proxy (`ProxyEntry.id`) Manual mode uses. */
+  active?: string | null;
+}
+
+/** One saved proxy (Cài đặt › Proxy); Mạng picks one. Keep in sync with proxy.rs. */
+export interface ProxyEntry {
+  id: string;
+  name: string;
+  url: string;
+  username: string;
+  noProxy: string;
+  hasPassword: boolean;
+  /** The last check; null until tested. */
+  tested: boolean | null;
 }
 
 export interface ConnTest {

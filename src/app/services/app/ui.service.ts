@@ -9,9 +9,9 @@ export type PanelTab = 'agents' | 'changes' | 'files';
 /** The three views of the top bar (board TopBar): the conversation, the project's code, everything running. */
 export type View = 'chat' | 'code' | 'agents';
 /** The parts of Cài đặt: language, theme, the open project's hooks, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
-export type SettingsTab = 'agents' | 'accounts' | 'connections' | 'network' | 'budget' | 'general' | 'diagnostics' | 'about';
+export type SettingsTab = 'agents' | 'accounts' | 'proxies' | 'connections' | 'network' | 'budget' | 'general' | 'diagnostics' | 'about';
 /** Tab order of Cài đặt (board `Settings`): agent-facing first, app preferences after. */
-export const SETTINGS_ORDER: SettingsTab[] = ['agents', 'accounts', 'connections', 'network', 'budget', 'general', 'diagnostics', 'about'];
+export const SETTINGS_ORDER: SettingsTab[] = ['agents', 'accounts', 'proxies', 'connections', 'network', 'budget', 'general', 'diagnostics', 'about'];
 
 /** Below this width the sidebar folds to a rail on its own (spec §6). */
 export const NARROW_QUERY = '(max-width: 1199px)';

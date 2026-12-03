@@ -170,7 +170,8 @@ export class AccountsPanel {
   protected readonly all = computed<Card[]>(() => {
     const now = this.now();
     return ALL_AGENTS.flatMap((agent) => {
-      const list = ACCOUNT_AGENTS.includes(agent) ? this.accounts.of(agent) : [null];
+      // Gateways live in Cài đặt › Proxy (board SettingsProxies), not here.
+      const list = ACCOUNT_AGENTS.includes(agent) ? this.accounts.of(agent).filter((a) => a.kind !== 'gateway') : [null];
       return list.map((acc) => this.card(agent, acc, now));
     });
   });

@@ -5,6 +5,7 @@ export const settings: Record<keyof typeof vi, string> = {
   'settings.lead': 'Agents, accounts, network and diagnostics.',
   'settings.sections': 'Settings sections',
   'settings.tab.general': 'General',
+  'settings.tab.proxies': 'Proxies',
   'settings.tab.accounts': 'Accounts',
   'settings.tab.network': 'Network',
   'settings.leadGeneral': 'Language, theme, backdrop, motion and shortcuts',

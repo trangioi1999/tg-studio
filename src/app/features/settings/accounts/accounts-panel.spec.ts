@@ -40,7 +40,7 @@ describe('AccountsPanel', () => {
 
   it('shows one card per login, filters by agent and switches on "Dùng cho"', async () => {
     const { fixture, root } = await open();
-    expect(names(root, 'claude')).toEqual(['Mặc định', 'Công việc', 'tg-gateway']);
+    expect(names(root, 'claude')).toEqual(['Mặc định', 'Công việc']); // the gateway is in Proxy
     expect(root.querySelectorAll('.ac-card[data-agent="gemini"]').length).toBe(1);
     const chips = [...root.querySelectorAll<HTMLButtonElement>('.ac-filter')];
     expect(chips[0].textContent).toContain('Tất cả');

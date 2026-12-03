@@ -18,6 +18,7 @@ export const errorsSystem = {
   'err.agents.adapterSpawnFailed': 'Không chạy được {program}: {detail}',
   'err.agents.probeFailed': '{detail}',
   'err.agents.probeTimeout': '{agent} không trả lời kịp.',
+  'err.proxy.notFound': 'Không tìm thấy proxy.',
   'err.proxy.gatewayFailed': 'Gateway trả mã {status}.',
   'err.proxy.gatewayNotJson': 'Gateway trả lời nhưng không phải JSON danh sách model. Kiểm tra lại địa chỉ gateway.',
   'err.proxy.invalidUrl': 'Địa chỉ proxy không hợp lệ: {url}',

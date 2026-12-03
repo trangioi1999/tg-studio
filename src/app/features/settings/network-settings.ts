@@ -1,189 +1,151 @@
-import { Component, computed, inject, signal } from '@angular/core';
+import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
-import { AgentId, ProxyMode, ProxySettings } from '../../core/protocol';
-import { I18nKey, t } from '../../i18n/translate';
+import { AgentId } from '../../core/protocol';
+import { t } from '../../i18n/translate';
 import { AGENT_META } from '../../services/agents/agent-meta';
+import { ProxiesService, Route } from '../../services/app/proxies.service';
+import { UiService } from '../../services/app/ui.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { errorText } from '../../shared/utils/errors';
-import { IS_MAC } from '../../shared/utils/keys';
+import { withUser } from './proxies/proxy-list';
 
-const AGENTS: AgentId[] = ['claude', 'codex', 'kiro', 'gemini'];
-const URL_OK = /^(https?|socks5h?):\/\/\S+$/i;
+const AGENTS: AgentId[] = ['claude', 'codex', 'gemini', 'kiro'];
 
-interface Result { ok: boolean; status: number; ms: number; error?: string }
+interface Check { ok: boolean; status: number; ms: number; error?: string }
 
-/** Cài đặt › Mạng: an optional proxy for the agents (design A). Off by default. */
+/**
+ * Cài đặt › Mạng (board `SettingsNetwork`): Direct, or one route set up in Proxy. A gateway
+ * changes Claude only; an HTTP/SOCKS proxy applies to every agent and MCP server.
+ */
 @Component({
   selector: 'tg-network-settings',
   imports: [AgentAvatar],
   template: `
-    <section class="st-group">
-      <h3>{{ t('network.proxy') }}</h3>
-      <div class="st-box">
-        <div class="nw-modes" role="radiogroup" [attr.aria-label]="t('network.proxy')">
-          @for (m of modes(); track m.id) {
-            <button type="button" class="st-choice" role="radio" [attr.aria-checked]="draft().mode === m.id" (click)="patch({ mode: m.id })">
-              <span class="st-radio"></span>
-              <span><strong>{{ t(m.label) }}</strong><small>{{ t(m.lead) }}</small></span>
-              <span></span>
-            </button>
-          }
+    <p class="ac-lead">{{ t('network.boardLeadBefore') }}<button type="button" class="link px-link" (click)="ui.openSettings('proxies')">{{ t('settings.tab.proxies') }}</button>{{ t('network.boardLeadAfter') }}</p>
+    <div class="nw-grid">
+      <div class="nw-col" role="radiogroup" [attr.aria-label]="t('network.connection')">
+        <div class="nw-opt" role="radio" tabindex="0" [attr.aria-checked]="!current()" (click)="pick(null)" (keydown.enter)="pick(null)" (keydown.space)="$event.preventDefault(); pick(null)">
+          <span class="nw-radio" aria-hidden="true"></span>
+          <span class="nw-opt-text"><span class="nw-opt-title"><b>{{ t('network.direct') }}</b><span class="nw-tag">{{ t('network.default') }}</span></span><span>{{ t('network.directLead') }}</span></span>
         </div>
-        @if (draft().mode === 'manual') {
-          <div class="nw-fields">
-            <label class="st-field"><span>{{ t('network.url') }}</span>
-              <input id="nw-url" class="st-input mono" [class.bad]="urlBad()" [value]="draft().url" placeholder="http://proxy.example:3128" (input)="patch({ url: $any($event.target).value })" />
-              @if (urlBad()) { <span class="err" role="alert">{{ t('network.urlBad') }}</span> }
-            </label>
-            <div class="nw-two">
-              <label class="st-field"><span>{{ t('network.user') }}</span><input id="nw-user" class="st-input" autocomplete="off" [value]="draft().username" (input)="patch({ username: $any($event.target).value })" /></label>
-              <label class="st-field"><span>{{ t('network.password') }}</span><input id="nw-pass" class="st-input" type="password" autocomplete="off" [placeholder]="draft().hasPassword ? t('network.passwordSaved') : ''" (input)="setPassword($any($event.target).value)" /></label>
-            </div>
-            <label class="st-field"><span>{{ t('network.noProxy') }}</span>
-              <input id="nw-no" class="st-input mono" [value]="draft().noProxy" placeholder="*.corp.example, 10.0.0.0/8" (input)="patch({ noProxy: $any($event.target).value })" />
-              <span class="hint">{{ t('network.noProxyHint') }}</span>
-            </label>
+        <div class="nw-opt nw-via" [attr.aria-checked]="!!current()">
+          <div class="nw-via-head" role="radio" tabindex="0" [attr.aria-checked]="!!current()" (click)="pickFirst()" (keydown.enter)="pickFirst()" (keydown.space)="$event.preventDefault(); pickFirst()">
+            <span class="nw-radio" aria-hidden="true"></span>
+            <span class="nw-opt-text"><b>{{ t('network.via') }}</b><span>{{ t('network.viaLead') }}</span></span>
           </div>
-        }
-      </div>
-    </section>
-
-    @if (draft().mode !== 'off') {
-      <section class="st-group">
-        <h3>{{ t('network.appliesTo') }}</h3>
-        <div class="st-box nw-chips">
-          @for (a of agents; track a) {
-            <button type="button" class="nw-chip" [attr.aria-pressed]="draft().agents.includes(a)" (click)="toggle(a)"><tg-agent-avatar [agent]="a" [size]="16" />{{ meta[a].name }}</button>
-          }
+          <div class="nw-routes">
+            @for (r of rows(); track r.route.id) {
+              <button type="button" class="nw-route" role="radio" [attr.aria-checked]="current()?.id === r.route.id" (click)="pick(r.route)">
+                <span class="nw-radio sm" aria-hidden="true"></span>
+                <span class="nw-route-text"><b>{{ r.name }}</b><span class="mono">{{ r.url }}</span></span>
+                <span class="nw-kind">{{ r.kind }}</span>
+              </button>
+            } @empty {
+              <span class="nw-none">{{ t('network.noRoutes') }}</span>
+            }
+            <button type="button" class="link nw-manage" (click)="ui.openSettings('proxies')">{{ t('network.manage') }}</button>
+          </div>
         </div>
-      </section>
-    }
+        @if (error(); as e) { <p class="ac-error" role="alert">{{ e }}</p> }
+      </div>
 
-    @if (saved().mode !== 'off') {
-      <section class="st-group">
-        <h3>{{ t('network.results') }}<span class="spacer"></span>
-          @if (checkedAt()) { <span class="dim nw-when">{{ t('network.checkedNoTokens') }}</span> }
-          <button type="button" class="btn ghost sm" [disabled]="checking()" (click)="check()">{{ checking() ? t('network.checking') : t('network.check') }}</button>
-        </h3>
-        <div class="st-box nw-results">
-          @for (a of checkedAgents(); track a) {
-            <div class="st-row lead">
-              <tg-agent-avatar class="st-logo" [agent]="a" [size]="24" />
-              <div class="st-row-text"><h4>{{ meta[a].name }}</h4>@if (results()[a]; as r) { @if (!r.ok) { <p>{{ hint(r) }}</p> } }</div>
-              @if (results()[a]; as r) {
-                @if (r.ok) { <span class="st-status ok mono">{{ t('network.ok', { ms: r.ms }) }}</span> }
-                @else if (r.status === 407) { <button type="button" class="btn sm" (click)="focusLogin()">{{ t('network.fixLogin') }}</button> }
-                @else { <span class="st-status fail">{{ r.status ? t('network.status', { status: r.status }) : t('network.noAnswer') }}</span> }
-              } @else { <span class="st-status">{{ checking() ? t('network.checking') : t('network.notChecked') }}</span> }
+      <div class="nw-col">
+        <div class="nw-card nw-tests">
+          <b>{{ current() ? t('network.testThrough', { name: currentName() }) : t('network.testDirect') }}</b>
+          @for (a of agents; track a) {
+            <div class="nw-test">
+              <tg-agent-avatar [agent]="a" [size]="18" />
+              <span class="nw-test-name"><span>{{ short(a) }}</span> <span class="mono">{{ hostFor(a) }}</span></span>
+              <span class="mono nw-test-res" [attr.data-tone]="tone(a)">{{ result(a) }}</span>
             </div>
           }
+          <button type="button" class="btn" [disabled]="checking()" (click)="check()">{{ checking() ? t('network.checking') : t('network.testAgain') }}</button>
         </div>
-      </section>
-    }
-
-    @if (dirty()) {
-      <div class="nw-unsaved" role="status">
-        <span class="st-status wait">{{ t('network.unsaved') }}</span>
-        @if (error(); as e) { <span class="nw-error">{{ e }}</span> }
-        <span class="spacer"></span>
-        <button type="button" class="btn ghost sm" (click)="reset()">{{ t('network.discard') }}</button>
-        <button type="button" class="btn primary sm" [disabled]="busy() || urlBad()" (click)="save()">{{ t('network.saveCheck') }}</button>
+        <div class="nw-card nw-applies">
+          <b>{{ t('network.appliesTo') }}</b>
+          <span>{{ t('network.appliesLead') }}</span>
+          <span>{{ t('network.quickHint') }}</span>
+        </div>
       </div>
-    }
+    </div>
   `,
 })
-export class NetworkSettings {
+export class NetworkSettings implements OnInit {
   protected readonly t = t;
-  protected readonly meta = AGENT_META;
   protected readonly agents = AGENTS;
+  protected readonly ui = inject(UiService);
+  protected readonly proxies = inject(ProxiesService);
   private readonly backend = inject(AgentBackend);
-  /** Only macOS has a system proxy setting the core reads; elsewhere it reads the variables. */
-  protected readonly isMac = signal(IS_MAC);
-  protected readonly modes = computed<{ id: ProxyMode; label: I18nKey; lead: I18nKey }[]>(() => [
-    { id: 'off', label: 'network.off', lead: 'network.offLead' },
-    { id: 'system', label: 'network.system', lead: this.isMac() ? 'network.systemLead' : 'network.systemLeadEnv' },
-    { id: 'manual', label: 'network.manual', lead: 'network.manualLead' },
-  ]);
-  private readonly empty: ProxySettings = { mode: 'off', url: '', username: '', noProxy: '', agents: [...AGENTS], hasPassword: false };
-  protected readonly saved = signal<ProxySettings>(this.empty);
-  protected readonly draft = signal<ProxySettings>(this.empty);
-  /** Typed this time; undefined keeps the saved one. */
-  protected readonly password = signal<string | undefined>(undefined);
-  protected readonly busy = signal(false);
   protected readonly checking = signal(false);
-  protected readonly checkedAt = signal<number | null>(null);
+  protected readonly results = signal<Partial<Record<AgentId, Check>>>({});
   protected readonly error = signal<string | null>(null);
-  protected readonly results = signal<Partial<Record<AgentId, Result>>>({});
-  protected readonly dirty = computed(() => this.password() !== undefined || JSON.stringify(this.draft()) !== JSON.stringify(this.saved()));
-  protected readonly urlBad = computed(() => this.draft().mode === 'manual' && !!this.draft().url.trim() && !URL_OK.test(this.draft().url.trim()));
-  protected readonly checkedAgents = computed(() => AGENTS.filter((a) => this.saved().agents.includes(a)));
+  protected readonly current = this.proxies.current;
 
-  constructor() {
-    this.backend.getProxy().then((p) => { this.saved.set(p); this.draft.set(p); }).catch(() => {});
+  protected readonly rows = computed(() => this.proxies.routes().map((route) => route.kind === 'gateway'
+    ? { route, name: route.account.name, url: route.account.items.find((i) => i.key === 'ANTHROPIC_BASE_URL')?.value ?? '', kind: t('network.kindGateway') }
+    : { route, name: route.entry.name, url: withUser(route.entry.url, route.entry.username), kind: /^socks/i.test(route.entry.url) ? t('network.kindSocks') : t('network.kindHttp') }));
+  protected readonly currentName = computed(() => {
+    const c = this.current();
+    return !c ? '' : c.kind === 'gateway' ? c.account.name : c.entry.name;
+  });
+
+  async ngOnInit(): Promise<void> {
+    try { await this.proxies.load(); } catch (e) { this.error.set(errorText(e)); }
+    void this.check();
   }
 
-  protected patch(change: Partial<ProxySettings>): void {
-    this.draft.update((d) => ({ ...d, ...change }));
+  protected short(a: AgentId): string { return AGENT_META[a].name.replace(/ (Code|CLI)$/, ''); }
+
+  /** Whether this agent's requests go through the route in use. */
+  private routed(a: AgentId): boolean {
+    const c = this.current();
+    return !!c && (c.kind === 'proxy' || a === 'claude');
+  }
+
+  protected hostFor(a: AgentId): string {
+    const c = this.current();
+    if (!c || !this.routed(a)) return t('network.directHost');
+    const url = c.kind === 'gateway' ? c.account.items.find((i) => i.key === 'ANTHROPIC_BASE_URL')?.value ?? '' : c.entry.url;
+    try { return new URL(url).host; } catch { return url; }
+  }
+
+  protected result(a: AgentId): string {
+    if (this.current() && !this.routed(a)) return t('network.notRouted');
+    const r = this.results()[a];
+    if (!r) return this.checking() ? '…' : '—';
+    if (r.ok) return `✓ ${t('network.ms', { ms: r.ms })}`;
+    return r.status ? `✕ ${r.status}` : `✕ ${t('network.noAnswerShort')}`;
+  }
+
+  protected tone(a: AgentId): 'ok' | 'fail' | 'muted' {
+    if (this.current() && !this.routed(a)) return 'muted';
+    const r = this.results()[a];
+    return !r ? 'muted' : r.ok ? 'ok' : 'fail';
+  }
+
+  protected async pick(route: Route | null): Promise<void> {
+    if ((this.current()?.id ?? null) === (route?.id ?? null)) return;
     this.error.set(null);
+    try { await this.proxies.use(route); } catch (e) { this.error.set(errorText(e)); return; }
+    await this.check();
   }
 
-  protected setPassword(value: string): void {
-    this.password.set(value || undefined);
+  protected pickFirst(): void {
+    if (this.current()) return;
+    const first = this.proxies.routes()[0];
+    if (first) void this.pick(first);
+    else this.ui.openSettings('proxies');
   }
 
-  protected toggle(a: AgentId): void {
-    const agents = this.draft().agents;
-    this.patch({ agents: agents.includes(a) ? agents.filter((x) => x !== a) : [...agents, a] });
-  }
-
-  protected reset(): void {
-    this.draft.set(this.saved());
-    this.password.set(undefined);
-    this.error.set(null);
-  }
-
-  /** Saves, then checks every agent it applies to: one action, as the user thinks of it. */
-  async save(): Promise<void> {
-    this.busy.set(true);
-    this.error.set(null);
-    try {
-      const saved = await this.backend.saveProxy({ ...this.draft(), url: this.draft().url.trim() }, this.password());
-      this.saved.set(saved);
-      this.draft.set(saved);
-      this.password.set(undefined);
-    } catch (e) {
-      this.error.set(errorText(e));
-      return;
-    } finally {
-      this.busy.set(false);
-    }
-    if (this.saved().mode !== 'off') {
-      queueMicrotask(() => document.querySelector('.nw-results')?.scrollIntoView({ block: 'nearest', behavior: 'smooth' }));
-      await this.check();
-    }
-  }
-
+  /** One request per routed agent, no prompt and no tokens. */
   async check(): Promise<void> {
     this.checking.set(true);
     this.results.set({});
-    await Promise.all(this.checkedAgents().map(async (a) => {
-      let r: Result;
+    await Promise.all(AGENTS.filter((a) => !this.current() || this.routed(a)).map(async (a) => {
+      let r: Check;
       try { r = await this.backend.testConnection(a); } catch (e) { r = { ok: false, status: 0, ms: 0, error: errorText(e) }; }
       this.results.update((all) => ({ ...all, [a]: r }));
     }));
     this.checking.set(false);
-    this.checkedAt.set(Date.now());
-  }
-
-  /** What to do about a failed check, in words. */
-  protected hint(r: Result): string {
-    if (r.status === 407) return t('network.hint407');
-    if (r.error) return r.error;
-    return r.status ? t('network.hintStatus') : t('network.hintNone');
-  }
-
-  protected focusLogin(): void {
-    if (this.draft().mode !== 'manual') this.patch({ mode: 'manual' });
-    queueMicrotask(() => document.getElementById('nw-user')?.focus());
   }
 }

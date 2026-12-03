@@ -3,6 +3,7 @@ export const settings = {
   'settings.lead': 'Agent, tài khoản, mạng và chẩn đoán.',
   'settings.sections': 'Mục cài đặt',
   'settings.tab.general': 'Chung',
+  'settings.tab.proxies': 'Proxy',
   'settings.tab.accounts': 'Tài khoản',
   'settings.tab.network': 'Mạng',
   'settings.leadGeneral': 'Ngôn ngữ, giao diện, ảnh nền, chuyển động và phím tắt',

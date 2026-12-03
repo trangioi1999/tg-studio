@@ -1,9 +1,12 @@
 import { TestBed } from '@angular/core/testing';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
+import { AccountsService } from '../../services/agents/accounts.service';
 import { NetworkSettings } from './network-settings';
+import { ProxyList } from './proxies/proxy-list';
+import { ProxyDialog } from './proxies/proxy-dialog';
 
-const settle = () => new Promise((r) => setTimeout(r, 0));
+const settle = async () => { for (let i = 0; i < 4; i++) await new Promise((r) => setTimeout(r, 0)); };
 
 describe('NetworkSettings', () => {
   let backend: MockBackend;
@@ -20,72 +23,78 @@ describe('NetworkSettings', () => {
     fixture.detectChanges();
     return { fixture, el: fixture.nativeElement as HTMLElement };
   }
-  const press = (el: HTMLElement, text: string) => [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === text)!.click();
+  const route = (el: HTMLElement, text: string) => [...el.querySelectorAll<HTMLButtonElement>('.nw-route')].find((b) => b.textContent?.includes(text))!;
 
-  const pick = (el: HTMLElement, text: string) => [...el.querySelectorAll<HTMLButtonElement>('[role="radio"]')].find((b) => b.textContent?.includes(text))!.click();
-  const type = (el: HTMLElement, sel: string, value: string) => { const i = el.querySelector(sel) as HTMLInputElement; i.value = value; i.dispatchEvent(new Event('input')); };
-
-  it('says where the system proxy comes from on each platform', async () => {
-    const { fixture, el } = await setup();
-    const lead = () => [...el.querySelectorAll('[role="radio"]')].find((b) => b.textContent?.includes('Theo hệ thống'))!.querySelector('small')!.textContent;
-    (fixture.componentInstance as unknown as { isMac: { set(v: boolean): void } }).isMac.set(true);
-    fixture.detectChanges();
-    expect(lead()).toBe('Đọc proxy trong Cài đặt Mạng của macOS');
-    (fixture.componentInstance as unknown as { isMac: { set(v: boolean): void } }).isMac.set(false);
-    fixture.detectChanges();
-    expect(lead()).toContain('HTTPS_PROXY');
-  });
-
-  it('is off by default, with no address fields and nothing to save', async () => {
+  it('starts direct and lists gateways before proxies', async () => {
     const { el } = await setup();
-    expect(el.querySelector('[role="radio"][aria-checked="true"]')?.textContent).toContain('Không dùng');
-    expect(el.querySelector('#nw-url')).toBeNull();
-    expect(el.querySelector('.nw-unsaved')).toBeNull();
+    expect(el.querySelector('.nw-opt[aria-checked="true"]')?.textContent).toContain('Trực tiếp');
+    expect([...el.querySelectorAll('.nw-route b')].map((b) => b.textContent)).toEqual(['tg-gateway', 'Office proxy', 'Home SOCKS']);
+    expect(el.querySelector('.nw-tests b')?.textContent).toBe('Kiểm tra kết nối');
   });
 
-  it('shows the form only for a manual proxy, and flags an address without a scheme', async () => {
+  it('a proxy routes every agent and a gateway only Claude, never both', async () => {
     const { fixture, el } = await setup();
-    pick(el, 'Thủ công');
-    fixture.detectChanges();
-    type(el, '#nw-url', 'proxy.example:3128');
-    fixture.detectChanges();
-    expect(el.querySelector('#nw-url')?.classList).toContain('bad');
-    expect(el.querySelector('.nw-unsaved')?.textContent).toContain('Có thay đổi chưa lưu');
-    const save = [...el.querySelectorAll<HTMLButtonElement>('button')].find((b) => b.textContent?.trim() === 'Lưu và kiểm tra')!;
-    expect(save.disabled).toBe(true);
-    press(el, 'Bỏ thay đổi');
-    fixture.detectChanges();
-    expect(el.querySelector('#nw-url')).toBeNull();
-    expect(el.querySelector('.nw-unsaved')).toBeNull();
-  });
-
-  it('saves a manual proxy with the password apart', async () => {
-    const { fixture, el } = await setup();
-    pick(el, 'Thủ công');
-    fixture.detectChanges();
-    type(el, '#nw-url', 'http://proxy.example:3128');
-    type(el, '#nw-user', 'an');
-    type(el, '#nw-pass', 'p@ss');
-    fixture.detectChanges();
-    const save = vi.spyOn(backend, 'saveProxy');
-    press(el, 'Lưu và kiểm tra');
+    const use = vi.spyOn(backend, 'useProxy');
+    route(el, 'Office proxy').click();
     await settle();
-    expect(save).toHaveBeenCalledWith(expect.objectContaining({ mode: 'manual', url: 'http://proxy.example:3128', username: 'an' }), 'p@ss');
-    expect(JSON.stringify(save.mock.calls[0][0])).not.toContain('p@ss');
+    fixture.detectChanges();
+    expect(use).toHaveBeenLastCalledWith('office');
+    expect(route(el, 'Office proxy').getAttribute('aria-checked')).toBe('true');
+    expect(el.querySelector('.nw-tests b')?.textContent).toBe('Kiểm tra qua Office proxy');
+    expect(el.querySelectorAll('.nw-test-res[data-tone="muted"]').length).toBe(0);
+
+    route(el, 'tg-gateway').click();
+    await settle();
+    fixture.detectChanges();
+    expect(use).toHaveBeenLastCalledWith(null);
+    expect(TestBed.inject(AccountsService).active('claude')).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
+    const results = [...el.querySelectorAll('.nw-test')].map((r) => r.textContent);
+    expect(results.filter((r) => r?.includes('không đi qua')).length).toBe(3);
+
+    (el.querySelector('.nw-opt') as HTMLElement).click();
+    await settle();
+    fixture.detectChanges();
+    expect(TestBed.inject(AccountsService).active('claude')).toBe('default');
+    expect(el.querySelector('.nw-opt')?.getAttribute('aria-checked')).toBe('true');
+  });
+});
+
+describe('ProxyList', () => {
+  let backend: MockBackend;
+  beforeEach(() => {
+    backend = new MockBackend();
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
+  });
+  afterEach(() => TestBed.resetTestingModule());
+
+  it('shows gateways and proxies as cards with their state and address', async () => {
+    const fixture = TestBed.createComponent(ProxyList);
+    fixture.detectChanges();
+    await settle();
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const cards = [...el.querySelectorAll('.px-card')];
+    expect(cards.map((c) => c.querySelector('.px-head b')?.textContent)).toEqual(['tg-gateway', 'Office proxy', 'Home SOCKS']);
+    const office = cards[1];
+    expect(office.querySelector('.st-status')?.getAttribute('data-state')).toBe('ok');
+    expect(office.textContent).toContain('http://an@proxy.corp.local:3128');
+    expect(office.textContent).toContain('mật khẩu trong Keychain');
+    expect(cards[2].querySelector('.st-status')?.getAttribute('data-state')).toBe('untested');
+    [...cards[2].querySelectorAll<HTMLButtonElement>('.btn')].find((b) => b.textContent?.trim() === 'Kiểm tra')!.click();
+    await settle();
+    fixture.detectChanges();
+    expect(el.querySelectorAll('.px-card')[2].querySelector('.st-status')?.getAttribute('data-state')).toBe('fail');
   });
 
-  it('checks each agent right after saving, with a fix for a 407', async () => {
-    const { fixture, el } = await setup();
-    pick(el, 'Thủ công');
+  it('adds an HTTP proxy through the dialog', async () => {
+    const fixture = TestBed.createComponent(ProxyDialog);
     fixture.detectChanges();
-    type(el, '#nw-url', 'http://p:1');
-    fixture.detectChanges();
-    press(el, 'Lưu và kiểm tra');
-    await settle(); await settle(); await settle();
-    fixture.detectChanges();
-    const text = el.querySelector('.nw-results')?.textContent ?? '';
-    expect(text).toContain('182 ms');
-    expect(text).toContain('407');
-    expect([...el.querySelectorAll('.nw-results button')].map((b) => b.textContent?.trim())).toContain('Sửa đăng nhập');
+    const dialog = fixture.componentInstance;
+    dialog.step.set('form');
+    dialog.url.set('http://p.example:8080');
+    dialog.password.set('pw');
+    await dialog.save();
+    const list = await backend.listProxies();
+    expect(list.at(-1)).toMatchObject({ name: 'p.example', url: 'http://p.example:8080', hasPassword: true, tested: null });
   });
 });

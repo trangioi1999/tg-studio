@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -717,6 +717,42 @@ export class MockBackend extends AgentBackend {
     return (this.idleMinutes = minutes);
   }
   async getProxy(): Promise<ProxySettings> { return structuredClone(this.proxy); }
+
+  private proxies: ProxyEntry[] = [
+    { id: 'office', name: 'Office proxy', url: 'http://proxy.corp.local:3128', username: 'an', noProxy: '', hasPassword: true, tested: true },
+    { id: 'home', name: 'Home SOCKS', url: 'socks5://127.0.0.1:1080', username: '', noProxy: '', hasPassword: false, tested: null },
+  ];
+
+  async listProxies(): Promise<ProxyEntry[]> { return structuredClone(this.proxies); }
+
+  async saveProxyEntry(entry: ProxyEntry, password?: string): Promise<ProxyEntry[]> {
+    if (!/^(https?|socks5h?):\/\/\S+$/i.test(entry.url.trim())) throw appError('proxy.invalidUrl', 'Địa chỉ proxy không hợp lệ: {url}', { url: entry.url });
+    const old = this.proxies.find((p) => p.id === entry.id);
+    const next: ProxyEntry = { ...entry, id: old ? entry.id : `p${Date.now()}`, name: entry.name.trim() || new URL(entry.url).hostname,
+      hasPassword: password === undefined ? !!old?.hasPassword : password !== '', tested: old && old.url === entry.url && password === undefined ? old.tested : null };
+    this.proxies = old ? this.proxies.map((p) => (p.id === next.id ? next : p)) : [...this.proxies, next];
+    if (this.proxy.active === next.id) this.proxy = { ...this.proxy, url: next.url, username: next.username, noProxy: next.noProxy, hasPassword: next.hasPassword };
+    return structuredClone(this.proxies);
+  }
+
+  async deleteProxyEntry(id: string): Promise<ProxyEntry[]> {
+    this.proxies = this.proxies.filter((p) => p.id !== id);
+    if (this.proxy.active === id) this.proxy = { ...this.proxy, mode: 'off', active: null, url: '' };
+    return structuredClone(this.proxies);
+  }
+
+  async useProxy(id: string | null): Promise<ProxySettings> {
+    const e = id ? this.proxies.find((p) => p.id === id) : null;
+    if (id && !e) throw appError('proxy.notFound', 'Không tìm thấy proxy.');
+    this.proxy = e ? { ...this.proxy, mode: 'manual', active: e.id, url: e.url, username: e.username, noProxy: e.noProxy, hasPassword: e.hasPassword, agents: ['claude', 'codex', 'gemini', 'kiro'] } : { ...this.proxy, mode: 'off' };
+    return structuredClone(this.proxy);
+  }
+
+  async testProxyEntry(id: string): Promise<ConnTest> {
+    const ok = !id.startsWith('home');
+    this.proxies = this.proxies.map((p) => (p.id === id ? { ...p, tested: ok } : p));
+    return ok ? { ok, status: 401, ms: 182 } : { ok, status: 407, ms: 64 };
+  }
 
   async saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings> {
     if (settings.mode === 'manual' && !/^(https?|socks5h?):\/\/\S+$/i.test(settings.url.trim())) throw appError('proxy.invalidUrl', 'Địa chỉ proxy không hợp lệ: {url}', { url: settings.url });

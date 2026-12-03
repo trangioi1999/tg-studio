@@ -159,9 +159,9 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 
 ### Nhiều tài khoản, gateway và proxy
 
-- **Tài khoản** (**Cài đặt → Tài khoản**): Claude Code và Codex có nhiều tài khoản cùng đăng nhập sẵn. "Mặc định" là cấu hình bạn đang dùng ngoài terminal. Thêm tài khoản: chọn **Gói** (app mở lệnh đăng nhập của agent, bạn đăng nhập trong trình duyệt), **API key**, hoặc **Gateway** (Claude). Bấm **Dùng** để đổi; phiên đang chạy giữ tài khoản cũ. Trong khung chat, ô chọn agent cũng có phần Tài khoản; đổi giữa cuộc trò chuyện thì app mở phiên mới kèm tóm tắt.
-- **Gateway**: nhập địa chỉ và khoá (app đọc `/v1/models` và cho chọn model theo đường đi: Kiro, Claude API, OpenRouter…), hoặc **Dán JSON** `settings.json`/khối `env`/tệp `.env`: app tách thành bảng, khoá và token tự vào Keychain, mục đổi cách chạy tiến trình hay quyền bị bỏ qua. **cc-gateway** là công tắc trên tài khoản Gói của Claude: vẫn đăng nhập claude.ai, request đi qua Worker của bạn.
-- **Proxy** (**Cài đặt → Mạng**): mặc định Không dùng. Theo hệ thống (macOS) hoặc Thủ công; chọn agent nào đi qua; **Kiểm tra kết nối** không gửi prompt, không tốn token.
+- **Tài khoản** (**Cài đặt → Tài khoản**): Claude Code và Codex có nhiều tài khoản cùng đăng nhập sẵn. "Mặc định" là cấu hình bạn đang dùng ngoài terminal. Mỗi lần đăng nhập là một thẻ (kể cả đăng nhập CLI của Gemini và Kiro) với hạn mức ngay trên thẻ; lọc theo agent bằng các chip phía trên. Thêm tài khoản: chọn **Gói** (app mở lệnh đăng nhập của agent, bạn đăng nhập trong trình duyệt) hoặc **API key**. Bấm **Dùng cho …** để đổi, **Đăng xuất** để đăng xuất CLI của tài khoản đó; phiên đang chạy giữ tài khoản cũ. Trong khung chat, ô chọn agent cũng có phần Tài khoản; đổi giữa cuộc trò chuyện thì app mở phiên mới kèm tóm tắt.
+- **Gateway** (**Cài đặt → Proxy → + Thêm proxy → Gateway**): nhập địa chỉ và khoá (app đọc `/v1/models` và cho chọn model theo đường đi: Kiro, Claude API, OpenRouter…), hoặc **Dán JSON** `settings.json`/khối `env`/tệp `.env`: app tách thành bảng, khoá và token tự vào Keychain, mục đổi cách chạy tiến trình hay quyền bị bỏ qua. **cc-gateway** là công tắc trên tài khoản Gói của Claude: vẫn đăng nhập claude.ai, request đi qua Worker của bạn.
+- **Proxy**: thêm proxy HTTP hoặc SOCKS ở **Cài đặt → Proxy** (mật khẩu vào Keychain), rồi chọn ở **Cài đặt → Mạng**: **Trực tiếp** (mặc định) hoặc **Qua một proxy**. Gateway chỉ đổi Claude; proxy HTTP/SOCKS áp cho mọi agent và MCP server. Thẻ kiểm tra không gửi prompt, không tốn token.
 
 ## 11. tg-bridge: các agent phối hợp
 

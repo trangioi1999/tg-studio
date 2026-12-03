@@ -2,6 +2,7 @@ import { ThemeService } from '../../services/app/theme.service';
 import { BackdropSettings } from './backdrop-settings';
 import { AccountsPanel } from './accounts/accounts-panel';
 import { NetworkSettings } from './network-settings';
+import { ProxyList } from './proxies/proxy-list';
 import { Component, inject, signal } from '@angular/core';
 import { AgentsPanel } from '../agents/agents-panel';
 import { Integrations } from '../connections/integrations';
@@ -23,7 +24,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
 /** Cài đặt: a page header with one row of tabs, one kind of row for every setting (design v2). */
 @Component({
   selector: 'tg-settings',
-  imports: [AccountsPanel, NetworkSettings, AgentsPanel, AgentAvatar, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
+  imports: [AccountsPanel, ProxyList, NetworkSettings, AgentsPanel, AgentAvatar, BackdropSettings, Integrations, PriceSettings, ResourceMeter],
   template: `
     <div class="st-shell">
       <div class="st-wrap">
@@ -81,6 +82,7 @@ interface TabDef { id: SettingsTab; label: I18nKey }
           }
           @case ('agents') { <tg-agents-panel /> }
           @case ('accounts') { <tg-accounts-panel /> }
+          @case ('proxies') { <tg-proxy-list /> }
           @case ('network') { <tg-network-settings /> }
           @case ('connections') { <tg-integrations /> }
           @case ('budget') { <div id="set-prices"><tg-price-settings /></div> }
@@ -187,6 +189,7 @@ export class Settings {
     { id: 'general', label: 'settings.tab.general' },
     { id: 'agents', label: 'settings.tab.agents' },
     { id: 'accounts', label: 'settings.tab.accounts' },
+    { id: 'proxies', label: 'settings.tab.proxies' },
     { id: 'connections', label: 'settings.tab.connections' },
     { id: 'network', label: 'settings.tab.network' },
     { id: 'budget', label: 'settings.tab.budget' },
