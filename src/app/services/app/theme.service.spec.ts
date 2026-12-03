@@ -12,12 +12,12 @@ describe('ThemeService', () => {
   const start = () => { const service = TestBed.inject(ThemeService); TestBed.tick(); return service; };
   it('applies the defaults', () => {
     start();
-    expect(document.documentElement.dataset).toMatchObject({ theme: 'kiln', accent: 'ember', motion: 'full' });
+    expect(document.documentElement.dataset).toMatchObject({ theme: 'bisque', accent: 'amber', motion: 'full' });
   });
-  it('persists and applies light mode', () => {
-    const service = start(); service.mode.set('light'); TestBed.tick();
-    expect(document.documentElement.dataset['theme']).toBe('bisque');
-    expect(localStorage.getItem('tg.theme')).toBe('light');
+  it('persists and applies dark mode', () => {
+    const service = start(); service.mode.set('dark'); TestBed.tick();
+    expect(document.documentElement.dataset['theme']).toBe('kiln');
+    expect(localStorage.getItem('tg.theme')).toBe('dark');
   });
   it('persists accent and motion', () => {
     const service = start(); service.accent.set('tide'); service.motion.set('off'); TestBed.tick();
@@ -28,7 +28,7 @@ describe('ThemeService', () => {
   it('falls back from invalid stored values', () => {
     for (const key of ['theme', 'accent', 'motion']) localStorage.setItem(`tg.${key}`, 'purple');
     const service = start();
-    expect([service.mode(), service.accent(), service.motion()]).toEqual(['dark', 'ember', 'full']);
+    expect([service.mode(), service.accent(), service.motion()]).toEqual(['light', 'amber', 'full']);
   });
   it('restores valid preferences', () => {
     localStorage.setItem('tg.theme', 'light'); localStorage.setItem('tg.accent', 'plum'); localStorage.setItem('tg.motion', 'light');

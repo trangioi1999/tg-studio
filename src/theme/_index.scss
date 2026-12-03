@@ -1,0 +1,19 @@
+// TG Studio theme entry: everything colour/scale lives under src/theme/.
+//   _palette.scss  colours per theme (edit here)
+//   _build.scss    map → custom properties + derived tokens
+//   _tokens.scss   type, space, radius, motion
+//   _motion.scss   reduced-motion rules
+@use 'palette';
+@use 'build';
+@forward 'tokens';
+@forward 'motion';
+
+[data-theme='bisque'] { @include build.emit(palette.$light); }
+[data-theme='kiln'] { @include build.emit(palette.$dark); }
+:root { @include build.emit-flat(palette.$terminal); }
+
+[data-accent='amber'] { --accent: var(--accent-amber); --accent-ink: var(--accent-amber-ink); }
+[data-accent='ember'] { --accent: var(--accent-ember); }
+[data-accent='moss'] { --accent: var(--accent-moss); }
+[data-accent='tide'] { --accent: var(--accent-tide); }
+[data-accent='plum'] { --accent: var(--accent-plum); }

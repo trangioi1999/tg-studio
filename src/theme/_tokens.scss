@@ -1,0 +1,42 @@
+// Scale tokens shared by both themes: type, space, radius, size, motion. docs/06 §3–5.
+:root {
+  --font: 'Figtree Variable', Figtree, -apple-system, BlinkMacSystemFont, 'Segoe UI', system-ui, sans-serif;
+  --mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+  // type
+  --fs-xs: 11px;
+  --fs-sm: 12px;
+  --fs-md: 13px;
+  --fs-lg: 14px;
+  --fs-xl: 15px;
+  --fs-2xl: 22px;
+  --fs-3xl: 34px;
+  // space · 4 px grid
+  --sp-1: 4px;
+  --sp-2: 8px;
+  --sp-3: 12px;
+  --sp-4: 16px;
+  --sp-6: 24px;
+  --sp-8: 32px;
+  --sp-14: 56px;
+  // radius
+  --r-xs: 6px;
+  --r-sm: 8px;
+  --r-md: 10px;
+  --r-lg: 14px;
+  --r-xl: 18px;
+  --r-full: 99px;
+  // control heights
+  --h-sm: 28px;
+  --h-md: 32px;
+  --h-lg: 40px;
+  // motion
+  --t-instant: 80ms;
+  --t-quick: 140ms;
+  --t-base: 220ms;
+  --t-slow: 360ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --ease-decel: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --ease-accel: cubic-bezier(0.4, 0, 1, 1);
+  --ease-spring: cubic-bezier(0.3, 1.6, 0.5, 1);
+  --win-close: #c42b1c;
+}

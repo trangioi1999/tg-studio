@@ -197,7 +197,7 @@ export class Settings {
   ];
   protected readonly theme = inject(ThemeService);
   protected readonly modes = [{ id: 'system', label: 'settings.modeSystem' }, { id: 'dark', label: 'settings.modeDark' }, { id: 'light', label: 'settings.modeLight' }] as const;
-  protected readonly accents = [{ id: 'ember', label: 'Ember' }, { id: 'moss', label: 'Moss' }, { id: 'tide', label: 'Tide' }, { id: 'plum', label: 'Plum' }] as const;
+  protected readonly accents = [{ id: 'amber', label: 'Amber' }, { id: 'ember', label: 'Ember' }, { id: 'moss', label: 'Moss' }, { id: 'tide', label: 'Tide' }, { id: 'plum', label: 'Plum' }] as const;
   protected readonly motions = [{ id: 'full', label: 'settings.motionFull' }, { id: 'light', label: 'settings.motionLight' }, { id: 'off', label: 'settings.motionOff' }] as const;
   protected readonly shortcuts: { label: I18nKey; keys: string }[] = [
     { label: 'settings.scNewChat', keys: KEYS.newChat },

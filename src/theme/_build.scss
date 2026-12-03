@@ -1,0 +1,48 @@
+// Turns a palette map into custom properties. Edit colours in _palette.scss, not here.
+@use 'sass:map';
+
+$seeds: ground bg panel raised hover active input bubble term-bg line-soft line line-strong line-hover
+  text-strong text text-2 muted faint run wait done fail
+  accent-amber accent-amber-ink accent-text accent-ember accent-moss accent-tide accent-plum accent-ink
+  syn-comment syn-keyword syn-type syn-string syn-number syn-fn syn-delim;
+
+@mixin emit($p) {
+  @each $name in $seeds {
+    --#{$name}: #{map.get($p, $name)};
+  }
+  --surface-bg: var(--bg);
+  --surface-panel: var(--panel);
+  --accent-soft: color-mix(in oklch, var(--accent) 14%, var(--bg));
+  // Status derivatives: one seed each.
+  @each $s in run wait done fail {
+    --#{$s}-bg: color-mix(in oklch, var(--#{$s}) 14%, transparent);
+    --#{$s}-line: color-mix(in oklch, var(--#{$s}) 35%, var(--bg));
+    --#{$s}-tint: color-mix(in oklch, var(--#{$s}) 8%, var(--bg));
+  }
+  --wait-ink: var(--input);
+  --wait-hover: color-mix(in oklch, var(--wait) 90%, var(--text));
+  --add: var(--done);
+  --add-bg: color-mix(in oklch, var(--done) 10%, transparent);
+  --del: var(--fail);
+  --del-bg: color-mix(in oklch, var(--fail) 10%, transparent);
+  --focus: var(--accent);
+  --ok: var(--done);
+  --warn: var(--wait);
+  --err: var(--fail);
+  $sh: map.get($p, shadow);
+  --scrim: rgb(#{$sh} / #{map.get($p, scrim-alpha)});
+  --scrim-strong: rgb(#{$sh} / #{map.get($p, scrim-strong-alpha)});
+  --shadow-color: rgb(#{$sh} / #{map.get($p, shadow-alpha)});
+  --shadow-soft: rgb(#{$sh} / #{map.get($p, shadow-alpha) * 0.6});
+  --shadow-raised: 0 1px 2px var(--shadow-soft), 0 4px 14px var(--shadow-soft);
+  --shadow-pop: 0 16px 40px var(--shadow-color);
+  --avatar-line: var(--line-soft);
+  --day-hover: var(--hover);
+  color-scheme: map.get($p, scheme);
+}
+
+@mixin emit-flat($p) {
+  @each $name, $value in $p {
+    --#{$name}: #{$value};
+  }
+}

@@ -1,0 +1,111 @@
+// TG Studio · Design system v2 palette. THE place to change colours.
+// Each theme is a map of seeds; `theme.emit` turns it into CSS custom properties
+// and derives the soft/line/tint variants, so a new shade is one line here.
+// Rules: docs/06-design-system.md §2. Names stay `bisque` (light) / `kiln` (dark).
+
+$light: (
+  // surfaces
+  ground: #e9e7e3,
+  bg: #fbfaf8,
+  panel: #f6f4f0,
+  raised: #ffffff,
+  hover: #f1ede6,
+  active: #f7ecd9,
+  input: #ffffff,
+  bubble: #f1ede6,
+  term-bg: #f7f5f1, // log tails and agent terminals inside panels
+  // lines
+  line-soft: #f1ece5,
+  line: #ebe6de,
+  line-strong: #ddd6cb,
+  line-hover: #cfc7ba,
+  // ink
+  text-strong: #1a1815,
+  text: #24211d,
+  text-2: #5e584f,
+  muted: #736c62,
+  faint: #6f685e,
+  // status (the only loud colours)
+  run: #2f6fd0,
+  wait: #b06a00,
+  done: #23824f,
+  fail: #c2402f,
+  // accent
+  accent-amber: #c2891c,
+  accent-amber-ink: #24211d,
+  accent-text: #8a5d08,
+  accent-ember: oklch(58% 0.17 48),
+  accent-moss: oklch(52% 0.12 145),
+  accent-tide: oklch(50% 0.12 235),
+  accent-plum: oklch(50% 0.14 350),
+  accent-ink: #ffffff,
+  // editor syntax
+  syn-comment: #57664d,
+  syn-keyword: #76358c,
+  syn-type: #795400,
+  syn-string: #8a4224,
+  syn-number: #425f2c,
+  syn-fn: #20618a,
+  syn-delim: #62616b,
+  // shadows and scrims (rgb of a warm ink)
+  shadow: 48 40 30,
+  scrim-alpha: 0.25,
+  scrim-strong-alpha: 0.45,
+  shadow-alpha: 0.18,
+  scheme: light,
+);
+
+$dark: (
+  ground: #141210,
+  bg: #1a1816,
+  panel: #1e1c19,
+  raised: #211f1c,
+  hover: #25221e,
+  active: #2a2117,
+  input: #1c1a17,
+  bubble: #25221e,
+  term-bg: #161412,
+  line-soft: #25221e,
+  line: #2c2925,
+  line-strong: #36322c,
+  line-hover: #46413a,
+  text-strong: #f7f3ec,
+  text: #ece7df,
+  text-2: #d9d2c6,
+  muted: #a59e93,
+  faint: #8c857a,
+  run: #7fb0f5,
+  wait: #f0b453,
+  done: #8fd19e,
+  fail: #f29b8b,
+  accent-amber: #f0b453,
+  accent-amber-ink: #1a1816,
+  accent-text: #f0c06a,
+  accent-ember: oklch(70% 0.19 45),
+  accent-moss: oklch(72% 0.13 145),
+  accent-tide: oklch(70% 0.12 230),
+  accent-plum: oklch(68% 0.14 350),
+  accent-ink: #1a1816,
+  syn-comment: #8c857a,
+  syn-keyword: #c4a7ff,
+  syn-type: #f2cc8f,
+  syn-string: #a5d6ff,
+  syn-number: #f2cc8f,
+  syn-fn: #7cc4ff,
+  syn-delim: #a59e93,
+  shadow: 0 0 0,
+  scrim-alpha: 0.45,
+  scrim-strong-alpha: 0.65,
+  shadow-alpha: 0.5,
+  scheme: dark,
+);
+
+// The terminal is dark in both themes (docs/06 §6.1).
+$terminal: (
+  t-bg: #1b1916,
+  t-bar: #211f1c,
+  t-line: #2e2a25,
+  t-ink: #e9e3d9,
+  t-dim: #9a9286,
+  t-mut: #6f685e,
+);

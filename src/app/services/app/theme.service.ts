@@ -1,7 +1,7 @@
 import { DestroyRef, Injectable, computed, effect, inject, signal } from '@angular/core';
 
 export type ThemeMode = 'system' | 'dark' | 'light';
-export type Accent = 'ember' | 'moss' | 'tide' | 'plum';
+export type Accent = 'amber' | 'ember' | 'moss' | 'tide' | 'plum';
 export type Motion = 'full' | 'light' | 'off';
 
 function preference<T extends string>(key: string, allowed: readonly T[], fallback: T): T {
@@ -13,8 +13,8 @@ function preference<T extends string>(key: string, allowed: readonly T[], fallba
 
 @Injectable({ providedIn: 'root' })
 export class ThemeService {
-  readonly mode = signal<ThemeMode>(preference('tg.theme', ['system', 'dark', 'light'], 'dark'));
-  readonly accent = signal<Accent>(preference('tg.accent', ['ember', 'moss', 'tide', 'plum'], 'ember'));
+  readonly mode = signal<ThemeMode>(preference('tg.theme', ['system', 'dark', 'light'], 'light'));
+  readonly accent = signal<Accent>(preference('tg.accent', ['amber', 'ember', 'moss', 'tide', 'plum'], 'amber'));
   readonly motion = signal<Motion>(preference('tg.motion', ['full', 'light', 'off'], 'full'));
   private readonly systemLight = signal(false);
   readonly resolved = computed(() => (this.mode() === 'light' || (this.mode() === 'system' && this.systemLight())) ? 'bisque' : 'kiln');

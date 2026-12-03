@@ -29,7 +29,7 @@ Khi board và tài liệu này lệch nhau, **tài liệu này thắng** (board 
 | line-strong | `#DDD6CB` | `#36322C` | Viền ô nhập, nút viền |
 | ink (`--text`) | `#24211D` | `#ECE7DF` | Chữ chính |
 | ink-2 (`--text-2`) | `#5E584F` | `#D9D2C6` | Chữ phụ |
-| muted (`--muted`) | `#8A8378` | `#A59E93` | Nhãn, metadata |
+| muted (`--muted`) | `#736C62` | `#A59E93` | Nhãn, metadata |
 
 ### 2.2 Nhấn (accent)
 
@@ -177,7 +177,17 @@ Quy tắc:
 
 ## 8. Theme trong code
 
-- `ThemeService.resolved` chọn `data-theme`: `bisque` (sáng) / `kiln` (tối). V2 giữ hai tên này để không vỡ Monaco và test, chỉ đổi giá trị token theo mục 2.
-- Mọi màu trong CSS đi qua biến; không viết hex trong component hay trong `styles.scss` ngoài khối theme.
-- Accent người dùng chọn (`data-accent`) vẫn hoạt động; giá trị mặc định là hổ phách ở mục 2.2.
+Theme là module dùng chung ở `src/theme/` (`styles.scss` chỉ `@use 'theme'`):
+
+| Tệp | Nội dung | Sửa khi |
+|---|---|---|
+| `_palette.scss` | Map màu `$light`, `$dark`, `$terminal` | Đổi một màu: sửa đúng một dòng ở đây |
+| `_build.scss` | Mixin `emit` biến map thành biến CSS, tự sinh `-bg`/`-line`/`-tint` của trạng thái, diff, scrim, bóng | Thêm một loại token dẫn xuất |
+| `_tokens.scss` | Chữ, khoảng cách (`--sp-*`), bo góc, cao control, chuyển động | Đổi thang đo |
+| `_motion.scss` | Tắt chuyển động theo hệ thống và `[data-motion='off']` | Hiếm khi |
+
+- Thêm một màu mới: thêm khoá vào cả `$light` và `$dark`, rồi thêm tên vào `$seeds` trong `_build.scss`.
+- `ThemeService.resolved` chọn `data-theme`: `bisque` (sáng, mặc định) / `kiln` (tối). Giữ hai tên này để không vỡ Monaco và test.
+- Mọi màu trong CSS đi qua biến; không viết hex trong component hay trong `styles.scss`.
+- Accent người dùng chọn (`data-accent`) vẫn hoạt động; mặc định `amber` (mục 2.2), chữ trên nền amber dùng `--accent-amber-ink`.
 - Nền ảnh (`BackdropService`) vẫn dùng `--surface-bg`/`--surface-panel`.

@@ -15,7 +15,7 @@ Quy tắc đầy đủ: `docs/06-design-system.md`. Board tham chiếu: `docs/de
 
 ## Luật không được phá
 
-- **Màu:** chỉ dùng biến CSS. Không viết hex trong component hay ngoài khối theme của `src/styles.scss`. Màu rực chỉ cho trạng thái (`--run`, `--wait`, `--done`, `--fail`) và agent. Accent hổ phách cho nút chính, focus, chọn; không dùng để báo trạng thái.
+- **Màu:** chỉ dùng biến CSS. Mọi giá trị màu nằm ở `src/theme/_palette.scss` (một map cho sáng, một cho tối, một cho terminal); không viết hex ở `src/styles.scss` hay component. Token dẫn xuất (`-bg`, `-line`, `-tint`) do `src/theme/_build.scss` sinh, đừng khai báo tay. Màu rực chỉ cho trạng thái (`--run`, `--wait`, `--done`, `--fail`) và agent. Accent hổ phách cho nút chính, focus, chọn; không dùng để báo trạng thái.
 - **Trạng thái** luôn có chữ hoặc biểu tượng kèm màu.
 - **Agent** nhận diện bằng logo (`tg-agent-avatar`). Biểu đồ dùng `AGENT_META[a].chart`: Claude `#D97757`, Codex `#1F9E89`, Gemini `#4B7BEC`, Kiro `#B75CC2`. Màu mới phải qua bộ kiểm của skill `dataviz`.
 - **Hai theme:** mọi thay đổi phải đúng ở cả `bisque` (sáng, mặc định) và `kiln` (tối). Terminal luôn tối.
@@ -35,7 +35,7 @@ Quy tắc đầy đủ: `docs/06-design-system.md`. Board tham chiếu: `docs/de
 
 ## Quy ước repo vẫn áp dụng
 
-- CSS chỉ ở `src/styles.scss`; đặt tiền tố class riêng cho màn mới (ví dụ `ab-`, `st-`, `nw-`).
+- CSS của component chỉ ở `src/styles.scss` (theme ở `src/theme/`); đặt tiền tố class riêng cho màn mới (ví dụ `ab-`, `st-`, `nw-`).
 - Chữ hiển thị qua `t()` với khoá ở cả `vi` và `en`; chạy `npm run check:i18n`.
 - Gọi lõi qua `AgentBackend`; thêm phương thức thì cài ở cả `TauriBackend` và `MockBackend`.
 - Xong việc: `npm run build`, `npm test -- --watch=false`, `(cd src-tauri && cargo test)` nếu đụng Rust.

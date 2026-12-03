@@ -1,0 +1,13 @@
+// Motion off: the system setting or Settings › General › Motion = off.
+// Loops stop and transitions collapse; state is still shown by text and colour.
+// `.spin` keeps turning: a frozen spinner reads as a hang.
+@mixin still {
+  *:not(.spin), *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) { @include still; }
+[data-motion='off'] { @include still; }
