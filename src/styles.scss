@@ -1913,6 +1913,49 @@ button.st-status { cursor: pointer; }
 .st-input.hk-area { height: auto; min-height: 56px; padding: 8px 10px; resize: vertical; }
 .hk-form .hk-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .ac-dhead { padding: 16px 20px 12px; border-bottom: 0; }
+/* Thêm proxy (board AddAccountScreen): Gateway (env) | HTTP | SOCKS5. */
+.ac-dialog.gw-dialog { width: min(620px, 100%); border-radius: 16px; background: var(--raised); overflow: hidden; }
+.gw-head { display: flex; align-items: center; gap: 10px; padding: 14px 18px; border-bottom: 1px solid var(--line); }
+.gw-head > b { font-size: 14px; }
+.gw-head .gw-seg { margin-left: 12px; }
+.gw-close { margin-left: auto; }
+.gw-seg { display: inline-flex; gap: 2px; padding: 2px; border-radius: 8px; background: var(--hover); }
+.gw-seg button { padding: 3px 11px; border: 0; border-radius: 6px; background: transparent; color: var(--text-2); font: 400 12.5px var(--font); cursor: pointer; }
+.gw-modes .gw-seg button { padding: 4px 12px; }
+.gw-seg button[aria-selected='true'], .gw-seg button[aria-pressed='true'] { background: var(--raised); color: var(--text); font-weight: 600; }
+.gw-seg button:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.gw-body { display: flex; flex-direction: column; gap: 12px; padding: 16px 18px; overflow: auto; }
+.gw-title { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.gw-title b { font-size: 17px; font-weight: 600; }
+.gw-title span { font-size: 12.5px; color: var(--text-2); }
+.gw-modes { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.gw-note { font-size: 12px; color: var(--faint); }
+.gw-table { border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+.gw-row { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 108px 22px; gap: 10px; align-items: center; padding: 6px 10px; border-bottom: 1px solid var(--line-soft); }
+.gw-row.skip { background: var(--fail-bg); }
+.gw-key { min-width: 0; padding: 0; border: 0; background: transparent; color: var(--text); font-size: 11.5px; text-overflow: ellipsis; }
+.gw-key:focus { outline: 0; box-shadow: 0 1px 0 var(--accent); }
+.gw-val { min-width: 0; padding: 3px 7px; border: 1px solid var(--line); border-radius: 6px; background: var(--raised); color: var(--text); font-size: 11.5px; }
+.gw-val:focus { outline: 0; border-color: var(--accent); }
+.gw-row.skip .gw-val { color: var(--faint); }
+.gw-tag { font-size: 11px; color: var(--faint); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gw-tag[data-tone='secret'] { color: var(--done); }
+.gw-tag[data-tone='skip'] { color: var(--fail); }
+.gw-x { padding: 0; border: 0; background: transparent; color: var(--faint); font-size: 14px; cursor: pointer; }
+.gw-x:hover { color: var(--text); }
+.gw-add { display: flex; align-items: center; gap: 12px; padding: 7px 10px; background: var(--bg); font-size: 12.5px; }
+.gw-add .link { flex: none; font-size: inherit; font-weight: 600; text-decoration: none; }
+.gw-add span { color: var(--faint); }
+.gw-paste { width: 100%; min-height: 220px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; background: var(--input); color: var(--text); font-size: 12px; resize: vertical; }
+.gw-field { display: flex; flex-direction: column; gap: 4px; }
+.gw-check { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--line); border-radius: 10px; font-size: 12.5px; color: var(--text-2); }
+.gw-check .mono { font-size: 11.5px; overflow-wrap: anywhere; }
+.gw-check .btn { margin-left: auto; }
+.gw-check.ok { border-color: var(--done-line); background: var(--done-tint); color: var(--done); }
+.gw-check.fail { border-color: var(--fail-line); background: var(--fail-bg); color: var(--fail); }
+.gw-foot { display: flex; align-items: center; gap: 8px; padding: 12px 18px; border-top: 1px solid var(--line); background: var(--bg); }
+.gw-foot .gw-save { margin-left: auto; }
+@media (max-width: 640px) { .gw-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 22px; } .gw-tag { display: none; } }
 /* Thêm tài khoản (board AddAccount): ba bước trong một hộp nhỏ. */
 .ac-dialog.ac-step { width: min(420px, 100%); gap: 10px; padding: 14px; overflow: auto; background: var(--raised); }
 .ac-steplbl { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent-text); }

@@ -1,3 +1,4 @@
+import { vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
@@ -90,11 +91,34 @@ describe('ProxyList', () => {
     const fixture = TestBed.createComponent(ProxyDialog);
     fixture.detectChanges();
     const dialog = fixture.componentInstance;
-    dialog.step.set('form');
-    dialog.url.set('http://p.example:8080');
+    dialog.kind.set('http');
+    dialog.proxyUrl.set('http://p.example:8080');
     dialog.password.set('pw');
     await dialog.save();
     const list = await backend.listProxies();
     expect(list.at(-1)).toMatchObject({ name: 'p.example', url: 'http://p.example:8080', hasPassword: true, tested: null });
+  });
+
+  it('saves a gateway from the env table with its secrets in the Keychain', async () => {
+    const fixture = TestBed.createComponent(ProxyDialog);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    expect([...el.querySelectorAll('.gw-head [role=tab]')].map((b) => b.textContent)).toEqual(['Gateway (env)', 'HTTP', 'SOCKS5']);
+    const dialog = fixture.componentInstance;
+    dialog.rows.set([
+      { key: 'ANTHROPIC_BASE_URL', value: 'https://gw.acme.dev', target: 'env', secret: false },
+      { key: 'ANTHROPIC_AUTH_TOKEN', value: 'tok_123', target: 'env', secret: true },
+      { key: 'ANTHROPIC_DEFAULT_OPUS_MODEL', value: 'claude-opus-5-5', target: 'env', secret: false },
+      { key: 'CLAUDE_CONFIG_DIR', value: '~/x', target: 'env', secret: false, skipped: 'config' },
+    ]);
+    fixture.detectChanges();
+    expect([...el.querySelectorAll('.gw-tag')].map((s) => s.textContent)).toEqual(['URL gateway', '🔒 Keychain', 'Opus →', 'Bỏ qua · app đặt']);
+    const spy = vi.spyOn(TestBed.inject(AccountsService), 'save');
+    await dialog.save();
+    const [account, secrets] = spy.mock.calls[0];
+    expect(account).toMatchObject({ kind: 'gateway', name: 'gw', agent: 'claude' });
+    expect(account.items.map((i) => i.key)).toEqual(['ANTHROPIC_BASE_URL', 'ANTHROPIC_AUTH_TOKEN', 'ANTHROPIC_DEFAULT_OPUS_MODEL']);
+    expect(JSON.stringify(account)).not.toContain('tok_123');
+    expect(secrets).toEqual({ ANTHROPIC_AUTH_TOKEN: 'tok_123' });
   });
 });

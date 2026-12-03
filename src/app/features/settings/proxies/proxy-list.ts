@@ -5,7 +5,6 @@ import { ProxiesService, Route } from '../../../services/app/proxies.service';
 import { UiService } from '../../../services/app/ui.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { errorText } from '../../../shared/utils/errors';
-import { AccountDialog } from '../accounts/account-dialog';
 import { ProxyDialog } from './proxy-dialog';
 
 type CardState = 'use' | 'ok' | 'fail' | 'untested';
@@ -16,7 +15,7 @@ const STATE_LABEL: Record<CardState, I18nKey> = { use: 'accounts.inUseCap', ok: 
 /** Cài đặt › Proxy (board `SettingsProxies`): gateways and network proxies, two cards a row. */
 @Component({
   selector: 'tg-proxy-list',
-  imports: [AgentAvatar, AccountDialog, ProxyDialog],
+  imports: [AgentAvatar, ProxyDialog],
   template: `
     <div class="ac-head">
       <p class="ac-lead">{{ t('proxies.leadBefore') }}<button type="button" class="link px-link" (click)="ui.openSettings('network')">{{ t('settings.tab.network') }}</button>{{ t('proxies.leadAfter') }}</p>
@@ -59,13 +58,13 @@ const STATE_LABEL: Record<CardState, I18nKey> = { use: 'accounts.inUseCap', ok: 
       </div>
     }
     @if (adding()) {
-      <tg-proxy-dialog [entry]="null" (closed)="adding.set(false)" (gateway)="adding.set(false); gateway.set({ account: null })" />
+      <tg-proxy-dialog [entry]="null" (closed)="adding.set(false)" />
     }
     @if (editing(); as e) {
       <tg-proxy-dialog [entry]="e" (closed)="editing.set(null)" />
     }
     @if (gateway(); as g) {
-      <tg-account-dialog agent="claude" [account]="g.account" [startKind]="g.account ? null : 'gateway'" (closed)="gateway.set(null); proxies.load()" />
+      <tg-proxy-dialog [account]="g.account" (closed)="gateway.set(null); proxies.load()" />
     }
   `,
 })
