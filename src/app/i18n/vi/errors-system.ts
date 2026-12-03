@@ -19,6 +19,8 @@ export const errorsSystem = {
   'err.proxy.gatewayFailed': 'Gateway trả mã {status}.',
   'err.proxy.gatewayNotJson': 'Gateway trả lời nhưng không phải JSON danh sách model. Kiểm tra lại địa chỉ gateway.',
   'err.proxy.invalidUrl': 'Địa chỉ proxy không hợp lệ: {url}',
+  'err.sessions.badIdleLimit': 'Thời gian tự đóng không hợp lệ: {minutes} phút',
+  'err.sessions.saveFailed': 'Không lưu được thời gian tự đóng: {detail}',
   'err.proxy.saveFailed': 'Không lưu được proxy: {detail}',
   'err.proxy.testFailed': 'Không kiểm tra được kết nối: {detail}',
   'err.store.limitsUnreadable': 'Không đọc được hạn mức: {detail}',

@@ -97,6 +97,8 @@ pub fn run() {
             accounts::login::start_login,
             accounts::login::codex_api_login,
             accounts::login::import_claude_settings,
+            system::idle::get_idle_limit,
+            system::idle::set_idle_limit,
             system::proxy::get_proxy,
             system::proxy::save_proxy,
             system::proxy::test_connection,

@@ -71,7 +71,8 @@ export interface ProcStat {
 
 /** Processes counted together, as `resources::UsageGroup`. */
 export interface UsageGroup {
-  kind: 'app' | 'run' | 'warm' | 'other';
+  kind: 'app' | 'run' | 'warm' | 'terminal' | 'other';
+  /** The run, or for `terminal` the shell's key (conversation thread or `project:<root>`). */
   runId: string | null;
   cpu: number;
   memory: number;

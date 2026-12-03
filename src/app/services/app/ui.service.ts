@@ -40,6 +40,8 @@ export class UiService {
   readonly filesShown = computed(() => this.filesOpen() ?? !this.sideCompact());
   /** The run whose big terminal window is open, if any. */
   readonly agentWindow = signal<string | null>(null);
+  /** The Running sessions drawer (board Sessions), opened from the sidebar's Tegi row. */
+  readonly sessionsOpen = signal(false);
   /** Per parent run, the delegated agent open as a small terminal: one per message, even across markers. */
   readonly openDelegation = signal<Record<string, string>>({});
   private agentWindowFrom: HTMLElement | null = null;

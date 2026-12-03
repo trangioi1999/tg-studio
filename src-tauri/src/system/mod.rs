@@ -8,3 +8,4 @@ pub(crate) mod terminal;
 pub mod attachments;
 pub(crate) mod backgrounds;
 pub(crate) mod proxy;
+pub(crate) mod idle;

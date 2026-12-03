@@ -22,9 +22,10 @@ import { AgentWindow } from './features/chat/agent-window/agent-window';
 import { LayoutService } from './services/app/layout';
 import { Backdrop } from './layout/backdrop';
 
+import { SessionsDrawer } from './features/sessions/sessions-drawer';
 @Component({
   selector: 'app-root',
-  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow],
+  imports: [Backdrop, TitleBar, ThreadList, SidePanel, AgentPanel, AgentBoard, Settings, Notices, Splitter, QuickOpen, AgentWindow, SessionsDrawer],
   templateUrl: './app.html',
 })
 export class App {

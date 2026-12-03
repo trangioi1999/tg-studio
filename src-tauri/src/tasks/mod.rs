@@ -520,7 +520,8 @@ struct SessionPlan<'a> {
     compact: bool,
 }
 
-const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
+/// Default for runs driven without the app's settings (tests, `drive`); live tasks read `system::idle`.
+const IDLE_LIMIT: Duration = Duration::from_secs(crate::system::idle::DEFAULT_MINUTES as u64 * 60);
 
 struct TurnEnd { status: &'static str, error: Option<String>, alive: bool }
 
@@ -913,7 +914,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         session.set_cost_base(base);
         // `claude -p` was launched with the model and effort, except a warm one (no effort, see `warm_fits`).
         let prefs = if native && opened_id.is_none() { SessionPrefs::default() } else { prefs };
-        let plan = SessionPlan { cwd: &start_dir, prompt: prompt.clone(), recap, servers: &servers, resume, opened: opened_id, next, idle_limit: IDLE_LIMIT, prefs, compact: compact.unwrap_or(false) };
+        let plan = SessionPlan { cwd: &start_dir, prompt: prompt.clone(), recap, servers: &servers, resume, opened: opened_id, next, idle_limit: crate::system::idle::idle_limit(&app.state::<Store>()), prefs, compact: compact.unwrap_or(false) };
         let next_stop = || {
             let (tx, rx) = oneshot::channel();
             if let Ok(mut runs) = app.state::<Runs>().0.lock() { runs.insert(task_id.clone(), tx); }

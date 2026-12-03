@@ -21,6 +21,8 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.proxy.gatewayFailed': 'The gateway answered {status}.',
   'err.proxy.gatewayNotJson': 'The gateway answered, but not with a JSON list of models. Check the gateway address.',
   'err.proxy.invalidUrl': 'Invalid proxy address: {url}',
+  'err.sessions.badIdleLimit': 'Invalid idle limit: {minutes} min',
+  'err.sessions.saveFailed': 'Could not save the idle limit: {detail}',
   'err.proxy.saveFailed': 'Could not save the proxy: {detail}',
   'err.proxy.testFailed': 'Could not check the connection: {detail}',
   'err.store.limitsUnreadable': 'Could not read the plan limits: {detail}',

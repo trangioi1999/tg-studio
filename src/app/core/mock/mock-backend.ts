@@ -702,6 +702,12 @@ export class MockBackend extends AgentBackend {
     return JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'https://tg-gateway.an.workers.dev', ANTHROPIC_AUTH_TOKEN: 'tgw_9f2c_mock_e81a', ANTHROPIC_MODEL: 'claude-sonnet-4-5' } }, null, 2);
   }
 
+  private idleMinutes = 30;
+  async getIdleLimit(): Promise<number> { return this.idleMinutes; }
+  async setIdleLimit(minutes: number): Promise<number> {
+    if (![5, 15, 30, 60, 0].includes(minutes)) throw appError('sessions.badIdleLimit', `Thời gian tự đóng không hợp lệ: ${minutes} phút`, { minutes });
+    return (this.idleMinutes = minutes);
+  }
   async getProxy(): Promise<ProxySettings> { return structuredClone(this.proxy); }
 
   async saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings> {

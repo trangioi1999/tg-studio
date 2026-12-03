@@ -88,6 +88,7 @@ export const shell = {
   'shell.viewChat': 'Chat',
   'shell.viewCode': 'Code',
   'shell.viewAgents': 'Agent',
+  'shell.resTerminal': 'Terminal',
   'shell.mascotIdle': 'Tegi đang đứng chờ',
   'shell.mascotThinking': 'Tegi đang suy nghĩ',
   'shell.mascotTyping': 'Tegi đang xem agent viết code',

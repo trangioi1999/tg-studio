@@ -89,6 +89,7 @@ export const shell: Record<keyof typeof vi, string> = {
   'shell.viewChat': 'Chat',
   'shell.viewCode': 'Code',
   'shell.viewAgents': 'Agents',
+  'shell.resTerminal': 'Terminal',
   'shell.mascotIdle': 'Tegi is waiting',
   'shell.mascotThinking': 'Tegi is thinking',
   'shell.mascotTyping': 'Tegi is watching the agent write code',

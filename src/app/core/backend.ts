@@ -117,6 +117,9 @@ export abstract class AgentBackend {
   abstract codexApiLogin(id: string, key: string): Promise<void>;
   /** `~/.claude/settings.json` without the keys a paste drops. */
   abstract importClaudeSettings(): Promise<string>;
+  /** Minutes an idle agent session stays open (`system::idle`); 0 = never closed. */
+  abstract getIdleLimit(): Promise<number>;
+  abstract setIdleLimit(minutes: number): Promise<number>;
   abstract getProxy(): Promise<ProxySettings>;
   /** `password`: undefined keeps the saved one, '' removes it. */
   abstract saveProxy(settings: ProxySettings, password?: string): Promise<ProxySettings>;
@@ -339,6 +342,8 @@ export class TauriBackend extends AgentBackend {
   startLogin(id: string, cols: number, rows: number) { return invoke<TerminalInfo>('start_login', { id, cols, rows }); }
   codexApiLogin(id: string, key: string) { return invoke<void>('codex_api_login', { id, key }); }
   importClaudeSettings() { return invoke<string>('import_claude_settings'); }
+  getIdleLimit() { return invoke<number>('get_idle_limit'); }
+  setIdleLimit(minutes: number) { return invoke<number>('set_idle_limit', { minutes }); }
   getProxy() { return invoke<ProxySettings>('get_proxy'); }
   saveProxy(settings: ProxySettings, password?: string) { return invoke<ProxySettings>('save_proxy', { settings, password: password ?? null }); }
   testConnection(agent: AgentId, account: string | null = null) { return invoke<ConnTest>('test_connection', { agent, account }); }

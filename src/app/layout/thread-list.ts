@@ -145,7 +145,7 @@ export function fleetOf(runs: readonly Run[]): Fleet {
     </nav>
     <div class="sb-foot">
       @if (fleet(); as f) {
-        <button class="sb-fleet" type="button" (click)="toggleScreen('mission')" [attr.aria-label]="fleetText(f)">
+        <button class="sb-fleet" type="button" aria-haspopup="dialog" (click)="ui.sessionsOpen.set(true)" [attr.aria-label]="fleetText(f) + ' · ' + t('sessions.open')">
           <span class="sb-fleet-head"><img src="mascot/tegi/head.webp" alt="" aria-hidden="true" /><span class="sb-fleet-dot" [attr.data-status]="f.needs ? 'wait' : f.working ? 'run' : 'idle'" aria-hidden="true"></span></span>
           <span class="sb-fleet-text">
             <span class="ellipsis">{{ f.needs ? t('shell.fleetBusyNeeds', { n: f.working, k: f.needs }) : t('shell.fleetBusy', { n: f.working }) }}</span>

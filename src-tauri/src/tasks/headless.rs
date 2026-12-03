@@ -5,7 +5,6 @@ use std::collections::HashMap;
 use std::process::Stdio;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
-use std::time::Duration;
 
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, Manager, State};
@@ -77,7 +76,6 @@ impl HeadlessSession {
 pub struct HeadlessSessions(pub(crate) Mutex<HashMap<String, Arc<HeadlessSession>>>);
 
 /// A live headless session closes after this long without a question, like an ACP session.
-const IDLE_LIMIT: Duration = Duration::from_secs(30 * 60);
 
 /// `Some(status)` when this stdout line ends one answer of a live Claude session.
 fn turn_status(line: &str) -> Option<&'static str> {
@@ -334,8 +332,9 @@ pub async fn start_agent(
                         }
                     }
                     let session = session.clone();
+                    let limit = crate::system::idle::idle_limit(&app.state::<Store>());
                     tauri::async_runtime::spawn(async move {
-                        tokio::time::sleep(IDLE_LIMIT).await;
+                        tokio::time::sleep(limit).await;
                         session.close_if_idle(generation);
                     });
                 }

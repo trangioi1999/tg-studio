@@ -65,7 +65,7 @@ export class ResourceMeter {
     const r = this.report();
     if (!r) return [];
     const runs = this.runs.runs();
-    const order = { app: 0, run: 1, warm: 2, other: 3 } as const;
+    const order = { app: 0, run: 1, warm: 2, terminal: 3, other: 4 } as const;
     return [...r.groups].sort((a, b) => order[a.kind] - order[b.kind] || b.memory - a.memory).map((group, i) => {
       const children = group.processes.length;
       const procs = t('shell.resProcs', { n: children });
@@ -77,6 +77,7 @@ export class ResourceMeter {
           stop: live, stopTitle: t('shell.resStopChat') };
       }
       if (group.kind === 'warm') return { key: 'warm', group, agent: null, label: t('shell.resWarm'), detail: t('shell.resWarmDetail', { procs }), stop: false, stopTitle: '' };
+      if (group.kind === 'terminal') return { key: `terminal:${group.runId}`, group, agent: null, label: t('shell.resTerminal'), detail: procs, stop: true, stopTitle: t('shell.resStopOther') };
       if (group.kind === 'other') return { key: `other:${i}`, group, agent: null, label: t('shell.resOther'), detail: group.processes.map((p) => p.name).join(', '), stop: true, stopTitle: t('shell.resStopOther') };
       return { key: 'app', group, agent: null, label: 'TG Studio', detail: r.webview ? t('shell.resCoreUi') : t('shell.resCore'), stop: false, stopTitle: '' };
     });
