@@ -1,6 +1,7 @@
 import type { usage as vi } from '../vi/usage';
 
 export const usage: Record<keyof typeof vi, string> = {
+  'usage.legend': 'Legend',
   'usage.cost': 'Cost',
   'usage.lead': 'Tokens and money spent across all agents, at the price in effect when each run started.',
   'usage.range': 'Time range',

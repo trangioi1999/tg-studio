@@ -1,5 +1,6 @@
 import { Component, OnDestroy, computed, inject, signal } from '@angular/core';
-import { AccountLimits, AgentId, LimitWindow } from '../../core/protocol';
+import { AccountLimits, AgentId } from '../../core/protocol';
+import { limitLevel } from '../../services/usage/limits';
 import { AgentsService } from '../../services/agents/agents.service';
 import { AGENT_IDS, AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
@@ -107,10 +108,7 @@ export class UsagePanel implements OnDestroy {
     return `${Math.round(u * 100)}%`;
   }
 
-  protected level(w: LimitWindow): 'ok' | 'warn' | 'hit' {
-    if (w.status === 'rejected' || w.utilization >= 1) return 'hit';
-    return w.status === 'allowed_warning' || w.utilization >= 0.8 ? 'warn' : 'ok';
-  }
+  protected readonly level = limitLevel;
 
   protected resetLabel(ms: number): string {
     const sameDay = new Date(ms).toDateString() === new Date(this.now()).toDateString();

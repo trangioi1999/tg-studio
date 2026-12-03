@@ -1,5 +1,5 @@
 import { setLang } from '../../i18n/translate';
-import { limitView, limitsTitle } from './limits';
+import { LIMIT_HIT, LIMIT_WARN, limitLevel, limitView, limitsTitle } from './limits';
 import { AccountLimits, LimitWindow } from '../../core/protocol';
 
 const NOW = new Date(2026, 10, 5, 12, 0).getTime();
@@ -73,5 +73,14 @@ describe('limits in English', () => {
     const title = limitsTitle({ agent: 'claude', windows: [w()], at: NOW - 5 * 60000 }, NOW);
     expect(title).toContain('5h: 23% used, resets at');
     expect(title).toContain('5 minutes ago');
+  });
+});
+
+describe('limitLevel', () => {
+  it.each([
+    [0.59, 'allowed', 'ok'], [LIMIT_WARN, 'allowed', 'warn'], [0.79, 'allowed', 'warn'],
+    [LIMIT_HIT, 'allowed', 'hit'], [0.1, 'allowed_warning', 'warn'], [0.1, 'rejected', 'hit'],
+  ] as const)('%s used, %s → %s', (utilization, status, level) => {
+    expect(limitLevel({ utilization, status } as LimitWindow)).toBe(level);
   });
 });

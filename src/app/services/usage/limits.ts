@@ -64,3 +64,11 @@ export function limitsTitle(limits: AccountLimits, now: number): string {
   const age = minutes < 1 ? t('usage.lim.justNow') : minutes < 60 ? t('usage.minutesAgo', { n: minutes }) : t('usage.at', { time: clock(limits.at) });
   return [...lines, t('usage.lim.footer', { age })].join('\n');
 }
+
+/** Plan-limit colour (docs/06 §2.5): ≥ 60 % amber, ≥ 80 % or refused red. Bar and number both follow it. */
+export const LIMIT_WARN = 0.6;
+export const LIMIT_HIT = 0.8;
+export function limitLevel(w: Pick<LimitWindow, 'status' | 'utilization'>): 'ok' | 'warn' | 'hit' {
+  if (w.status === 'rejected' || w.utilization >= LIMIT_HIT) return 'hit';
+  return w.status === 'allowed_warning' || w.utilization >= LIMIT_WARN ? 'warn' : 'ok';
+}

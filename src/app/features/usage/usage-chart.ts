@@ -1,4 +1,4 @@
-import { Component, computed, inject } from '@angular/core';
+import { Component, inject } from '@angular/core';
 import type { AgentId } from '../../core/protocol';
 import { UsageState } from './usage.state';
 import { t } from '../../i18n/translate';
@@ -59,6 +59,13 @@ import { t } from '../../i18n/translate';
         }
       </div>
     </div>
+    @if (use.legend().length) {
+      <ul class="cost-legend" [attr.aria-label]="t('usage.legend')">
+        @for (l of use.legend(); track l.agent) {
+          <li><i [style.background]="use.meta[l.agent].chart" aria-hidden="true"></i>{{ use.meta[l.agent].name }}<span class="mono">{{ use.fmt(l.value) }}</span></li>
+        }
+      </ul>
+    }
   } @else {
     <p class="dim pad">{{ use.measure() === 'cost' ? t('usage.noCost') : t('usage.noRuns') }}</p>
   }
@@ -68,15 +75,8 @@ import { t } from '../../i18n/translate';
 export class UsageChart {
   protected readonly t = t;
   protected readonly use = inject(UsageState);
-  /** More than one agent spent in the range: only then do bars need the agents' colours. */
-  private readonly multi = computed(() => {
-    const seen = new Set(this.use.chart().days.flatMap((d) => d.segments.filter((s) => s.value > 0).map((s) => s.agent)));
-    return seen.size > 1;
-  });
-
-  /** Neutral bars; today and the picked day carry the agent's colour so they stand out. */
-  protected segColor(day: number, agent: AgentId): string {
-    const lit = this.multi() || day === this.use.today() || day === this.use.day();
-    return lit ? this.use.meta[agent].chart : 'var(--line-hover)';
+  /** Stacked by agent in its chart colour (board Usage); today is outlined in CSS, a picked day highlighted. */
+  protected segColor(_day: number, agent: AgentId): string {
+    return this.use.meta[agent].chart;
   }
 }

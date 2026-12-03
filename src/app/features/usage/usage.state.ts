@@ -14,7 +14,6 @@ import { errorText } from '../../shared/utils/errors';
 import { t } from '../../i18n/translate';
 
 const PAGE = 15;
-const RING = 2 * Math.PI * 15;
 
 /** Usage ledger: KPIs against the previous period, a daily chart, spend per agent, plan limits and every run. */
 /** What the Usage screen's parts share: the ledger of the range, filters, chart, prices and budgets. Provided by UsageScreen. */
@@ -82,6 +81,10 @@ export class UsageState {
   });
 
   readonly shares = computed(() => (PRICE_HISTORY(), agentShares(this.rows())));
+  /** Tokens per agent, for the tile's thin stacked bar. */
+  readonly tokenSplit = computed(() => this.shares().filter((a) => a.tokens > 0));
+  /** Chart legend: each agent's total for the measure shown. */
+  readonly legend = computed(() => this.shares().map((a) => ({ agent: a.agent, value: this.measure() === 'cost' ? a.cost : a.tokens })).filter((a) => a.value > 0));
   readonly unpricedBy = computed(() => {
     PRICE_HISTORY();
     const out: Partial<Record<AgentId, number>> = {};
@@ -202,9 +205,9 @@ export class UsageState {
     return `${a < 10 ? a.toFixed(1).replace(/\.0$/, '') : Math.round(a)}%`;
   }
 
-  ringDash(limit: number): string {
-    const used = Math.min(1, limit > 0 ? this.budget.todayCost() / limit : 0);
-    return `${(used * RING).toFixed(1)} ${RING.toFixed(1)}`;
+  /** Today's spend as a share of the daily budget, capped for the bar. */
+  budgetPct(limit: number): number {
+    return Math.min(100, limit > 0 ? (this.budget.todayCost() / limit) * 100 : 0);
   }
 
   todayLeft(limit: number): string {

@@ -22,6 +22,9 @@ import { t } from '../../i18n/translate';
   <div class="pg-card cost-kpi">
     <span class="cost-k">{{ t('usage.tokens') }}</span>
     <strong class="cost-v">{{ use.tok(use.totals().tokens) }}</strong>
+    @if (use.tokenSplit().length > 1) {
+      <span class="cost-mix" aria-hidden="true">@for (a of use.tokenSplit(); track a.agent) {<i [style.flex-grow]="a.tokens" [style.background]="use.meta[a.agent].chart"></i>}</span>
+    }
     <span class="dim cost-delta">{{ t('usage.cacheRead', { pct: use.cachePct() }) }}</span>
   </div>
   <div class="pg-card cost-kpi">
@@ -32,17 +35,9 @@ import { t } from '../../i18n/translate';
   <div class="pg-card cost-kpi" [attr.data-level]="use.budget.dailyLevel()">
     <span class="cost-k">{{ t('usage.today') }}</span>
     @if (use.budget.budgets().daily; as limit) {
-      <div class="cost-ring-wrap">
-        <svg class="cost-ring" viewBox="0 0 36 36" role="meter" [attr.aria-label]="t('usage.todayMeter')" aria-valuemin="0" [attr.aria-valuemax]="limit" [attr.aria-valuenow]="use.budget.todayCost()">
-          <circle cx="18" cy="18" r="15" class="ring-bg" />
-          <circle cx="18" cy="18" r="15" class="ring-fg" [attr.stroke-dasharray]="use.ringDash(limit)" transform="rotate(-90 18 18)" />
-        </svg>
-        <div>
-          <strong class="cost-v">{{ use.usd(use.budget.todayCost()) }}</strong>
-          <div class="dim cost-delta">{{ t('usage.ofDailyBudget', { limit: use.usd(limit) }) }}</div>
-          <div class="cost-left">{{ use.todayLeft(limit) }}</div>
-        </div>
-      </div>
+      <strong class="cost-v">{{ use.usd(use.budget.todayCost()) }}</strong>
+      <span class="cost-bar" role="meter" [attr.aria-label]="t('usage.todayMeter')" aria-valuemin="0" [attr.aria-valuemax]="limit" [attr.aria-valuenow]="use.budget.todayCost()"><i [style.width.%]="use.budgetPct(limit)"></i></span>
+      <span class="dim cost-delta">{{ t('usage.ofDailyBudget', { limit: use.usd(limit) }) }} · <span class="cost-left">{{ use.todayLeft(limit) }}</span></span>
     } @else {
       <strong class="cost-v">{{ use.usd(use.budget.todayCost()) }}</strong>
       <button class="link cost-delta" (click)="use.openPrices()">{{ t('usage.setDailyBudget') }}</button>

@@ -1,4 +1,5 @@
 export const usage = {
+  'usage.legend': 'Chú giải',
   'usage.cost': 'Chi phí',
   'usage.lead': 'Token và tiền đã dùng cho mọi agent, tính theo giá lúc lượt chạy bắt đầu.',
   'usage.range': 'Khoảng thời gian',
