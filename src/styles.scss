@@ -363,15 +363,24 @@ tg-agent-panel { display: flex; flex-direction: column; }
 .ap-plan li[data-status='completed'] .plan-mark { border-color: var(--ok); background: var(--ok); }
 .ap-plan li[data-status='completed'] span:nth-child(2) { color: var(--muted); }
 .usage-screen { overflow: auto; }
-.stepper { display: flex; gap: 4px; margin: -4px 0 0; padding: 0; list-style: none; }
-.stepper li { flex: 1; min-width: 0; }
-.stepper button { width: 100%; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 6px; padding: 0; border: 0; background: transparent; color: var(--muted); font-size: var(--fs-xs); text-align: left; cursor: pointer; }
+/* Board `Pipeline`: one card per step with an arrow between, the running one tinted. */
+.pl-kicker { display: block; margin-bottom: -6px; }
+.stepper { display: flex; margin: 0; padding: 0; list-style: none; }
+.stepper li { flex: 1; min-width: 0; display: flex; align-items: stretch; }
+.stepper button { flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: stretch; gap: 8px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-lg); background: var(--raised); color: var(--text); font: inherit; text-align: left; cursor: pointer; }
 .stepper button:disabled { cursor: default; }
-.stepper-bar { grid-column: 1 / -1; height: 3px; border-radius: var(--r-xs); background: var(--active); }
-.stepper li[data-state='done'] .stepper-bar { background: color-mix(in srgb, var(--agent) 60%, transparent); }
-.stepper li[data-state='running'] .stepper-bar { background: var(--agent); }
-.stepper li[data-state='failed'] .stepper-bar { background: var(--err); }
-.stepper li.current .stepper-name { color: var(--text); font-weight: 500; }
+.stepper button:hover:not(:disabled) { border-color: var(--line-strong); }
+.stepper li[data-state='running'] button { border-color: var(--run-line); background: var(--run-tint); }
+.stepper li[data-state='pending'] button { background: var(--surface-panel); }
+.stepper li.current button { box-shadow: 0 0 0 2px var(--accent-soft); }
+.pl-top { display: flex; align-items: center; gap: 8px; }
+.pl-n { color: var(--faint); font-size: var(--fs-xs); }
+.pl-top .pill { margin-left: auto; }
+.pl-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.pl-who b { font-size: var(--fs-xl); }
+.pl-desc { color: var(--text-2); font-size: var(--fs-md); line-height: 1.45; }
+.pl-meta { margin-top: auto; color: var(--faint); font-size: 11.5px; min-height: 1em; }
+.pl-arrow { flex: none; align-self: center; width: 22px; text-align: center; color: var(--muted); }
 .pipe-steps { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; counter-reset: step; }
 .pipe-step { display: flex; align-items: center; gap: 8px; }
 .pipe-name { width: 54px; color: var(--text-2); font-size: var(--fs-sm); }

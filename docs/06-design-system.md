@@ -183,6 +183,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Dải ghi chú nền `--wait-tint` trước khi chọn: "Using a version applies the whole draft to your folder." + "The other drafts stay until you clean them up."
 - Lệch board, giữ hành vi thật: So sánh vẫn mở trong tab Thay đổi của panel phải (không thay màn chính), không có nút Side by side | Per file (Ghép thủ công ở dưới thay cho Per file), không có pill "Recommended" và cột tests (app không chấm điểm hay chạy test cho từng bản), không có nút "Ask Claude to merge the best parts" / "Discard all" ở dải ghi chú (dọn bản nháp nằm ở hộp commit sau khi chọn).
 
+### 6.8 Pipeline (board `Pipeline`)
+
+- Trên đầu cuộc trò chuyện: nhãn CAPS `Pipeline · one draft · steps run in order`, rồi một thẻ cho mỗi bước (bo 14, đệm 12, cao bằng nhau, mũi tên `→` giữa các thẻ): `STEP N` mono + pill trạng thái (Done / Running / Waiting / Failed), logo 24 + tên bước 15 px, mô tả cho bước có sẵn (Plan, Build, Review), dòng mono `thời gian · chi phí`, `thời gian · running` hoặc `starts after step N`. Bước đang chạy nền `--run-tint`, viền `--run-line`; bước chưa tới nền `--surface-panel`; bước đang xem có vòng `--accent-soft`. Bấm thẻ mở run của bước.
+- Lệch board, giữ hành vi thật: không có màn Pipeline riêng; khung "live output", thẻ "Hand-off between steps", thẻ "Draft" và "Add a step" không có (log của bước nằm trong chat và khung Log, bản nháp ở tab Thay đổi, bước sửa ở ô chat); không có nút "Pause after this step" (Dừng ở composer dừng bước đang chạy); bước người dùng tự đặt tên không có mô tả.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):
