@@ -75,7 +75,7 @@ describe('composer, labeled chips', () => {
     expect(el.querySelector('.cx-row tg-agent-menu button')!.getAttribute('aria-label')).toMatch(/^Claude Code/);
     expect(textOf(el, 'tg-perm-menu button')).toBe('Hỏi trước');
     expect(textOf(el, 'tg-place-menu button')).toBe('Làm thẳng');
-    expect(el.querySelector('.cx-row tg-place-menu button')!.getAttribute('aria-label')).toBe('Thư mục hiện tại');
+    expect(el.querySelector('.cx-row tg-place-menu button')!.getAttribute('aria-label')).toBe('Thư mục này');
     expect(textOf(el, '.ctx-chip')).toBe('6% · 56.7k / 1M');
     expect(el.querySelector('.cx-row .ctx-chip')!.getAttribute('aria-label')).toBe('6%  56.7k / 1M');
     chat.setPerm('auto');

@@ -25,6 +25,7 @@ import { t, tryT } from '../../../i18n/translate';
       @if (chat.menu() === 'agent') {
         <div class="pop agent-pop" role="dialog" [attr.aria-label]="t('chat.agent.menu')" (keydown.escape)="chat.menu.set(null)">
           <div class="pop-col agents-col" role="listbox" [attr.aria-label]="t('chat.agent.list')">
+            <span class="pop-title">{{ t('chat.agent.agentLabel') }}</span>
             @for (a of chat.agents.agents(); track a.id) {
               <button role="option" class="opt" [class.on]="chat.team() === 'single' && chat.agent() === a.id" [attr.aria-selected]="chat.team() === 'single' && chat.agent() === a.id"
                 [disabled]="!chat.usable(a.id)" (click)="chat.pickAgent(a.id)">
@@ -102,7 +103,7 @@ import { t, tryT } from '../../../i18n/translate';
                       @if (chat.effortOptions(a).length) {
                         <hr />
                         <div class="effort-row">
-                          <span class="dim">{{ t('chat.agent.effort') }}</span>
+                          <span class="pop-title">{{ t('chat.agent.effort') }}</span>
                           <div class="segbar" role="group" [attr.aria-label]="t('chat.agent.effort')">
                             @for (o of chat.effortOptions(a); track o.value) {
                               <button [class.on]="chat.currentEffort(a) === o.value" [attr.aria-pressed]="chat.currentEffort(a) === o.value" (click)="chat.agents.setPref(a, { effort: o.value })">{{ chat.effortLabel(o) }}</button>
