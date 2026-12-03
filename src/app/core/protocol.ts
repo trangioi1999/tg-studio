@@ -207,7 +207,14 @@ export interface PermissionOption {
 
 export interface PermissionRequest {
   requestId: string;
-  toolCall: { title?: string; kind?: string; rawInput?: { command?: string | string[] } };
+  /** The agent's tool call as it sent it (ACP `toolCall`), passed through by the core. */
+  toolCall: {
+    title?: string; kind?: string;
+    rawInput?: { command?: string | string[]; [key: string]: JsonValue | undefined };
+    /** ACP content: a `diff` item per edited file (`oldText` null for a new file). */
+    content?: { type: string; path?: string | null; oldText?: string | null; newText?: string }[];
+    _meta?: { claudeCode?: { toolName?: string } };
+  };
   options: PermissionOption[];
   /** What "Always allow" would save. null: this tool cannot be always allowed. */
   rule: string | null;

@@ -206,6 +206,8 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Lệch board: hoàn tác một tệp vẫn là bấm hai lần ngay trên hàng (nhanh hơn một hộp thoại cho một tệp).
 - **Pull request** (board `GitMenus`, thẻ "Open pull request", `.sc-pr` trong tab Thay đổi): thẻ nổi bo 14 dưới thẻ đồng bộ, tiêu đề 13.5 px, ô tiêu đề và mô tả 12.5 px, ghi chú 11.5 px, chip mono `nhánh → nhánh mặc định`, Cancel và nút tối Create PR; mở ra thì tự cuộn vào tầm nhìn.
 - Lệch board, giữ hành vi thật: app không đổi nhánh, không stash, không pull (git của app chỉ commit/push/tạo PR, không bao giờ `--force`), nên không có menu chọn nhánh, hộp Stash và menu Push/Pull; mô tả PR là ô người dùng tự viết (không có câu "Body drafted by Claude"), PR được tạo bằng `gh` rồi mở trên trình duyệt.
+- **Thẻ duyệt theo loại** (board `ApprovalEdit`, trong `tg-permission-card`): sửa tệp có khung xem trước (đường dẫn tương đối với thư mục của run, `+N −N`, tối đa 12 dòng xoá rồi thêm trên nền `--del-bg`/`--add-bg`, "… và N dòng nữa"); tool MCP (Claude gọi `mcp__server__tool`) hiện chip server mono + tên tool và khung tham số `khoá: giá trị` (tối đa 8 dòng). Đầu thẻ, thứ tự nút và phím tắt giữ như board `Chat` (§6.4). Mock: yêu cầu có "edit a file"/"sửa tệp" hoặc "mcp" hiện hai biến thể này.
+- Lệch board, giữ hành vi thật: đầu thẻ là Tegi theo board `Chat` thay cho dải logo agent; không có số dòng (lõi chỉ có `oldText`/`newText`, không có vị trí) và không có "Step N of the plan"; lệnh bị cấm không thành thẻ: lõi từ chối và agent nhận lý do, chat hiện dòng lỗi (không có thẻ "Blocked command").
 
 ## 7. Linh vật Tegi
 

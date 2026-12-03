@@ -190,6 +190,7 @@ export const chat = {
   'chat.perm.tegiHolds': 'Tegi đang giữ lượt chạy tới khi bạn chọn',
   'chat.perm.deny': 'Từ chối',
   'chat.perm.always': 'Luôn cho phép',
+  'chat.perm.moreLines': '… và {n} dòng nữa',
   'chat.perm.once': 'Cho phép lần này',
   'chat.perm.defaultTitle': 'Agent muốn dùng một công cụ',
   'chat.proposal.label': 'Kế hoạch sửa code',

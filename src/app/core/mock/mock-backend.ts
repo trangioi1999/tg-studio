@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings, JsonValue } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -261,13 +261,13 @@ export class MockBackend extends AgentBackend {
       kind: 'permission',
       data: {
         requestId: `perm-${runId}`,
-        toolCall: { title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } },
+        toolCall: mockToolCall(prompt, this.tasks.get(runId)!.root),
         options: [
           { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
           { optionId: 'always', name: 'Always allow', kind: 'allow_always' },
           { optionId: 'reject', name: 'Deny', kind: 'reject_once' },
         ],
-        rule: 'npm test *',
+        rule: /mcp/i.test(prompt) ? null : /sửa tệp|edit a file/i.test(prompt) ? 'src/app/app.ts' : 'npm test *',
       },
     }, 220);
     return runId;
@@ -1148,3 +1148,16 @@ export class MockBackend extends AgentBackend {
 }
 
 /** Same rules as skills.rs `front_matter`. */
+
+/** What the mock asks to approve: `npm test`, or (boards `ApprovalEdit`) a file edit or an MCP tool when the request says so. */
+function mockToolCall(prompt: string, root: string): JsonValue {
+  if (/mcp/i.test(prompt)) {
+    return { title: 'mcp__github__create_pull_request', kind: 'other', rawInput: { title: 'Fix login redirect loop', head: 'fix-login', base: 'main', draft: true },
+      _meta: { claudeCode: { toolName: 'mcp__github__create_pull_request' } } };
+  }
+  if (/sửa tệp|edit a file/i.test(prompt)) {
+    return { title: 'Edit src/app/app.ts', kind: 'edit', content: [{ type: 'diff', path: `${root}/src/app/app.ts`,
+      oldText: "  protected readonly title = 'tg-studio';", newText: "  protected readonly title = signal('TG Studio');\n  protected readonly subtitle = 'Agents, side by side';" }] };
+  }
+  return { title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } };
+}

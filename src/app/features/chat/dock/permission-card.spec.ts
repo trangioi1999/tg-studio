@@ -5,7 +5,7 @@ import { PermissionCard } from './permission-card';
 
 describe('PermissionCard', () => {
   function render(toolCall: PermissionRequest['toolCall']): HTMLElement {
-    TestBed.configureTestingModule({ providers: [{ provide: RunsService, useValue: { respondPermission: vi.fn() } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: RunsService, useValue: { respondPermission: vi.fn(), runs: () => [{ id: 'r', cwd: '/repo/.tg/worktrees/abc' }] } }] });
     const fixture = TestBed.createComponent(PermissionCard);
     fixture.componentRef.setInput('runId', 'r');
     fixture.componentRef.setInput('agent', 'claude');
@@ -33,7 +33,7 @@ describe('PermissionCard', () => {
   });
 
   it('puts Allow once first and dark, then Always allow, then Deny', () => {
-    TestBed.configureTestingModule({ providers: [{ provide: RunsService, useValue: { respondPermission: vi.fn() } }] });
+    TestBed.configureTestingModule({ providers: [{ provide: RunsService, useValue: { respondPermission: vi.fn(), runs: () => [] } }] });
     const fixture = TestBed.createComponent(PermissionCard);
     fixture.componentRef.setInput('runId', 'r');
     fixture.componentRef.setInput('agent', 'claude');
@@ -45,5 +45,27 @@ describe('PermissionCard', () => {
     const buttons = Array.from((fixture.nativeElement as HTMLElement).querySelectorAll('.permission-actions button'));
     expect(buttons.map((b) => b.className)).toEqual(['btn permission-allow', 'btn', 'btn deny']);
     expect(buttons[1].textContent).toContain('npm test');
+  });
+
+  it('previews a file edit with its lines (board ApprovalEdit)', () => {
+    const el = render({ title: 'Edit src/a.ts', kind: 'edit', content: [{ type: 'diff', path: '/repo/.tg/worktrees/abc/src/a.ts', oldText: 'return x;', newText: 'if (y) return y;\nreturn x;' }] });
+    expect(el.querySelector('.permission-head')!.textContent).toContain('Claude muốn sửa một tệp');
+    expect(el.querySelector('.permission-file')!.textContent).toBe('src/a.ts+2−1');
+    expect([...el.querySelectorAll('.pd-line')].map((l) => [l.getAttribute('data-kind'), l.querySelector('.pd-text')!.textContent])).toEqual([
+      ['del', 'return x;'], ['add', 'if (y) return y;'], ['add', 'return x;'],
+    ]);
+  });
+
+  it('cuts a long edit and says how many lines are left', () => {
+    const el = render({ kind: 'edit', content: [{ type: 'diff', path: 'big.ts', oldText: null, newText: Array.from({ length: 20 }, (_, i) => 'l' + i).join('\n') }] });
+    expect(el.querySelectorAll('.pd-line').length).toBe(12);
+    expect(el.querySelector('.pd-more')!.textContent).toContain('8');
+  });
+
+  it('shows an MCP tool as server · tool with its arguments', () => {
+    const el = render({ title: 'mcp__github__create_pull_request', kind: 'other', rawInput: { title: 'Fix login', draft: true }, _meta: { claudeCode: { toolName: 'mcp__github__create_pull_request' } } });
+    expect(el.querySelector('.permission-server')!.textContent).toBe('github');
+    expect(el.querySelector('.permission-tool b')!.textContent).toBe('create_pull_request');
+    expect(el.querySelector('.permission-args')!.textContent).toBe('title: "Fix login"\ndraft: true');
   });
 });
