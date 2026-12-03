@@ -13,6 +13,7 @@ class FakeTerm implements XtermLike {
   opened: HTMLElement | null = null;
   disposed = false;
   refreshTheme = vi.fn();
+  clear = vi.fn();
   open(el: HTMLElement) { this.opened = el; }
   write(data: string) { this.written += data; }
   onData(cb: (data: string) => void) { this.input = cb; }

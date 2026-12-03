@@ -17,3 +17,22 @@
 [data-accent='moss'] { --accent: var(--accent-moss); }
 [data-accent='tide'] { --accent: var(--accent-tide); }
 [data-accent='plum'] { --accent: var(--accent-plum); }
+
+// The bottom terminal/log drawer is dark in both themes (docs/06 §6.1): the dark palette,
+// with the terminal's own surfaces. xterm reads its colours from this scope too.
+.tg-terminal-scope {
+  @include build.emit(palette.$dark);
+  --bg: var(--t-bg);
+  --panel: var(--t-bar);
+  --raised: var(--t-bar);
+  --input: var(--t-bg);
+  --surface-bg: var(--t-bg);
+  --surface-panel: var(--t-bar);
+  --term-bg: var(--t-bg);
+  --line: var(--t-line);
+  --line-soft: var(--t-line);
+  --text: var(--t-ink);
+  --muted: var(--t-dim);
+  --faint: var(--t-mut);
+  color: var(--text);
+}

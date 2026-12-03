@@ -16,6 +16,8 @@ export interface XtermLike {
   fit(): void;
   focus(): void;
   refreshTheme(): void;
+  /** Drops the scrollback and the screen, keeping the prompt line. */
+  clear(): void;
   dispose(): void;
 }
 
@@ -101,6 +103,10 @@ export class TerminalsService {
     s.term.write('\r\n');
     await this.start(s, cwd);
     s.term.focus();
+  }
+
+  clear(key: string): void {
+    this.sessions.get(key)?.term.clear();
   }
 
   /** Refits after the panel changed size and tells the shell. */

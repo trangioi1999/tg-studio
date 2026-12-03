@@ -21,6 +21,27 @@ const run = (over: Partial<Run>): Run => ({
 }) as Run;
 
 describe('Bottom panel log', () => {
+  it('counts errors on the Log tab and stops following when turned off', async () => {
+    try { localStorage.removeItem('tg.bottom'); } catch { /* none */ }
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });
+    const runs = TestBed.inject(RunsService);
+    await flush();
+    runs.runs.set([run({ id: 'p', lines: [{ text: 'ok', tone: 'text' }, { text: 'lỗi 1', tone: 'error' }, { text: 'lỗi 2', tone: 'error' }] })]);
+    runs.selectedId.set('p');
+    const fixture = TestBed.createComponent(Terminal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    expect(el.querySelector('.term')!.classList).toContain('tg-terminal-scope');
+    expect(el.querySelector('.term-badge')!.textContent).toBe('2');
+    [...el.querySelectorAll<HTMLButtonElement>('.term-tab')].find((b) => b.textContent!.startsWith('Log'))!.click();
+    fixture.detectChanges();
+    const follow = [...el.querySelectorAll<HTMLButtonElement>('.lg-chip')].find((b) => b.textContent!.trim() === 'Theo dõi')!;
+    expect(follow.getAttribute('aria-pressed')).toBe('true');
+    follow.click();
+    fixture.detectChanges();
+    expect(follow.getAttribute('aria-pressed')).toBe('false');
+  });
+
   it('shows only the run pinned from the agent window, until cleared', async () => {
     try { localStorage.removeItem('tg.bottom'); } catch { /* none */ }
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });

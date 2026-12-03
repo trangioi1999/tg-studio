@@ -1,6 +1,10 @@
 /** Changes, compare, files, editor and the bottom drawer (Task 6). */
 export const code = {
   // Changes (diff-viewer)
+  'code.term.clear': 'Xoá màn hình',
+  'code.log.follow': 'Theo dõi',
+  'code.log.followTitle': 'Tự cuộn theo dòng mới',
+  'code.log.errorCount': '{n} lỗi',
   'code.chg.reload': 'Tải lại',
   'code.chg.keep': 'Giữ lại',
   'code.chg.confirmRevertAll': 'Xác nhận hoàn tác {n} tệp',

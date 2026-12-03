@@ -267,6 +267,9 @@ tg-workbench { display: flex; flex-direction: column; }
 /* Keep and drop read at a glance: a green check and a red cross, filled on hover. */
 .term { flex: none; position: relative; height: var(--h-term, 200px); display: flex; flex-direction: column; border-top: 1px solid var(--line); background: var(--surface-panel); }
 .term.collapsed { height: 34px; }
+.term-tabs { background: var(--t-bar); border-bottom: 1px solid var(--t-line); }
+.term-badge { min-width: 16px; height: 16px; padding: 0 4px; border-radius: var(--r-full); background: var(--fail); color: var(--t-bg); font: 600 10px/16px var(--mono); text-align: center; }
+.term-act { width: 26px; height: 24px; }
 .term-tabs { height: 33px; flex: none; display: flex; align-items: center; gap: 2px; padding: 0 8px; overflow-x: auto; }
 .term-tab { height: 24px; display: inline-flex; align-items: center; gap: 6px; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: transparent; color: var(--muted); font-size: var(--fs-sm); cursor: pointer; white-space: nowrap; }
 .term-tab.active { background: var(--hover); color: var(--text); }

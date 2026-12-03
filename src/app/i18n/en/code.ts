@@ -2,6 +2,10 @@ import type { code as vi } from '../vi/code';
 
 export const code: Record<keyof typeof vi, string> = {
   // Changes (diff-viewer)
+  'code.term.clear': 'Clear screen',
+  'code.log.follow': 'Follow',
+  'code.log.followTitle': 'Scroll with new lines',
+  'code.log.errorCount': '{n, plural, one {# error} other {# errors}}',
   'code.chg.reload': 'Reload',
   'code.chg.keep': 'Keep',
   'code.chg.confirmRevertAll': '{n, plural, one {Revert # file} other {Revert # files}}',

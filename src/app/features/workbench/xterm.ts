@@ -13,7 +13,15 @@ export async function loadXterm(): Promise<XtermLike> {
   const FitAddon = pick<typeof import('@xterm/addon-fit').FitAddon>(fitAddon, 'FitAddon');
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  const theme = () => withThemeColors(document.documentElement, (read) => ({
+  // The terminal is dark in both themes (docs/06 §6.1): read colours inside the terminal scope.
+  const theme = () => {
+    const scope = document.createElement('div');
+    scope.className = 'tg-terminal-scope';
+    scope.hidden = true;
+    document.body.append(scope);
+    try { return palette(scope); } finally { scope.remove(); }
+  };
+  const palette = (root: HTMLElement) => withThemeColors(root, (read) => ({
     background: read('--term-bg'), foreground: read('--text'), cursor: read('--accent'),
     selectionBackground: read('--line-strong'),
     black: read('--bg'), red: read('--fail'), green: read('--done'), yellow: read('--wait'),
@@ -43,6 +51,7 @@ export async function loadXterm(): Promise<XtermLike> {
       try { fit.fit(); } catch { /* hidden panel: no size yet */ }
     },
     refreshTheme: () => { term.options.theme = theme(); },
+    clear: () => term.clear(),
     focus: () => term.focus(),
     dispose: () => term.dispose(),
   };

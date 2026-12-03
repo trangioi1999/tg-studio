@@ -36,17 +36,22 @@ function readTab(): BottomTab {
   selector: 'tg-terminal',
   imports: [AgentAvatar, Splitter],
   template: `
-    <div class="term" [class.collapsed]="collapsed()">
+    <div class="term tg-terminal-scope" [class.collapsed]="collapsed()">
       @if (!collapsed()) { <tg-splitter class="split-edge" pane="term" axis="y" target="parent" [grow]="-1" /> }
       <div class="term-tabs" role="tablist" [attr.aria-label]="t('code.term.drawer')">
         <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'shell'" [attr.aria-selected]="tab() === 'shell'" (click)="show('shell')">Terminal</button>
-        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" (click)="show('log')">Log</button>
+        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" (click)="show('log')">Log@if (errorCount()) {<span class="term-badge" [attr.aria-label]="t('code.log.errorCount', { n: errorCount() })">{{ errorCount() }}</span>}</button>
         <span class="tty-sep" aria-hidden="true"></span>
         @if (tab() === 'shell') {
           @if (shellState(); as st) {
             <span class="dim mono ellipsis tty-where" [title]="st.cwd">{{ st.shell }} · {{ shortDir(st.cwd) }}</span>
           }
           <span class="spacer"></span>
+          @if (shellState()?.alive) {
+            <button class="icon-btn term-act" [attr.aria-label]="t('code.term.clear')" [title]="t('code.term.clear')" (click)="clearShell()">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
+            </button>
+          }
           @if (key() && cwd()) {
             @if (shellState(); as st) {
               @if (!st.alive) {
@@ -93,6 +98,7 @@ function readTab(): BottomTab {
           }
           <button class="lg-chip" [class.active]="errorsOnly()" [attr.aria-pressed]="errorsOnly()" (click)="errorsOnly.set(!errorsOnly())">{{ t('code.log.errorsOnly') }}</button>
           <input class="lg-search" type="search" [placeholder]="t('code.log.search')" [attr.aria-label]="t('code.log.search')" [value]="logQuery()" (input)="logQuery.set($any($event.target).value)" />
+          <button class="lg-chip" [class.active]="follow()" [attr.aria-pressed]="follow()" [title]="t('code.log.followTitle')" (click)="setFollow(!follow())">{{ t('code.log.follow') }}</button>
           @if (sections().length) {
             <button class="lg-copy" [class.done]="copied()" (click)="copyLog()" [title]="copied() ? t('common.copied') : t('code.log.copyTitle')" [attr.aria-label]="copied() ? t('common.copied') : t('code.log.copy')">
               @if (copied()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg> }
@@ -171,6 +177,21 @@ export class Terminal {
   });
   protected readonly runningInThread = computed(() => this.sections().map((s) => s.run).filter((r) => r.status === 'running'));
   protected readonly copied = signal(false);
+  /** Errors in this conversation's log: the Log tab shows the count so a failure is not missed. */
+  protected readonly errorCount = computed(() => this.sections().reduce((n, s) => n + s.entries.filter((e) => e.kind !== 'user' && e.line.tone === 'error').length, 0));
+  /** Stay at the bottom as lines arrive; scrolling up to read turns it off. */
+  protected readonly follow = signal(true);
+
+  protected setFollow(on: boolean): void {
+    this.follow.set(on);
+    const el = this.body()?.nativeElement;
+    if (on && el) el.scrollTop = el.scrollHeight;
+  }
+
+  protected clearShell(): void {
+    const key = this.key();
+    if (key) this.terminals.clear(key);
+  }
 
   protected title(s: LogSection): string { return sectionTitle(s); }
   protected clock(ms: number): string { return fmtTime(ms); }
@@ -234,8 +255,6 @@ export class Terminal {
       if (el) observer?.observe(el);
     });
     inject(DestroyRef).onDestroy(() => observer?.disconnect());
-    // Stay at the bottom as lines arrive, unless the user scrolled up to read.
-    let following = true;
     // Another conversation: its filters start over, but a run just pinned there stays.
     effect(() => {
       const thread = this.runs.selected()?.thread;
@@ -254,8 +273,8 @@ export class Terminal {
       this.shownSections().reduce((n, s) => n + s.entries.length, 0);
       const el = this.body()?.nativeElement;
       if (!el) return;
-      if (!el.onscroll) el.onscroll = () => (following = el.scrollHeight - el.scrollTop - el.clientHeight < 24);
-      if (following) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
+      if (!el.onscroll) el.onscroll = () => this.follow.set(el.scrollHeight - el.scrollTop - el.clientHeight < 24);
+      if (untracked(this.follow)) queueMicrotask(() => (el.scrollTop = el.scrollHeight));
     });
   }
 }

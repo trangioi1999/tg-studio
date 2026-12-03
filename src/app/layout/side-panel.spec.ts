@@ -31,6 +31,7 @@ class FakeTerm implements XtermLike {
   fit() {}
   focus() {}
   refreshTheme() {}
+  clear() {}
   dispose() {}
 }
 
