@@ -241,4 +241,8 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.place.draftDesc': 'A separate worktree. Apply to the folder when you like it.',
   'chat.place.startIn': 'Start in',
   'chat.agent.agentLabel': 'Agent',
+  'chat.stoppedTitle': 'Agent stopped',
+  'chat.stoppedCode': '{agent} exited with code {code} after {secs}.',
+  'chat.stoppedError': '{agent} stopped with an error after {secs}.',
+  'chat.showLog': 'Show log',
 };

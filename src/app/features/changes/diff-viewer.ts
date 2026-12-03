@@ -1,3 +1,5 @@
+import { EmptyState } from '../../shared/ui/empty-state';
+import { UiService } from '../../services/app/ui.service';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentId, FileDiff, OwnChange, SyncStatus } from '../../core/protocol';
 import { AgentBackend } from '../../core/backend';
@@ -16,7 +18,7 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-diff-viewer',
-  imports: [AgentAvatar],
+  imports: [AgentAvatar, EmptyState],
   template: `
     <div class="review" [style.--agent]="color()">
       <div class="review-bar">
@@ -101,6 +103,11 @@ import { t } from '../../i18n/translate';
         </section>
       }
 
+      @if (empty()) {
+        <tg-empty-state pose="love" [title]="t('code.chg.emptyTitle')" [desc]="t('code.chg.emptyDesc')">
+          <button class="btn sm" (click)="ui.sideOpen.set(false)">{{ t('code.chg.backToChat') }}</button>
+        </tg-empty-state>
+      }
       <span class="spacer"></span>
       @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
         <section class="commit-box" aria-label="Commit">
@@ -164,6 +171,7 @@ export class DiffViewer {
   private readonly backend = inject(AgentBackend);
   private readonly confirm = inject(ConfirmService);
   protected readonly workspace = inject(WorkspaceService);
+  protected readonly ui = inject(UiService);
   readonly runId = input.required<string>();
   readonly agent = input.required<AgentId>();
   readonly running = input(false);
@@ -183,6 +191,9 @@ export class DiffViewer {
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly committed = signal<string | null>(null);
+  /** Nothing to review (board `States`, "No changes"): loaded, idle, and nothing just applied or committed. */
+  protected readonly empty = computed(() => this.loaded() && !this.running() && !this.files().length && !this.own().length
+    && !this.applied().length && !this.committed() && !this.error());
   protected readonly edited = signal<string | null>(null);
   /** The file whose revert waits for a second click: it throws the agent's work on that file away. */
   protected readonly confirmingRevert = signal<string | null>(null);

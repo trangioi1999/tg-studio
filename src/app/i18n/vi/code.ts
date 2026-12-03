@@ -215,4 +215,7 @@ export const code = {
   'code.log.task': 'Việc: {prompt}',
   'code.log.you': '> Bạn: {text}',
   'code.log.attached': ' ({n} tệp đính kèm)',
+  'code.chg.emptyTitle': 'Không có thay đổi',
+  'code.chg.emptyDesc': 'Agent chưa sửa gì trong cuộc trò chuyện này.',
+  'code.chg.backToChat': 'Về khung chat',
 } as const;

@@ -7,7 +7,7 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Xong đợt nào thì push đợt đó lên nhánh của phiên và `main` (ví dụ `git push origin HEAD:claude/vigilant-shannon-1kotbi && git push origin HEAD:main`).
 - Commit message viết bằng tiếng Anh, theo Conventional Commits: `type(scope): subject` (ví dụ `feat(notices): …`, `docs(design): …`, `fix(chat): …`), như các commit cũ `feat(settings): …`. Theme dùng chung (`src/theme/`, `_palette.scss` là nơi duy nhất có hex).
 
-## Tiến độ (ước lượng ~93 % của kế hoạch)
+## Tiến độ (ước lượng ~94 % của kế hoạch)
 
 Đã xong và đã push: Đợt 0, T1.1, T1.3, T2.2, phần lớn T3.1, T3.2 bước 1–2, T3.3, và các tab của T3.4:
 - Agent, Chung, Tài khoản, Proxy, Mạng, Ngân sách và giá.
@@ -31,7 +31,7 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 
 - **Đợt 4:** xong.
 - **Phần sót của các đợt trước** (thứ tự gợi ý: T1.2, T3.1, T1.4, T3.2 bước 3):
-  - T1.2: onboarding, trạng thái trống của tab Thay đổi (love), agent bị dừng (oops).
+  - T1.2: còn màn onboarding (board `Onboarding`: 3 bước, danh sách agent dò được kèm đường dẫn/trạng thái đăng nhập/nút, Tegi cheer + bong bóng, Skip / Continue). Trạng thái love/oops đã xong (`tg-empty-state`).
   - T1.4: cuối dải KPI, thông báo hệ điều hành (head Tegi 30 px, board `Notices`; cần plugin notification của Tauri, có thể gọi từ `NoticesService` khi `document.hidden`).
   - T3.1: khoảng Hôm nay/14 ngày, bảng gom theo cuộc trò chuyện.
   - T3.2 bước 3: khối lệnh OSC 633, Phóng to, phím tắt.

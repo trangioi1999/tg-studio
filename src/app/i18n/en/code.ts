@@ -216,4 +216,7 @@ export const code: Record<keyof typeof vi, string> = {
   'code.log.task': 'Task: {prompt}',
   'code.log.you': '> You: {text}',
   'code.log.attached': '{n, plural, one { (# attachment)} other { (# attachments)}}',
+  'code.chg.emptyTitle': 'No changes',
+  'code.chg.emptyDesc': 'The agent hasn’t edited anything in this chat.',
+  'code.chg.backToChat': 'Back to chat',
 };

@@ -1,3 +1,4 @@
+import { EmptyState } from '../shared/ui/empty-state';
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject } from '@angular/core';
 import { AgentLanes } from '../features/agents/agent-lanes';
 import { Compare } from '../features/compare/compare';
@@ -19,7 +20,7 @@ import { I18nKey, t } from '../i18n/translate';
  */
 @Component({
   selector: 'tg-side-panel',
-  imports: [AgentLanes, Compare, DiffViewer, Explorer, Splitter, Terminal, Workbench],
+  imports: [AgentLanes, Compare, DiffViewer, EmptyState, Explorer, Splitter, Terminal, Workbench],
   host: { '[class.compact]': 'ui.sideCompact()', '(keydown.escape)': 'escape($event)' },
   template: `
     <tg-splitter class="split-edge" pane="side" target="parent" [grow]="-1" />
@@ -51,7 +52,7 @@ import { I18nKey, t } from '../i18n/translate';
           <tg-diff-viewer [runId]="r.id" [agent]="r.agent" [running]="r.status === 'running'" [suggestion]="commitSuggestion(r.prompt)" />
         }
       } @else {
-        <p class="sp-empty dim">{{ t('shell.noChanges') }}</p>
+        <tg-empty-state pose="love" [title]="t('code.chg.emptyTitle')" [desc]="t('shell.noChanges')" />
       }
     </div>
     <div class="sp-pane sp-files" id="sp-pane-files" data-pane="files" role="tabpanel" aria-labelledby="sp-tab-files" [hidden]="ui.panelTab() !== 'files'">

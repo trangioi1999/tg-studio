@@ -240,4 +240,8 @@ export const chat = {
   'chat.place.draftDesc': 'Một worktree riêng. Áp vào thư mục khi bạn ưng.',
   'chat.place.startIn': 'Bắt đầu ở',
   'chat.agent.agentLabel': 'Agent',
+  'chat.stoppedTitle': 'Agent đã dừng',
+  'chat.stoppedCode': '{agent} thoát với mã {code} sau {secs}.',
+  'chat.stoppedError': '{agent} dừng vì lỗi sau {secs}.',
+  'chat.showLog': 'Xem log',
 } as const;

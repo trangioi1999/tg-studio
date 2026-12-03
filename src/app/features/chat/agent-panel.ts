@@ -1,7 +1,9 @@
+import { EmptyState } from '../../shared/ui/empty-state';
 import { ChatBanners } from './banners';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
-import { isQuiet } from '../../services/runs/run';
+import { isQuiet, turnStart } from '../../services/runs/run';
+import { fmtDuration } from '../../shared/utils/format';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { UiService } from '../../services/app/ui.service';
 import { ThemeService } from '../../services/app/theme.service';
@@ -26,7 +28,7 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-agent-panel',
-  imports: [AgentAvatar, ChangesCard, ChatBanners, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
+  imports: [AgentAvatar, ChangesCard, ChatBanners, EmptyState, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
   providers: [ChatState],
   template: `
     @if (chat.menu()) { <div class="pop-backdrop" (click)="chat.menu.set(null)"></div> }
@@ -52,6 +54,11 @@ import { t } from '../../i18n/translate';
               }
               @for (tr of chat.threadRuns(); track tr.id) {
                 <tg-chat-turn [run]="tr" />
+              }
+              @if (stopped(); as st) {
+                <tg-empty-state pose="error" [title]="t('chat.stoppedTitle')" [desc]="st">
+                  <button class="btn sm" (click)="ui.pinLog(r.id)">{{ t('chat.showLog') }}</button>
+                </tg-empty-state>
               }
               @if (quiet()) {
                 <div class="chat-notice" role="status">
@@ -82,7 +89,7 @@ import { t } from '../../i18n/translate';
 })
 export class AgentPanel {
   protected readonly chat = inject(ChatState);
-  private readonly ui = inject(UiService);
+  protected readonly ui = inject(UiService);
   protected readonly meta = AGENT_META;
   protected readonly panelTabs = [{ id: 'thread', label: 'chat.tabThread' }, { id: 'plan', label: 'chat.tabPlan' }] as const;
   protected readonly t = t;
@@ -107,6 +114,14 @@ export class AgentPanel {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.ghost?.remove());
   }
+  /** Board `States`, "Agent stopped": the open run ended with an error (a stop the user asked for is not one). */
+  protected readonly stopped = computed(() => {
+    const r = this.chat.run();
+    if (!r || r.status !== 'failed') return null;
+    const agent = AGENT_META[r.agent].name.replace(/ (Code|CLI)$/, '');
+    const secs = fmtDuration((r.endedAt ?? this.chat.runs.now()) - turnStart(r));
+    return r.exitCode != null ? t('chat.stoppedCode', { agent, code: r.exitCode, secs }) : t('chat.stoppedError', { agent, secs });
+  });
   protected readonly quiet = computed(() => {
     const r = this.chat.run();
     return !!r && isQuiet(r, this.chat.runs.lastEvent()[r.id], this.chat.runs.now());

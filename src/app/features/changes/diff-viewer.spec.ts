@@ -1,3 +1,4 @@
+import { UiService } from '../../services/app/ui.service';
 import { TestBed } from '@angular/core/testing';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
@@ -72,6 +73,20 @@ async function setup(own?: OwnChanges, sync?: Partial<SyncStatus>) {
 
 describe('DiffViewer (changes as git sees them)', () => {
   afterEach(() => setLang('vi'));
+
+  it('shows Tegi with the No changes card once nothing is left to review (board States)', async () => {
+    const { backend, el, fixture, settle } = await setup();
+    expect(el.querySelector('.es')).toBeNull();
+    backend.files = [];
+    backend.own = { direct: true, files: [] };
+    el.querySelector<HTMLButtonElement>('[aria-label="Tải lại"]')!.click();
+    await settle();
+    const card = el.querySelector('.es[data-pose="love"]')!;
+    expect(card.querySelector('.es-title')?.textContent).toBe('Không có thay đổi');
+    card.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    expect(TestBed.inject(UiService).sideOpen()).toBe(false);
+  });
 
   it('switches its labels to English without being recreated', async () => {
     const { el, fixture, button } = await setup();

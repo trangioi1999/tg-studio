@@ -854,3 +854,24 @@ describe('a new conversation starts from Cài đặt › Agent defaults', () => 
     expect(chat.perm()).toBe('read');
   });
 });
+
+describe('AgentPanel · agent stopped (board States)', () => {
+  it('a run that failed shows Tegi oops with how it ended and a way to its log', async () => {
+    const backend = new FakeBackend();
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
+    const fixture = TestBed.createComponent(AgentPanel);
+    const runs = TestBed.inject(RunsService);
+    runs.runs.set([{
+      id: 'r1', agent: 'codex', prompt: 'p', cwd: '/demo', startedAt: 1000, endedAt: 13_000, status: 'failed', lines: [], usage: null, exitCode: 1, restored: false,
+      task: true, permissions: [], lastMessage: '', group: null, thread: 't', project: '/demo', scope: null, waits: [], plan: [], progress: null, perm: 'ask',
+    }]);
+    runs.selectedId.set('r1');
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.es[data-pose="error"]')!;
+    expect(card.querySelector('.es-title')?.textContent).toBe('Agent đã dừng');
+    expect(card.querySelector('.es-desc')?.textContent).toBe('Codex thoát với mã 1 sau 12s.');
+    card.querySelector<HTMLButtonElement>('button')!.click();
+    expect(TestBed.inject(UiService).logRun()).toBe('r1');
+    TestBed.resetTestingModule();
+  });
+});

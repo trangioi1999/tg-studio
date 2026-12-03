@@ -1590,6 +1590,15 @@ tg-quick-switch { position: relative; display: block; }
 .sp-files { flex-direction: row; }
 .sp-bar { flex: none; display: flex; align-items: center; gap: 8px; height: 36px; padding: 0 8px; border-bottom: 1px solid var(--line); background: var(--surface-panel); }
 .sp-empty { margin: 0; padding: 24px 16px; font-size: var(--fs-sm); text-align: center; }
+/* State cards (board States): Tegi, title, one sentence, an action. */
+tg-empty-state { display: contents; }
+.es { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 7px; padding: 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-bg); text-align: center; }
+.es-art { height: 96px; display: grid; place-items: end center; }
+.es-title { font-size: 13.5px; font-weight: 600; }
+.es-desc { max-width: 320px; color: var(--text-2); font-size: var(--fs-sm); line-height: 1.45; }
+.es .btn { margin-top: 2px; font-size: var(--fs-sm); }
+.sp-pane > .es, .review > .es { margin: 16px; }
+.chat-col > .es { margin: 12px 0; }
 tg-terminal.sp-drawer { flex: none; display: flex; flex-direction: column; min-height: 0; }
 .sp-drawer .term-tabs .sp-drawer-toggle { margin-left: 4px; }
 .sp-drawer .sp-drawer-toggle .ic { transition: transform var(--t-quick) var(--ease-standard); }
