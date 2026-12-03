@@ -15,6 +15,7 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Giới thiệu (`f8c14de`).
 - Kết nối (MCP + Skills).
 - QuickSwitch (board `QuickSwitch`).
+- Hộp thêm tài khoản (board `AddAccount`).
 
 ## Đã xong: T3.4 tab Kết nối (board `Connections`, `Skills`)
 
@@ -23,7 +24,7 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 ## Việc còn lại
 
 - **T3.4:**
-  - Hộp thêm tài khoản (board `AddAccount*`).
+  - Hộp Thêm proxy › Gateway (board `AddAccountScreen`): segmented Gateway (env) | HTTP | SOCKS5, bảng biến môi trường có tag, kết quả kiểm tra, "Dùng ngay ở Mạng". Hiện là `ProxyDialog` → `AccountDialog[startKind=gateway]` (hộp đầy đủ cũ).
 - **T3.5** (mỗi màn một commit): Chat, ChatDark, AskOnly, ResumeChat, Compare, Pipeline, AgentWindow, Review.
 - **Đợt 4:**
   - T4.1 lớp phủ: QuickOpen, Search, ConfirmDelete, GitMenus, ApprovalEdit, Notices.

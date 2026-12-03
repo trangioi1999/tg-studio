@@ -21,6 +21,86 @@ const LOGIN_TIMEOUT_S = 300;
   selector: 'tg-account-dialog',
   imports: [AgentAvatar],
   template: `
+    @if (boardFlow()) {
+    <div class="ac-backdrop" (click)="close()">
+      <form class="ac-dialog ac-step" role="dialog" aria-modal="true" aria-labelledby="ac-title"
+        (click)="$event.stopPropagation()" (keydown.escape)="close()" (submit)="$event.preventDefault(); primary()">
+        <span class="ac-steplbl">{{ t('accounts.stepOf', { n: stepIndex() + 1, step: t(stepList[stepIndex()].label) }) }}</span>
+        <b class="ac-steptitle" id="ac-title">{{ stepTitle() }}</b>
+        @switch (step()) {
+          @case ('choose') {
+            <div class="ac-opts" role="radiogroup" [attr.aria-label]="t('accounts.howConnect')">
+              @for (o of options; track o.id) {
+                <button type="button" class="ac-opt" role="radio" [attr.aria-checked]="option() === o.id" (click)="pickOption(o.id)">
+                  <tg-agent-avatar [agent]="o.agent" [size]="18" />
+                  <span><b>{{ t(o.label) }}</b><small>{{ t(o.lead) }}</small></span>
+                </button>
+              }
+            </div>
+          }
+          @case ('connect') {
+            @if (kind() === 'subscription') {
+              <p class="ac-steplead">{{ t('accounts.termRuns') }} <span class="mono">{{ loginCmd() }}</span>{{ t('accounts.termFinish') }}</p>
+              <div class="ac-term tg-terminal-scope" aria-live="polite">
+                <span class="mono">$ {{ loginCmd() }}</span>
+                @for (line of termLines(); track $index) { <span class="mono">{{ line }}</span> }
+                <span class="mono ac-term-state" [attr.data-state]="login()">{{ termState() }}</span>
+              </div>
+              @if (login() === 'timeout' || login() === 'failed') {
+                <div class="st-callout bad"><span>{{ error() ?? t('accounts.loginHint') }}</span></div>
+              } @else if (login() === 'waiting') {
+                <div class="ac-checking"><span class="spin" aria-hidden="true"></span>{{ t('accounts.checkingEvery') }}
+                  <button type="button" class="link" [disabled]="!draftId()" (click)="restartLogin()">{{ t('accounts.reopen') }}</button></div>
+              }
+            } @else {
+              <div class="ac-agents" role="group" [attr.aria-label]="t('accounts.forAgent')">
+                @for (a of agents; track a) {
+                  <button type="button" [attr.aria-pressed]="agentPick() === a" (click)="agentPick.set(a)"><tg-agent-avatar [agent]="a" [size]="16" />{{ meta[a].name }}</button>
+                }
+              </div>
+              <label class="ac-namefield"><span class="st-lbl">{{ t('accounts.apiKey') }}</span>
+                <input class="st-input mono" type="password" autocomplete="off" [value]="apiKey()" [placeholder]="agentPick() === 'codex' ? 'sk-…' : 'sk-ant-…'" (input)="apiKey.set($any($event.target).value)" />
+                <small>{{ t('accounts.keyKept') }}</small>
+              </label>
+            }
+          }
+          @case ('name') {
+            @if (kind() === 'subscription' && doneEmail()) {
+              <div class="ac-ok"><span aria-hidden="true">✓</span><span>{{ doneEmail() }}@if (plan()) { · {{ plan() }} }</span></div>
+            }
+            <label class="ac-namefield"><span class="st-lbl">{{ t('accounts.accountName') }}</span>
+              <input class="st-input" [value]="name()" [placeholder]="t('accounts.namePlaceholder')" maxlength="40" (input)="name.set($any($event.target).value)" required />
+            </label>
+            <label class="ac-usenew"><input type="checkbox" [checked]="useNow()" (change)="useNow.set($any($event.target).checked)" />{{ t('accounts.useNewChats') }}</label>
+            @if (agentPick() === 'claude') {
+              <details class="ac-details" [open]="ccOn()">
+                <summary>{{ t('accounts.advancedCc') }}</summary>
+                <div class="ac-details-body">
+                  <label class="ac-check"><input type="checkbox" [checked]="ccOn()" (change)="ccOn.set($any($event.target).checked)" /> {{ t('accounts.via') }}</label>
+                  @if (ccOn()) {
+                    <label class="st-field"><span>{{ t('accounts.viaUrl') }}</span><input class="st-input mono" [value]="ccUrl()" placeholder="https://cc-gateway.example.workers.dev" (input)="ccUrl.set($any($event.target).value)" /></label>
+                    <label class="st-field"><span>{{ t('accounts.viaToken') }}</span><input class="st-input mono" type="password" autocomplete="off" [value]="ccToken()" (input)="ccToken.set($any($event.target).value)" /></label>
+                  }
+                </div>
+              </details>
+            }
+          }
+        }
+        @if (error() && !(step() === 'connect' && kind() === 'subscription')) { <p class="ac-error" role="alert">{{ error() }}</p> }
+        <div class="ac-stepfoot">
+          @if (step() === 'choose') {
+            <button type="button" class="btn" (click)="close()">{{ t('common.cancel') }}</button>
+          } @else {
+            <button type="button" class="btn" [disabled]="busy()" (click)="back()">{{ t('accounts.back') }}</button>
+          }
+          @if (step() === 'connect' && kind() === 'subscription' && (login() === 'timeout' || login() === 'failed')) {
+            <button type="button" class="btn ghost" (click)="discard()">{{ t('accounts.discard') }}</button>
+          }
+          <button type="submit" class="btn ac-save" [class.cn-dark]="canNext()" [disabled]="busy() || !canNext()">{{ primaryLabel() }}</button>
+        </div>
+      </form>
+    </div>
+    } @else {
     <div class="ac-backdrop" (click)="close()">
       <form class="ac-dialog" [class.wide]="step() === 'connect' && kind() === 'gateway' && mode() === 'paste'" role="dialog" aria-modal="true" aria-labelledby="ac-title"
         (click)="$event.stopPropagation()" (keydown.escape)="close()" (submit)="$event.preventDefault(); primary()">
@@ -200,6 +280,7 @@ const LOGIN_TIMEOUT_S = 300;
         </footer>
       </form>
     </div>
+    }
   `,
 })
 export class AccountDialog implements OnInit {
@@ -254,6 +335,33 @@ export class AccountDialog implements OnInit {
   protected readonly stepList: { id: Step; label: I18nKey }[] = [
     { id: 'choose', label: 'accounts.stepChoose' }, { id: 'connect', label: 'accounts.stepConnect' }, { id: 'name', label: 'accounts.stepName' },
   ];
+  /** New subscription and API key accounts follow board `AddAccount`; edits and gateways keep the full dialog. */
+  protected readonly boardFlow = computed(() => !this.account() && this.kind() !== 'gateway');
+  protected readonly options: { id: 'claude' | 'codex' | 'key'; agent: AgentId; label: I18nKey; lead: I18nKey }[] = [
+    { id: 'claude', agent: 'claude', label: 'accounts.opt.claude', lead: 'accounts.optLead.claude' },
+    { id: 'codex', agent: 'codex', label: 'accounts.opt.codex', lead: 'accounts.optLead.codex' },
+    { id: 'key', agent: 'claude', label: 'accounts.opt.key', lead: 'accounts.optLead.key' },
+  ];
+  protected readonly option = computed(() => (this.kind() === 'apiKey' ? 'key' : this.agentPick() === 'codex' ? 'codex' : 'claude'));
+  protected readonly loginCmd = computed(() => (this.agentPick() === 'codex' ? 'codex login' : 'claude auth login'));
+  /** The last lines the sign-in printed, else "Opening browser…". */
+  protected readonly termLines = computed(() => {
+    const lines = this.output().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
+    return lines.length ? lines.slice(-3) : [t('accounts.termOpening')];
+  });
+  protected readonly termState = computed(() => {
+    switch (this.login()) {
+      case 'done': return t('accounts.termDone');
+      case 'timeout': return t('accounts.trackTimeout');
+      case 'failed': return t('accounts.trackFailed');
+      default: return t('accounts.termWaiting');
+    }
+  });
+  protected readonly stepTitle = computed(() => {
+    if (this.step() === 'choose') return t('accounts.addAnAccount');
+    if (this.step() === 'connect') return this.kind() === 'apiKey' ? t('accounts.keyTitle') : t('accounts.signInTo', { agent: this.agentPick() === 'codex' ? 'ChatGPT' : 'Claude' });
+    return this.kind() === 'subscription' && this.doneEmail() ? t('accounts.signedInTitle') : t('accounts.nameTitle');
+  });
   protected readonly stepIndex = computed(() => this.stepList.findIndex((s) => s.id === this.step()));
   protected readonly kinds = computed<AccountKind[]>(() => (this.agentPick() === 'claude' ? ['subscription', 'apiKey', 'gateway'] : ['subscription', 'apiKey']));
   protected readonly title = computed(() => {
@@ -295,7 +403,7 @@ export class AccountDialog implements OnInit {
     if (this.step() === 'name') return this.account() ? t('common.save') : t('accounts.addButton');
     if (this.step() === 'connect' && this.kind() === 'subscription' && (this.login() === 'timeout' || this.login() === 'failed')) return t('accounts.retry');
     if (this.step() === 'connect' && this.kind() === 'gateway' && this.mode() === 'paste') return t('accounts.checkNext');
-    return t('accounts.next');
+    return this.boardFlow() ? t('accounts.continue') : t('accounts.next');
   });
 
   ngOnInit(): void {
@@ -338,6 +446,12 @@ export class AccountDialog implements OnInit {
   protected mask(value: string): string { return value ? `••••••••${value.length > 8 ? ' ' + value.slice(-4) : ''}` : '••••••••'; }
   private hostOf(url: string): string { try { return new URL(url).host; } catch { return ''; } }
   private gatewayUrl(): string { return this.mode() === 'paste' ? (this.kept().find((r) => r.key === 'ANTHROPIC_BASE_URL')?.value ?? '') : this.gwUrl().trim(); }
+
+  protected pickOption(id: 'claude' | 'codex' | 'key'): void {
+    if (id === 'key') { this.kind.set('apiKey'); return; }
+    this.kind.set('subscription');
+    this.agentPick.set(id);
+  }
 
   protected pickAgent(a: AgentId): void {
     this.agentPick.set(a);

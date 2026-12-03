@@ -1913,6 +1913,37 @@ button.st-status { cursor: pointer; }
 .st-input.hk-area { height: auto; min-height: 56px; padding: 8px 10px; resize: vertical; }
 .hk-form .hk-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
 .ac-dhead { padding: 16px 20px 12px; border-bottom: 0; }
+/* Thêm tài khoản (board AddAccount): ba bước trong một hộp nhỏ. */
+.ac-dialog.ac-step { width: min(420px, 100%); gap: 10px; padding: 14px; overflow: auto; background: var(--raised); }
+.ac-steplbl { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--accent-text); }
+.ac-steptitle { font-size: 15px; font-weight: 600; color: var(--text); }
+.ac-steplead { margin: 0; font-size: 12.5px; line-height: 1.5; color: var(--text-2); }
+.ac-steplead .mono { font-size: 11.5px; }
+.ac-opts { display: flex; flex-direction: column; gap: 10px; }
+.ac-opt { display: flex; align-items: flex-start; gap: 9px; padding: 9px; border: 1px solid var(--line); border-radius: 9px; background: var(--raised); color: var(--text); text-align: left; cursor: pointer; }
+.ac-opt tg-agent-avatar { margin-top: 1px; }
+.ac-opt > span { display: flex; flex-direction: column; gap: 2px; }
+.ac-opt b { font-size: 13px; font-weight: 600; }
+.ac-opt small { font-size: 11.5px; line-height: 1.4; color: var(--text-2); }
+.ac-opt[aria-checked='true'] { border-color: var(--accent); background: var(--accent-soft); }
+.ac-opt:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
+.ac-term { display: flex; flex-direction: column; gap: 3px; padding: 10px; border-radius: 9px; background: var(--t-bg); }
+.ac-term .mono { font-size: 11px; color: var(--t-ink); overflow-wrap: anywhere; }
+.ac-term .ac-term-state { color: var(--wait); }
+.ac-term .ac-term-state[data-state='done'] { color: var(--done); }
+.ac-term .ac-term-state[data-state='timeout'], .ac-term .ac-term-state[data-state='failed'] { color: var(--fail); }
+.ac-checking { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--run); }
+.ac-checking .spin { width: 12px; height: 12px; }
+.ac-checking .link { margin-left: auto; font-size: inherit; }
+.ac-ok { display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 9px; background: var(--done-bg); color: var(--done); font-size: 12.5px; }
+.ac-namefield { display: flex; flex-direction: column; gap: 4px; }
+.ac-namefield small { font-size: 12px; color: var(--faint); }
+.ac-usenew { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--text); cursor: pointer; }
+.ac-usenew input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
+.ac-stepfoot { display: flex; gap: 8px; margin-top: auto; padding-top: 4px; }
+.ac-stepfoot .ac-save { margin-left: auto; }
+.ac-stepfoot .ac-save:disabled { color: var(--faint); }
+
 .ac-dhead h3 { flex: 1; }
 .ac-prog { display: flex; align-items: center; gap: 6px; margin: 0; padding: 0 20px 14px; list-style: none; border-bottom: 1px solid var(--line); }
 .ac-prog li { display: flex; align-items: center; gap: 6px; font-size: var(--fs-sm); color: var(--muted); }
