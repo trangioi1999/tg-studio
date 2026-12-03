@@ -264,7 +264,7 @@ export class UsageState {
       return raw.trim() === '' ? null : Number(raw);
     };
     await this.guard(async () => {
-      await this.budget.setPrice({ agent, input: pick('input'), cachedInput: pick('cachedInput'), output: pick('output') }, this.backfill());
+      await this.budget.setPrice({ agent, model: '', input: pick('input'), cachedInput: pick('cachedInput'), output: pick('output'), cacheWrite: now?.cacheWrite ?? null }, this.backfill());
       this.drafts.update(({ [agent]: _, ...rest }) => rest);
     });
   }
@@ -274,6 +274,7 @@ export class UsageState {
     await this.guard(() => this.budget.saveBudgets({
       perTask: parse(this.draftTask(), this.budget.budgets().perTask),
       daily: parse(this.draftDaily(), this.budget.budgets().daily),
+      monthly: this.budget.budgets().monthly,
     }));
   }
 

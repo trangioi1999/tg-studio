@@ -17,9 +17,9 @@ describe('pricing history', () => {
 
   it('prices a run at what applied when it started', () => {
     PRICE_HISTORY.set([
-      { agent: 'codex', fromMs: 100, input: 1, cachedInput: 0.1, output: 4 },
-      { agent: 'codex', fromMs: 200, input: 2, cachedInput: 0.2, output: 8 },
-      { agent: 'codex', fromMs: 300, input: null, cachedInput: null, output: null },
+      { agent: 'codex', model: '', cacheWrite: null, fromMs: 100, input: 1, cachedInput: 0.1, output: 4 },
+      { agent: 'codex', model: '', cacheWrite: null, fromMs: 200, input: 2, cachedInput: 0.2, output: 8 },
+      { agent: 'codex', model: '', cacheWrite: null, fromMs: 300, input: null, cachedInput: null, output: null },
     ]);
     expect(estimateCost('codex', usage, 50)).toBeNull();
     expect(estimateCost('codex', usage, 150)).toBe(5);
@@ -39,7 +39,7 @@ describe('BudgetService', () => {
     const runs = TestBed.inject(RunsService);
     const budget = TestBed.inject(BudgetService);
     await budget.load();
-    await budget.saveBudgets({ perTask: 0.01, daily: null });
+    await budget.saveBudgets({ perTask: 0.01, daily: null, monthly: null });
     // Mock Claude reports $0.04 for the task, before it ends.
     await runs.startTask('claude', 'đắt', '/repo');
     await wait(300);
@@ -49,11 +49,11 @@ describe('BudgetService', () => {
     expect(runs.selected()!.status).toBe('stopped');
     expect(budget.notices().join()).toContain('ngân sách mỗi task');
     expect(budget.blockReason()).toBeNull();
-    await budget.saveBudgets({ perTask: null, daily: 0.01 });
+    await budget.saveBudgets({ perTask: null, daily: 0.01, monthly: null });
     expect(budget.dailyLevel()).toBe('over');
     expect(budget.blockReason()).toContain('ngân sách ngày');
-    await budget.saveBudgets({ perTask: -1, daily: 0 });
-    expect(budget.budgets()).toEqual({ perTask: null, daily: null });
+    await budget.saveBudgets({ perTask: -1, daily: 0, monthly: null });
+    expect(budget.budgets()).toEqual({ perTask: null, daily: null, monthly: null });
   });
 
   it('stops each turn of a session that is over budget, and retries a stop that failed', async () => {
@@ -61,7 +61,7 @@ describe('BudgetService', () => {
     const runs = TestBed.inject(RunsService);
     const budget = TestBed.inject(BudgetService);
     await budget.load();
-    await budget.saveBudgets({ perTask: 0.01, daily: null });
+    await budget.saveBudgets({ perTask: 0.01, daily: null, monthly: null });
     const stop = vi.spyOn(runs, 'stop').mockResolvedValue();
     const run = { id: 's', agent: 'claude' as const, prompt: 'đắt', cwd: '/r', startedAt: Date.now(), endedAt: null, lines: [], exitCode: null,
       restored: false, task: true, permissions: [], lastMessage: '', group: null, thread: 's', project: '/r', scope: null, waits: [], plan: [], progress: null,
@@ -91,18 +91,18 @@ describe('BudgetService', () => {
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useClass: MockBackend }] });
     const budget = TestBed.inject(BudgetService);
     await budget.load();
-    await budget.setPrice({ agent: 'codex', input: 1, cachedInput: 0, output: 1 }, true);
+    await budget.setPrice({ agent: 'codex', model: '', cacheWrite: null, input: 1, cachedInput: 0, output: 1 }, true);
     expect(estimateCost('codex', usage, 1)).toBe(2);
     // A later backfill must not rewrite the period that already had a price.
-    await budget.setPrice({ agent: 'codex', input: 5, cachedInput: 0, output: 5 }, true);
+    await budget.setPrice({ agent: 'codex', model: '', cacheWrite: null, input: 5, cachedInput: 0, output: 5 }, true);
     expect(estimateCost('codex', usage, 1)).toBe(2);
     expect(estimateCost('codex', usage, Date.now() + 1)).toBe(10);
     PRICE_HISTORY.set([]);
   });
 
   it('parses saved budgets defensively', () => {
-    expect(parseBudgets('{"perTask":2,"daily":"x"}')).toEqual({ perTask: 2, daily: null });
-    expect(parseBudgets('not json')).toEqual({ perTask: null, daily: null });
+    expect(parseBudgets('{"perTask":2,"daily":"x","monthly":150}')).toEqual({ perTask: 2, daily: null, monthly: 150 });
+    expect(parseBudgets('not json')).toEqual({ perTask: null, daily: null, monthly: null });
   });
 });
 

@@ -109,8 +109,8 @@ describe('boardCards', () => {
 
   it('uses historical pricing at startedAt, current-turn duration, and nullable context', () => {
     PRICE_HISTORY.set([
-      { agent: 'claude', fromMs: 0, input: 1, cachedInput: 0, output: 2 },
-      { agent: 'claude', fromMs: now - 5000, input: 10, cachedInput: 0, output: 20 },
+      { agent: 'claude', model: '', cacheWrite: null, fromMs: 0, input: 1, cachedInput: 0, output: 2 },
+      { agent: 'claude', model: '', cacheWrite: null, fromMs: now - 5000, input: 10, cachedInput: 0, output: 20 },
     ]);
     const r = run('priced', { turnAt: now - 1000, usage: { inputTokens: 1_000_000, cachedInputTokens: 0, outputTokens: 0, costUsd: null, source: 'tokens', cumulative: true } });
     expect(boardCards([r], {}, now)[0]).toMatchObject({ durationMs: 1000, costUsd: 1, contextPercent: null, project: '/repo' });

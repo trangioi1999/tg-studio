@@ -160,13 +160,17 @@ fn usage_rows_since_with_final_usage_and_group() {
 #[test]
 fn prices_keep_history_and_reject_bad_numbers() {
     let store = Store::open_in_memory().unwrap();
-    let p = |from_ms, input| PriceRow { agent: AgentKind::Codex, from_ms, input, cached_input: Some(0.1), output: Some(2.0) };
+    let p = |from_ms, input| PriceRow { agent: AgentKind::Codex, model: String::new(), from_ms, input, cached_input: Some(0.1), output: Some(2.0), cache_write: None };
     store.add_price(&p(10, Some(1.0))).unwrap();
     store.add_price(&p(20, Some(1.5))).unwrap();
     store.add_price(&p(30, None)).unwrap();
     assert_eq!(store.prices().unwrap(), vec![p(10, Some(1.0)), p(20, Some(1.5)), p(30, None)]);
     assert!(store.add_price(&p(40, Some(-1.0))).is_err());
     assert!(store.add_price(&p(40, Some(f64::NAN))).is_err());
+    let model = PriceRow { model: "gpt-5-codex".into(), cache_write: Some(0.2), ..p(10, Some(1.25)) };
+    store.add_price(&model).unwrap();
+    assert!(store.prices().unwrap().contains(&model), "cùng thời điểm, khác model là hai giá");
+    assert!(store.add_price(&PriceRow { cache_write: Some(-1.0), ..model.clone() }).is_err());
 }
 
 #[test]
@@ -268,7 +272,7 @@ fn schema_and_foreign_keys_are_initialized() {
         let conn = store.connection().unwrap();
         let version: u32 = conn.pragma_query_value(None, "user_version", |r| r.get(0)).unwrap();
         let foreign_keys: bool = conn.pragma_query_value(None, "foreign_keys", |r| r.get(0)).unwrap();
-        assert_eq!(version, 12);
+        assert_eq!(version, 13);
         assert!(foreign_keys);
         conn.prepare("SELECT model, step, worktree, task_id FROM runs").unwrap();
         conn.prepare("SELECT raw FROM usage_events").unwrap();

@@ -266,10 +266,14 @@ export interface UsageRow {
 /** USD per 1M tokens from `fromMs` on; all null means "no price" from then on. */
 export interface PriceRow {
   agent: AgentId;
+  /** The model this price is for; '' is every model of the agent without its own row. */
+  model: string;
   fromMs: number;
   input: number | null;
   cachedInput: number | null;
   output: number | null;
+  /** For reference only: usage counts cache writes as input (Claude), so estimates ignore it. */
+  cacheWrite: number | null;
 }
 
 /** Serialized diff.rs / worktree.rs types. */

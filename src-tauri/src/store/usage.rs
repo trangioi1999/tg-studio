@@ -61,12 +61,12 @@ impl Store {
 
     pub fn prices(&self) -> Result<Vec<PriceRow>> {
         let conn = self.connection()?;
-        let mut stmt = conn.prepare("SELECT agent, from_ms, input, cached_input, output FROM prices ORDER BY agent, from_ms")?;
+        let mut stmt = conn.prepare("SELECT agent, model, from_ms, input, cached_input, output, cache_write FROM prices ORDER BY agent, model, from_ms")?;
         let rows = stmt.query_map([], |row| {
             let agent: String = row.get(0)?;
             let agent = serde_json::from_value(serde_json::Value::String(agent))
                 .map_err(|e| Error::FromSqlConversionFailure(0, Type::Text, Box::new(e)))?;
-            Ok(PriceRow { agent, from_ms: unsigned(row.get(1)?, 1)?, input: row.get(2)?, cached_input: row.get(3)?, output: row.get(4)? })
+            Ok(PriceRow { agent, model: row.get(1)?, from_ms: unsigned(row.get(2)?, 2)?, input: row.get(3)?, cached_input: row.get(4)?, output: row.get(5)?, cache_write: row.get(6)? })
         })?;
         rows.collect()
     }
@@ -74,10 +74,12 @@ impl Store {
     /// A new price from `from_ms` on. Older runs keep the price they started under.
     pub fn add_price(&self, price: &PriceRow) -> Result<()> {
         let valid = |v: Option<f64>| v.is_none_or(|v| v.is_finite() && v >= 0.0);
-        if ![price.input, price.cached_input, price.output].into_iter().all(valid) { return Err(Error::InvalidQuery); }
+        if ![price.input, price.cached_input, price.output, price.cache_write].into_iter().all(valid) { return Err(Error::InvalidQuery); }
+        let model = price.model.trim();
+        if model.len() > 120 || model.chars().any(char::is_control) { return Err(Error::InvalidQuery); }
         self.connection()?.execute(
-            "INSERT OR REPLACE INTO prices (agent, from_ms, input, cached_input, output) VALUES (?1, ?2, ?3, ?4, ?5)",
-            params![agent_key(price.agent)?, sql_integer(price.from_ms)?, price.input, price.cached_input, price.output],
+            "INSERT OR REPLACE INTO prices (agent, model, from_ms, input, cached_input, output, cache_write) VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7)",
+            params![agent_key(price.agent)?, model, sql_integer(price.from_ms)?, price.input, price.cached_input, price.output, price.cache_write],
         )?;
         Ok(())
     }

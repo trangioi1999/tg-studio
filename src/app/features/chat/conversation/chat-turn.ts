@@ -209,7 +209,7 @@ export class ChatTurn {
   }
 
   protected costOf(r: Run): number | null {
-    return costOf(r.agent, r.usage, r.startedAt).usd;
+    return costOf(r.agent, r.usage, r.startedAt, r.model).usd;
   }
 
   protected duration(r: Run): string {

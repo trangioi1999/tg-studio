@@ -13,6 +13,14 @@ export interface Budgets {
   perTask: number | null;
   /** USD per calendar day across all runs; reaching it stops runs and blocks new ones. */
   daily: number | null;
+  /** USD per calendar month across all runs; same as `daily`, over the month. */
+  monthly: number | null;
+}
+
+/** Midnight of the first day of `at`'s month. */
+export function startOfMonth(at: number): number {
+  const d = new Date(at);
+  return new Date(d.getFullYear(), d.getMonth(), 1).getTime();
 }
 
 const WARN_AT = 0.8;
@@ -26,10 +34,10 @@ export class BudgetService {
   private readonly backend = inject(AgentBackend);
   private readonly runs = inject(RunsService);
 
-  readonly budgets = signal<Budgets>({ perTask: null, daily: null });
+  readonly budgets = signal<Budgets>({ perTask: null, daily: null, monthly: null });
   readonly notices = signal<string[]>([]);
-  /** Today's runs from history, so spending survives an app restart. */
-  private readonly todayRows = signal<UsageRow[]>([]);
+  /** This month's runs from history, so spending survives an app restart. */
+  private readonly monthRows = signal<UsageRow[]>([]);
   /** Turns already stopped for the budget (`run:turnAt`): each later turn of an open
    * session is checked again, and a stop that failed is retried. */
   private readonly stoppedForBudget = new Set<string>();
@@ -39,13 +47,25 @@ export class BudgetService {
   /** Runs that have ended. Log lines of a running agent must not reload history. */
   private readonly endedRuns = computed(() => this.runs.runs().filter((r) => r.status !== 'running').length);
 
-  readonly todayCost = computed(() => {
-    const since = this.dayStart();
+  /** Cost of each run since `since`: live runs first, history for the rest. */
+  private costsSince(since: number): number[] {
     const live = new Map(this.runs.runs().filter((r) => r.startedAt >= since).map((r) => [r.id, r]));
-    let total = 0;
-    for (const row of this.todayRows()) if (row.startedAt >= since && !live.has(row.id)) total += costOf(row.agent, row.usage, row.startedAt).usd ?? 0;
-    for (const r of live.values()) total += costOf(r.agent, r.usage, r.startedAt).usd ?? 0;
-    return total;
+    const out: number[] = [];
+    for (const row of this.monthRows()) if (row.startedAt >= since && !live.has(row.id)) out.push(costOf(row.agent, row.usage, row.startedAt).usd ?? 0);
+    for (const r of live.values()) out.push(costOf(r.agent, r.usage, r.startedAt, r.model).usd ?? 0);
+    return out;
+  }
+
+  readonly todayCost = computed(() => this.costsSince(this.dayStart()).reduce((a, b) => a + b, 0));
+  readonly monthCost = computed(() => this.costsSince(startOfMonth(this.dayStart())).reduce((a, b) => a + b, 0));
+  /** The most a single run cost today (board SettingsBudget, "Per run"). */
+  readonly topRunToday = computed(() => this.costsSince(this.dayStart()).reduce((a, b) => Math.max(a, b), 0));
+
+  readonly monthlyLevel = computed<'none' | 'ok' | 'warn' | 'over'>(() => {
+    const limit = this.budgets().monthly;
+    if (limit === null) return 'none';
+    const spent = this.monthCost();
+    return spent >= limit ? 'over' : spent >= limit * WARN_AT ? 'warn' : 'ok';
   });
 
   readonly dailyLevel = computed<'none' | 'ok' | 'warn' | 'over'>(() => {
@@ -57,10 +77,10 @@ export class BudgetService {
 
   /** Why new work is refused, if it is. */
   readonly blockReason = computed(() => {
-    const limit = this.budgets().daily;
-    return this.dailyLevel() === 'over' && limit !== null
-      ? t('usage.blockDaily', { spent: fmtUsd(this.todayCost()), limit: fmtUsd(limit) })
-      : null;
+    const { daily, monthly } = this.budgets();
+    if (this.dailyLevel() === 'over' && daily !== null) return t('usage.blockDaily', { spent: fmtUsd(this.todayCost()), limit: fmtUsd(daily) });
+    if (this.monthlyLevel() === 'over' && monthly !== null) return t('usage.blockMonthly', { spent: fmtUsd(this.monthCost()), limit: fmtUsd(monthly) });
+    return null;
   });
 
   constructor() {
@@ -75,20 +95,20 @@ export class BudgetService {
     inject(DestroyRef).onDestroy(() => clearInterval(timer));
     effect(() => {
       const { perTask } = this.budgets();
-      const over = this.dailyLevel() === 'over';
+      const over = this.dailyLevel() === 'over' || this.monthlyLevel() === 'over';
       const running = this.runs.running();
       untracked(() => {
         for (const r of running) {
           const turn = `${r.id}:${turnStart(r)}`;
           if (this.stoppedForBudget.has(turn)) continue;
-          const spent = costOf(r.agent, r.usage, r.startedAt).usd;
+          const spent = costOf(r.agent, r.usage, r.startedAt, r.model).usd;
           const taskOver = perTask !== null && spent !== null && spent >= perTask;
           if (!taskOver && !over) continue;
           this.stoppedForBudget.add(turn);
           this.runs.stop(r.id).catch(() => this.stoppedForBudget.delete(turn));
           this.notice(taskOver
             ? t('usage.stoppedTask', { name: r.prompt || r.agent, spent: fmtUsd(spent), limit: fmtUsd(perTask) })
-            : t('usage.stoppedDaily', { name: r.prompt || r.agent }));
+            : this.dailyLevel() === 'over' ? t('usage.stoppedDaily', { name: r.prompt || r.agent }) : t('usage.stoppedMonthly', { name: r.prompt || r.agent }));
         }
       });
     });
@@ -107,26 +127,27 @@ export class BudgetService {
 
   private async loadToday(): Promise<void> {
     try {
-      this.todayRows.set(await this.backend.usageReport(startOfDay(Date.now())));
+      this.monthRows.set(await this.backend.usageReport(startOfMonth(Date.now())));
     } catch {
       /* history is optional */
     }
   }
 
   async saveBudgets(b: Budgets): Promise<void> {
-    const clean = { perTask: positive(b.perTask), daily: positive(b.daily) };
+    const clean = { perTask: positive(b.perTask), daily: positive(b.daily), monthly: positive(b.monthly) };
     await this.backend.setSetting('budgets', JSON.stringify(clean));
     this.budgets.set(clean);
   }
 
   /**
-   * A new price applies from now; earlier runs keep theirs. With `backfill` it also
-   * covers runs before the first price this agent ever had, never a priced period.
+   * A new price applies to runs from `from` on (the board: "from today on"); earlier runs keep
+   * theirs. With `backfill` it also covers runs before the first price this agent and model
+   * ever had, never a priced period.
    */
-  async setPrice(price: Omit<PriceRow, 'fromMs'>, backfill = false): Promise<void> {
-    const first = PRICE_HISTORY().filter((p) => p.agent === price.agent).reduce((m, p) => Math.min(m, p.fromMs), Infinity);
+  async setPrice(price: Omit<PriceRow, 'fromMs'>, backfill = false, from = Date.now()): Promise<void> {
+    const first = PRICE_HISTORY().filter((p) => p.agent === price.agent && p.model === price.model).reduce((m, p) => Math.min(m, p.fromMs), Infinity);
     if (backfill && first > 0) await this.backend.addPrice({ ...price, fromMs: 0 });
-    await this.backend.addPrice({ ...price, fromMs: Date.now() });
+    await this.backend.addPrice({ ...price, fromMs: from });
     PRICE_HISTORY.set(await this.backend.listPrices());
   }
 
@@ -146,8 +167,9 @@ function positive(v: number | null): number | null {
 export function parseBudgets(raw: string): Budgets {
   try {
     const v = JSON.parse(raw) as Partial<Budgets>;
-    return { perTask: positive(typeof v.perTask === 'number' ? v.perTask : null), daily: positive(typeof v.daily === 'number' ? v.daily : null) };
+    const num = (x: unknown) => positive(typeof x === 'number' ? x : null);
+    return { perTask: num(v.perTask), daily: num(v.daily), monthly: num(v.monthly) };
   } catch {
-    return { perTask: null, daily: null };
+    return { perTask: null, daily: null, monthly: null };
   }
 }

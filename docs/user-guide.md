@@ -145,8 +145,8 @@ Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** 
 
 - Màn **Chi phí**: chi phí và token theo ngày theo agent, bảng mọi lượt chạy, **Xuất CSV** (lưu vào Downloads). Bảng giá và ngân sách sửa ở **Cài đặt → Ngân sách và giá** (nút **Giá & ngân sách** ở màn Chi phí mở thẳng tới đó).
 - **reported**: chi phí do CLI tự báo (Claude Code). **estimated**: token × bảng giá bạn nhập. **chưa có giá**: chỉ có token.
-- **Bảng giá** (USD / 1 triệu token): giá mới áp dụng từ lúc bấm, lượt cũ giữ giá cũ. Đánh dấu *Áp dụng cho cả các lượt trước* để định giá dữ liệu cũ chưa có giá.
-- **Ngân sách**: mỗi task và mỗi ngày. Vượt mức task thì run đó dừng; chạm mức ngày thì mọi run dừng và không giao việc mới được. Nhiều agent chỉ báo chi phí khi xong, nên việc dừng chỉ xảy ra khi đã có số.
+- **Bảng giá** (USD / 1 triệu token): mỗi dòng là một model; **+ Thêm model** (để trống tên model là giá cho mọi model còn lại của agent), bấm một dòng để sửa. Giá mới áp cho lượt chạy từ đầu hôm nay, lượt cũ hơn giữ giá cũ. Cột Ghi cache chỉ để tham khảo.
+- **Ngân sách**: ba thẻ Hằng ngày, Hằng tháng, Mỗi lượt chạy (bấm "trên $…" để đổi mức). Vượt mức lượt chạy thì run đó dừng; chạm mức ngày hoặc tháng thì mọi run dừng và không giao việc mới được. Nhiều agent chỉ báo chi phí khi xong, nên việc dừng chỉ xảy ra khi đã có số.
 - **Hạn mức gói** (5 giờ, 7 ngày) ở màn **Sử dụng và chi phí**: Claude đọc bằng lệnh `/usage` của Claude Code (không tốn token) lúc mở app và mỗi 5 phút; Codex đọc từ nhật ký phiên của Codex, cả khi bạn chạy Codex ngoài app. Bấm vào số để cập nhật ngay. Với gói Pro/Max, "chi phí" chỉ là giá API quy đổi; phần bị trừ thật là hạn mức gói.
 
 ## 10. Kết nối: MCP và Skills

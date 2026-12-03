@@ -30,7 +30,7 @@ impl Store {
                 CREATE INDEX usage_events_run_id_at ON usage_events(run_id, at, id);
                 PRAGMA user_version = 1;
             ")?,
-            1..=12 => {},
+            1..=13 => {},
             _ => return Err(Error::InvalidQuery),
         }
         if version < 2 {
@@ -98,6 +98,19 @@ impl Store {
         if version < 12 {
             tx.execute_batch("ALTER TABLE runs ADD COLUMN account_id TEXT;
                 PRAGMA user_version = 12;")?;
+        }
+        if version < 13 {
+            // Prices per model (board SettingsBudget); '' is the agent's price for any other model.
+            tx.execute_batch("
+                CREATE TABLE prices_v13 (
+                    agent TEXT NOT NULL, model TEXT NOT NULL DEFAULT '', from_ms INTEGER NOT NULL,
+                    input REAL, cached_input REAL, output REAL, cache_write REAL,
+                    PRIMARY KEY (agent, model, from_ms)
+                );
+                INSERT INTO prices_v13 (agent, model, from_ms, input, cached_input, output) SELECT agent, '', from_ms, input, cached_input, output FROM prices;
+                DROP TABLE prices;
+                ALTER TABLE prices_v13 RENAME TO prices;
+                PRAGMA user_version = 13;")?;
         }
         tx.commit()?;
         Ok(Store(Mutex::new(conn)))

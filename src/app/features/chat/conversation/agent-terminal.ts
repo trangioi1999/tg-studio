@@ -173,7 +173,7 @@ export class AgentTerminal {
   protected readonly status = computed(() => turnStatus(this.run()));
   protected readonly label = computed(() => TURN_LABEL[this.status()]);
   protected readonly dm = computed(() => canMessage(this.run()));
-  protected readonly cost = computed(() => { const r = this.run(); return costOf(r.agent, r.usage, r.startedAt).usd; });
+  protected readonly cost = computed(() => { const r = this.run(); return costOf(r.agent, r.usage, r.startedAt, r.model).usd; });
   protected readonly elapsed = computed(() => { const r = this.run(); return clock(runEnd(r, r.status === 'running' ? this.runs.now() : 0) - turnStart(r)); });
 
   constructor() {

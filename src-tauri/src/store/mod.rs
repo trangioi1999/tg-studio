@@ -42,10 +42,16 @@ pub struct StoredLine {
 #[serde(rename_all = "camelCase")]
 pub struct PriceRow {
     pub agent: AgentKind,
+    /// The model this price is for; empty: every model of the agent without its own row.
+    #[serde(default)]
+    pub model: String,
     pub from_ms: u64,
     pub input: Option<f64>,
     pub cached_input: Option<f64>,
     pub output: Option<f64>,
+    /// Cache write, for reference: usage counts it in input (Claude), so estimates do not use it.
+    #[serde(default)]
+    pub cache_write: Option<f64>,
 }
 
 /// One run for the usage ledger: what it was and what it used in the end.

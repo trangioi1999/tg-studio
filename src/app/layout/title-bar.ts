@@ -132,7 +132,7 @@ export class TitleBar {
     if (!r || this.ui.screen() !== 'chat') return null;
     const all = this.runs.runs().filter((x) => (r.group ? x.group === r.group : x.thread === r.thread) && x.usage);
     if (!all.length) return null;
-    const usd = all.reduce((n, x) => n + (costOf(x.agent, x.usage, x.startedAt).usd ?? 0), 0);
+    const usd = all.reduce((n, x) => n + (costOf(x.agent, x.usage, x.startedAt, x.model).usd ?? 0), 0);
     const tok = all.reduce((n, x) => n + x.usage!.inputTokens + x.usage!.cachedInputTokens + x.usage!.outputTokens, 0);
     return `${fmtUsd(usd)} · ${fmtTokens(tok)} tok`;
   });

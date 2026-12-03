@@ -64,7 +64,19 @@ export class MockBackend extends AgentBackend {
   /** A run's own subagents (`<run>~n`), stopped with it. */
   private subagents = new Map<string, string[]>();
   private composites = new Map<string, FileDiff[]>();
-  private prices: PriceRow[] = [];
+  /** Board SettingsBudget's table; Claude reports its own cost, so its rows are only a fallback. */
+  private prices: PriceRow[] = (() => {
+    const day = 86_400_000, at = Date.now();
+    const row = (agent: AgentId, model: string, input: number, output: number, cachedInput: number, cacheWrite: number | null, ago: number): PriceRow =>
+      ({ agent, model, fromMs: at - ago * day, input, output, cachedInput, cacheWrite });
+    return [
+      row('claude', 'claude-opus-4-5', 5, 25, 0.5, 6.25, 9),
+      row('claude', 'claude-sonnet-4-5', 3, 15, 0.3, 3.75, 65),
+      row('claude', 'claude-haiku-4-5', 1, 5, 0.1, 1.25, 49),
+      row('codex', 'gpt-5-codex', 1.25, 10, 0.125, null, 79),
+      row('gemini', 'gemini-2.5-pro', 1.25, 10, 0.31, null, 169),
+    ];
+  })();
   private mcp: McpServer[] = [];
   private skills = new Map<string, string>();
   private installed = new Map<string, string>();
@@ -884,8 +896,9 @@ export class MockBackend extends AgentBackend {
   }
 
   async addPrice(price: PriceRow): Promise<void> {
-    if ([price.input, price.cachedInput, price.output].some((v) => v !== null && (!Number.isFinite(v) || v < 0))) throw appError('usage.invalidPrice', 'Giá phải là số không âm.');
-    this.prices = [...this.prices.filter((p) => !(p.agent === price.agent && p.fromMs === price.fromMs)), price];
+    if ([price.input, price.cachedInput, price.output, price.cacheWrite].some((v) => v !== null && v !== undefined && (!Number.isFinite(v) || v < 0))) throw appError('usage.invalidPrice', 'Giá phải là số không âm.');
+    const row = { ...price, model: (price.model ?? '').trim(), cacheWrite: price.cacheWrite ?? null };
+    this.prices = [...this.prices.filter((p) => !(p.agent === row.agent && p.model === row.model && p.fromMs === row.fromMs)), row];
   }
 
   async getSetting(key: SettingKey): Promise<string | null> {

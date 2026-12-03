@@ -139,7 +139,7 @@ export class AgentWindow {
   });
   protected readonly cost = computed(() => {
     const r = this.run();
-    return r ? costOf(r.agent, r.usage, r.startedAt).usd : null;
+    return r ? costOf(r.agent, r.usage, r.startedAt, r.model).usd : null;
   });
   protected readonly elapsed = computed(() => {
     const r = this.run();
