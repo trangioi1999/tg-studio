@@ -15,6 +15,35 @@ import { t } from '../../i18n/translate';
 
 const PAGE = 15;
 
+export type UsageRange = 'today' | '7' | '14' | 'month';
+
+/** Days a range covers, today included; a month is the calendar month so far. */
+export function rangeDays(r: UsageRange, now: number): number {
+  return r === 'today' ? 1 : r === 'month' ? new Date(now).getDate() : Number(r);
+}
+
+export interface ConversationCost {
+  key: string;
+  title: string;
+  project: string;
+  /** The newest run, for the date. */
+  at: number;
+  agents: AgentId[];
+  /** Delegated agents and the agent's own subagents. */
+  subs: number;
+  /** Agents that ran the same request side by side; 0 when none. */
+  parallel: number;
+  input: number;
+  output: number;
+  cached: number;
+  cost: number;
+  hasTokens: boolean;
+  /** A run of it the chat can open. */
+  open: string | null;
+  /** Cost bar, percent of the most expensive. */
+  width: number;
+}
+
 /** Usage ledger: KPIs against the previous period, a daily chart, spend per agent, plan limits and every run. */
 /** What the Usage screen's parts share: the ledger of the range, filters, chart, prices and budgets. Provided by UsageScreen. */
 @Injectable()
@@ -25,7 +54,9 @@ export class UsageState {
   readonly budget = inject(BudgetService);
   readonly meta = AGENT_META;
   readonly agentIds = AGENT_IDS;
-  readonly ranges = [7, 30, 90];
+  /** Board `Usage`: Today, 7 days, 14 days (default) and this calendar month. */
+  readonly ranges: UsageRange[] = ['today', '7', '14', 'month'];
+  readonly range = signal<UsageRange>('14');
     readonly tok = fmtTokens;
   readonly usd = fmtUsd;
   readonly tokens = tokensOf;
@@ -36,7 +67,7 @@ export class UsageState {
     return { reported: t('usage.srcReported'), estimated: t('usage.srcEstimated'), unpriced: t('usage.unpriced'), none: t('usage.srcNone') };
   }
 
-  readonly days = signal(30);
+  readonly days = signal(14);
   readonly measure = signal<Measure>('cost');
   /** Runs of the range and of the period before it, so the KPIs can compare. */
   private readonly loaded = signal<UsageRow[]>([]);
@@ -175,6 +206,15 @@ export class UsageState {
     }
   }
 
+  rangeLabel(r: UsageRange): string {
+    return r === 'today' ? t('usage.rangeToday') : r === 'month' ? t('usage.rangeMonth') : t('usage.days', { n: Number(r) });
+  }
+
+  setRange(r: UsageRange): void {
+    this.range.set(r);
+    this.setDays(rangeDays(r, Date.now()));
+  }
+
   setDays(d: number): void {
     this.days.set(d);
     if (this.day() !== null && this.day()! < this.dayAgo(d - 1)) this.day.set(null);
@@ -186,6 +226,62 @@ export class UsageState {
 
   toggleAgent(a: AgentId): void {
     this.agent.update((x) => (x === a ? null : a));
+  }
+
+  /**
+   * Board `Usage`, "Most expensive conversations": the range's runs gathered by conversation. A run
+   * the app has loaded knows its conversation (`Run.thread`, a child goes with its parent);
+   * the rest fall back to their parallel group, then to themselves.
+   */
+  readonly conversations = computed<ConversationCost[]>(() => {
+    PRICE_HISTORY();
+    const live = new Map(this.runs.runs().map((r) => [r.id, r]));
+    const groups = new Map<string, ConversationCost & { first: number; groups: Map<string, number> }>();
+    for (const row of this.rows()) {
+      const run = live.get(row.id);
+      const parentId = run?.parent ?? (row.id.includes('~') ? row.id.split('~')[0] : null);
+      const root = parentId ? live.get(parentId) ?? run : run;
+      const key = root?.thread ?? row.group ?? parentId ?? row.id;
+      let g = groups.get(key);
+      if (!g) {
+        g = { key, title: '', project: root?.project ? root.project.split(/[\\/]/).filter(Boolean).pop() ?? '' : '', at: row.startedAt, agents: [], subs: 0, parallel: 0,
+          input: 0, output: 0, cached: 0, cost: 0, hasTokens: false, open: null, width: 0, first: Infinity, groups: new Map() };
+        groups.set(key, g);
+      }
+      if (parentId) g.subs++;
+      else {
+        if (!g.agents.includes(row.agent)) g.agents.push(row.agent);
+        if (row.startedAt < g.first) { g.first = row.startedAt; g.title = row.prompt.split('\n')[0].trim(); }
+        if (row.group) g.groups.set(row.group, (g.groups.get(row.group) ?? 0) + 1);
+      }
+      g.at = Math.max(g.at, row.startedAt);
+      const u = row.usage;
+      if (u && (u.inputTokens || u.outputTokens || u.cachedInputTokens)) g.hasTokens = true;
+      g.input += u?.inputTokens ?? 0;
+      g.output += u?.outputTokens ?? 0;
+      g.cached += u?.cachedInputTokens ?? 0;
+      g.cost += costOf(row.agent, row.usage, row.startedAt).usd ?? 0;
+      if (this.openable().has(row.id) && !parentId) g.open = row.id;
+    }
+    const list = [...groups.values()].map(({ first: _f, groups: gs, ...c }) => ({ ...c, parallel: Math.max(0, ...gs.values()) > 1 ? Math.max(...gs.values()) : 0 }));
+    list.sort((a, b) => b.cost - a.cost);
+    const top = list[0]?.cost ?? 0;
+    return list.slice(0, 5).map((c) => ({ ...c, width: top > 0 ? Math.max(2, (c.cost / top) * 100) : 0 }));
+  });
+
+  /** Share of input read from cache (inputTokens never includes it, CLAUDE.md usage rule). */
+  convoCache(c: ConversationCost): string {
+    const all = c.input + c.cached;
+    return c.hasTokens && all ? `${Math.round((c.cached / all) * 100)}%` : '—';
+  }
+
+  convoMeta(c: ConversationCost): string {
+    const day = c.at >= this.today() ? t('usage.todayLower') : fmtDate(c.at, { day: 'numeric', month: 'short' });
+    return [c.project, day, c.parallel ? t('usage.inParallel', { n: c.parallel }) : ''].filter(Boolean).join(' · ');
+  }
+
+  openConversation(c: ConversationCost): void {
+    if (c.open) this.ui.openRun(c.open);
   }
 
   open(r: UsageRow): void {

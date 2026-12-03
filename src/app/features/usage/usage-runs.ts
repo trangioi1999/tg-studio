@@ -8,7 +8,7 @@ import { t } from '../../i18n/translate';
   selector: 'tg-usage-runs',
   imports: [AgentAvatar],
   template: `
-<section class="pg-card" [attr.aria-label]="t('usage.runsTitle')">
+<section class="pg-card" id="usage-runs" [attr.aria-label]="t('usage.runsTitle')">
   <div class="cost-table-tools">
     <h2>{{ t('usage.runsTitle') }}</h2>
     <span class="dim">{{ use.filtered().length === use.rows().length ? use.rows().length : use.filtered().length + ' / ' + use.rows().length }}</span>
