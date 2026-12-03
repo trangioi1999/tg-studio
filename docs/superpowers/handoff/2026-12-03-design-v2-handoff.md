@@ -7,9 +7,9 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - Xong đợt nào thì push đợt đó lên nhánh của phiên và `main` (ví dụ `git push origin HEAD:claude/vigilant-shannon-1kotbi && git push origin HEAD:main`).
 - Commit message viết bằng tiếng Anh, theo Conventional Commits: `type(scope): subject` (ví dụ `feat(notices): …`, `docs(design): …`, `fix(chat): …`), như các commit cũ `feat(settings): …`. Theme dùng chung (`src/theme/`, `_palette.scss` là nơi duy nhất có hex).
 
-## Tiến độ (ước lượng ~98 % của kế hoạch)
+## Tiến độ (100 % các task của kế hoạch)
 
-Đã xong và đã push: Đợt 0, T1.1, T1.3, T2.2, phần lớn T3.1, T3.2 bước 1–2, T3.3, và các tab của T3.4:
+Đã xong và đã push: Đợt 0, T1.1, T1.3, T2.2, T3.1, T3.2 (cả bước 3: khối lệnh OSC 633, Phóng to, phím tắt), T3.3, và các tab của T3.4:
 - Agent, Chung, Tài khoản, Proxy, Mạng, Ngân sách và giá.
 - Chẩn đoán (`acb38c1`).
 - Giới thiệu (`f8c14de`).
@@ -33,8 +33,7 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 ## Việc còn lại
 
 - **Đợt 4:** xong.
-- **Phần sót của các đợt trước:**
-  - T3.2 bước 3: khối lệnh OSC 633, Phóng to, phím tắt.
+- **Phần sót của các đợt trước:** hết. Việc tiếp theo (ngoài kế hoạch này): khối lệnh cho PowerShell (OSC 633 qua `prompt`), và chụp lại màn hình so board trên bản Tauri thật.
 
 ## Ghi chú kỹ thuật
 

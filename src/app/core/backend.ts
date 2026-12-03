@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -191,6 +191,8 @@ export abstract class AgentBackend {
   abstract terminalClose(id: string): Promise<void>;
   abstract onTerminalOutput(handler: (id: string, data: string) => void): Promise<Unlisten>;
   abstract onTerminalExit(handler: (id: string, code: number | null) => void): Promise<Unlisten>;
+  /** Command blocks of shells with the integration (zsh, bash); others send none. */
+  abstract onTerminalCommand(handler: (e: TerminalCommand) => void): Promise<Unlisten>;
 }
 
 export const isTauri = (): boolean =>
@@ -481,6 +483,9 @@ export class TauriBackend extends AgentBackend {
   }
   onTerminalExit(handler: (id: string, code: number | null) => void) {
     return listen<{ id: string; code: number | null }>('terminal-exit', (e) => handler(e.payload.id, e.payload.code));
+  }
+  onTerminalCommand(handler: (e: TerminalCommand) => void) {
+    return listen<TerminalCommand>('terminal-command', (e) => handler(e.payload));
   }
   onEvent(handler: (event: AgentEvent) => void) {
     return listen<AgentEvent>('agent-event', (e) => handler(e.payload));

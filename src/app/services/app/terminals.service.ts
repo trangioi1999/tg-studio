@@ -29,6 +29,19 @@ export interface TerminalState {
   cwd: string;
 }
 
+/** A command the user ran in a shell with the integration (board `Terminal`, blocks). */
+export interface TermCommand {
+  command: string;
+  startedAt: number;
+  endedAt: number | null;
+  code: number | null;
+  /** The end of its output, plain text (for "Ask <agent> to fix"). */
+  output: string;
+}
+
+/** Blocks kept per conversation. */
+const MAX_COMMANDS = 20;
+
 interface Session {
   key: string;
   term: XtermLike;
@@ -48,6 +61,8 @@ export class TerminalsService {
   private listening: Promise<void> | null = null;
   /** Per conversation: absent until its shell is first opened. */
   readonly state = signal<Record<string, TerminalState>>({});
+  /** Per conversation, oldest first: empty for a shell without the integration. */
+  readonly commands = signal<Record<string, TermCommand[]>>({});
 
   constructor() {
     const theme = inject(ThemeService);
@@ -101,12 +116,34 @@ export class TerminalsService {
       await this.backend.terminalClose(id).catch(() => undefined);
     }
     s.term.write('\r\n');
+    this.commands.update(({ [key]: _, ...rest }) => rest);
     await this.start(s, cwd);
     s.term.focus();
   }
 
   clear(key: string): void {
     this.sessions.get(key)?.term.clear();
+    this.commands.update(({ [key]: _, ...rest }) => rest);
+  }
+
+  /** ⌃C to the shell: stops the command in front. */
+  interrupt(key: string): void {
+    this.type(key, '\x03');
+  }
+
+  /** Runs `command` again, as if typed. */
+  rerun(key: string, command: string): void {
+    this.type(key, `${command}\r`);
+  }
+
+  focus(key: string): void {
+    this.sessions.get(key)?.term.focus();
+  }
+
+  private type(key: string, data: string): void {
+    const s = this.sessions.get(key);
+    if (s?.id) this.backend.terminalWrite(s.id, data).catch(() => undefined);
+    s?.term.focus();
   }
 
   /** Refits after the panel changed size and tells the shell. */
@@ -126,6 +163,7 @@ export class TerminalsService {
     s.term.dispose();
     s.host.remove();
     this.state.update(({ [key]: _, ...rest }) => rest);
+    this.commands.update(({ [key]: _, ...rest }) => rest);
   }
 
   private async start(s: Session, cwd: string): Promise<void> {
@@ -142,6 +180,13 @@ export class TerminalsService {
       s.term.write(`\x1b[31m${t('shell.terminalOpenFailed', { error: errorText(e) })}\x1b[0m\r\n`);
       this.state.update((st) => ({ ...st, [s.key]: { alive: false, shell: '', cwd } }));
     }
+  }
+
+  private endLast(key: string, end: Pick<TermCommand, 'code' | 'output'>): void {
+    const list = this.commands()[key];
+    const last = list?.at(-1);
+    if (!last || last.endedAt !== null) return;
+    this.commands.update((all) => ({ ...all, [key]: [...list.slice(0, -1), { ...last, ...end, endedAt: Date.now() }] }));
   }
 
   private byId(id: string): Session | undefined {
@@ -162,6 +207,18 @@ export class TerminalsService {
         s.id = null;
         s.term.write(`\r\n\x1b[2m[${t('shell.terminalExited')}]\x1b[0m\r\n`);
         this.state.update((st) => ({ ...st, [s.key]: { ...st[s.key], alive: false } }));
+        // A command cut off by the shell's end is not left running.
+        this.endLast(s.key, { code: null, output: '' });
+      });
+      await this.backend.onTerminalCommand((e) => {
+        const s = this.byId(e.id);
+        if (!s) return;
+        if (e.kind === 'start') {
+          const block: TermCommand = { command: e.command ?? '', startedAt: Date.now(), endedAt: null, code: null, output: '' };
+          this.commands.update((all) => ({ ...all, [s.key]: [...(all[s.key] ?? []), block].slice(-MAX_COMMANDS) }));
+        } else {
+          this.endLast(s.key, { code: e.code, output: e.output ?? '' });
+        }
       });
     })();
     return this.listening;

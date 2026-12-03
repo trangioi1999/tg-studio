@@ -6,7 +6,10 @@ import { UiService } from '../../services/app/ui.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { Run } from '../../services/runs/run';
 import { setLang } from '../../i18n/translate';
-import { Terminal } from './terminal';
+import { Terminal, blockTime, commandFixMessage } from './terminal';
+import { TerminalsService, XTERM, XtermLike } from '../../services/app/terminals.service';
+
+const fakeXterm = async (): Promise<XtermLike> => ({ cols: 80, rows: 24, open() {}, write() {}, onData() {}, fit() {}, focus() {}, refreshTheme() {}, clear() {}, dispose() {} });
 
 class FakeBackend extends MockBackend {
   override detectAgents(): Promise<DetectedAgent[]> { return Promise.resolve([]); }
@@ -111,5 +114,77 @@ describe('Bottom panel log', () => {
     } finally {
       setLang('vi');
     }
+  });
+});
+
+describe('Terminal command blocks', () => {
+  afterEach(() => setLang('vi'));
+
+  it('times blocks like the board and tells the agent the command and its output', () => {
+    expect(blockTime(120)).toBe('0.1 s');
+    expect(blockTime(6400)).toBe('6.4 s');
+    expect(blockTime(130_000)).toBe('2 m 10 s');
+    const msg = commandFixMessage({ command: 'npm test', startedAt: 0, endedAt: 1, code: 1, output: 'a\nFAIL b' });
+    expect(msg).toContain('`npm test`');
+    expect(msg).toContain('mã 1');
+    expect(msg).toContain('FAIL b');
+  });
+
+  it('shows the latest block; a failed one asks the conversation agent to fix it', async () => {
+    try { localStorage.setItem('tg.bottom', 'shell'); } catch { /* none */ }
+    const backend = new FakeBackend();
+    const sent: [string, string][] = [];
+    backend.sendMessage = async (id: string, text: string) => { sent.push([id, text]); };
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }, { provide: XTERM, useValue: fakeXterm }] });
+    setLang('en');
+    const runs = TestBed.inject(RunsService);
+    await flush();
+    runs.runs.set([run({ id: 'p', status: 'idle' })]);
+    runs.selectedId.set('p');
+    const fixture = TestBed.createComponent(Terminal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    el.querySelector<HTMLButtonElement>('.sp-drawer-toggle')!.click();
+    fixture.detectChanges();
+    const terminals = TestBed.inject(TerminalsService);
+    terminals.commands.set({ t: [{ command: 'npm run dev', startedAt: 0, endedAt: null, code: null, output: '' }] });
+    fixture.detectChanges();
+    expect(el.querySelector('.tk')!.getAttribute('data-state')).toBe('running');
+    expect(el.querySelector('.tk-meta')!.textContent).toContain('Stop');
+    terminals.commands.set({ t: [{ command: 'npm test', startedAt: 0, endedAt: 6400, code: 1, output: 'FAIL agent-window.spec.ts' }] });
+    fixture.detectChanges();
+    expect(el.querySelector('.tk')!.getAttribute('data-state')).toBe('fail');
+    expect(el.querySelector('.tk-meta')!.textContent).toContain('✗ exit 1');
+    expect(el.querySelector('.tk-meta')!.textContent).toContain('6.4 s');
+    const fix = el.querySelector<HTMLButtonElement>('.tk-fix')!;
+    expect(fix.textContent).toContain('Ask Claude to fix');
+    fix.click();
+    await flush();
+    fixture.detectChanges();
+    expect(sent[0][0]).toBe('p');
+    expect(sent[0][1]).toContain('FAIL agent-window.spec.ts');
+    expect(el.querySelector('.tk-fix.sent')!.textContent).toContain('Sent to Claude');
+  });
+
+  it('maximizes over the side panel and opens tabs with ⌘T and ⌘⇧L', async () => {
+    try { localStorage.setItem('tg.bottom', 'shell'); } catch { /* none */ }
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }, { provide: XTERM, useValue: fakeXterm }] });
+    const runs = TestBed.inject(RunsService);
+    await flush();
+    runs.runs.set([run({ id: 'p' })]);
+    runs.selectedId.set('p');
+    const fixture = TestBed.createComponent(Terminal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 'L', ctrlKey: true, shiftKey: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('.lg-body')).not.toBeNull();
+    expect(TestBed.inject(UiService).sideOpen()).toBe(true);
+    window.dispatchEvent(new KeyboardEvent('keydown', { key: 't', ctrlKey: true }));
+    fixture.detectChanges();
+    expect(el.querySelector('.lg-body')).toBeNull();
+    el.querySelector<HTMLButtonElement>('[aria-label="Phóng to"]')!.click();
+    fixture.detectChanges();
+    expect(el.classList).toContain('max');
   });
 });

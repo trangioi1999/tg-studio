@@ -448,6 +448,18 @@ export interface TerminalInfo {
   fresh: boolean;
 }
 
+/** A command block of a user shell (OSC 633 marks, `system/shell_marks.rs`). */
+export interface TerminalCommand {
+  id: string;
+  kind: 'start' | 'end';
+  /** With `start`. */
+  command: string | null;
+  /** With `end`: the exit code, null when the shell did not say. */
+  code: number | null;
+  /** With `end`: the end of the command's output, as plain text. */
+  output: string | null;
+}
+
 /** Hooks of a project, kept by the app (not in the repository). */
 export interface ProjectSettings {
   /** Run once in each new draft before its agent starts; `$TG_ROOT_PATH` is the project folder. */

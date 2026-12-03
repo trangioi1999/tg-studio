@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings, JsonValue } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings, JsonValue } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -1054,6 +1054,9 @@ export class MockBackend extends AgentBackend {
   private shells = new Map<string, { id: string; cwd: string; line: string }>();
   private outputHandlers: ((id: string, data: string) => void)[] = [];
   private exitHandlers: ((id: string, code: number | null) => void)[] = [];
+  private commandHandlers: ((e: TerminalCommand) => void)[] = [];
+  /** Shells with a command still running (`npm run dev`), stopped by ⌃C. */
+  private runningCmd = new Set<string>();
 
   private projectHooks = new Map<string, ProjectSettings>();
   /** Checks run per run, so a prompt naming "failcheck" fails once and then passes. */
@@ -1109,7 +1112,23 @@ export class MockBackend extends AgentBackend {
           this.exitHandlers.forEach((h) => h(id, 0));
           return;
         }
-        out(`\r\n${cmd ? `(mô phỏng) ${cmd}\r\n` : ''}$ `);
+        if (!cmd) { out('\r\n$ '); continue; }
+        // Command blocks like a shell with the integration: tests fail, a dev server keeps running.
+        const mark = (e: Omit<TerminalCommand, 'id'>) => this.commandHandlers.forEach((h) => h({ id, ...e }));
+        mark({ kind: 'start', command: cmd, code: null, output: null });
+        if (/\bdev\b|\bserve\b/.test(cmd)) {
+          this.runningCmd.add(id);
+          out('\r\n  ➜  Local:   http://localhost:4200/\r\n  ✔ Compiled · watching for changes\r\n');
+          continue;
+        }
+        const failed = /test|fail|false/.test(cmd);
+        const output = failed ? '✓ delegations.spec.ts (9 tests)\n✗ agent-window.spec.ts (14 tests | 2 failed)\n  → Esc closes the window before stopping the agent' : `(mô phỏng) ${cmd}`;
+        out(`\r\n${output.replace(/\n/g, '\r\n')}\r\n$ `);
+        setTimeout(() => mark({ kind: 'end', command: null, code: failed ? 1 : 0, output }), failed ? 600 : 50);
+      } else if (ch === '\u0003') {
+        shell.line = '';
+        out('^C\r\n$ ');
+        if (this.runningCmd.delete(id)) this.commandHandlers.forEach((h) => h({ id, kind: 'end', command: null, code: 130, output: '' }));
       } else if (ch === '\u007f') {
         if (shell.line) { shell.line = shell.line.slice(0, -1); out('\b \b'); }
       } else {
@@ -1133,6 +1152,11 @@ export class MockBackend extends AgentBackend {
   async onTerminalExit(handler: (id: string, code: number | null) => void): Promise<Unlisten> {
     this.exitHandlers.push(handler);
     return () => (this.exitHandlers = this.exitHandlers.filter((h) => h !== handler));
+  }
+
+  async onTerminalCommand(handler: (e: TerminalCommand) => void): Promise<Unlisten> {
+    this.commandHandlers.push(handler);
+    return () => (this.commandHandlers = this.commandHandlers.filter((h) => h !== handler));
   }
 
   async onEvent(handler: (e: AgentEvent) => void): Promise<Unlisten> {

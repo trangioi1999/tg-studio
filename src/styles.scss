@@ -354,6 +354,34 @@ tg-workbench { display: flex; flex-direction: column; }
 .tty-where { max-width: 50%; font-size: var(--fs-sm); }
 .tty-host { flex: 1; min-height: 0; padding: 4px 0 4px 12px; background: var(--surface-bg); overflow: hidden; }
 .tty-term { width: 100%; height: 100%; }
+.tty-host:focus-within { outline: none; }
+/* Command block of the shell (board `Terminal`): the latest command, its status and actions. */
+.tk { flex: none; display: grid; grid-template-columns: 3px minmax(0, 1fr); margin: 6px 10px 0; border-radius: var(--r-md); }
+.tk:hover { background: var(--hover); }
+.tk-rail { border-radius: 3px; background: var(--muted); }
+.tk[data-state='running'] .tk-rail { background: var(--run); }
+.tk[data-state='ok'] .tk-rail { background: var(--done); }
+.tk[data-state='fail'] .tk-rail { background: var(--fail); }
+.tk-in { min-width: 0; padding: 4px 10px 6px; }
+.tk-head { display: flex; align-items: center; gap: 8px; white-space: nowrap; font: 12.5px/1.65 var(--mono); }
+.tk-pr { color: var(--accent); }
+.tk-cmd { flex: 1; min-width: 0; color: var(--text); }
+.tk-meta { flex: none; margin-left: auto; display: flex; align-items: center; gap: 10px; font: 11.5px/1 var(--font); color: var(--faint); }
+.tk-ok { color: var(--done); }
+.tk-bad { color: var(--fail); }
+.tk-axs { display: none; gap: 4px; }
+.tk:hover .tk-axs, .tk:focus-within .tk-axs { display: inline-flex; }
+.tk-ax { padding: 1px 7px; border: 1px solid var(--line); border-radius: 5px; background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
+.tk-ax:hover { color: var(--text); background: var(--hover); }
+.tk-spin { width: 10px; height: 10px; border-radius: 50%; border: 2px solid var(--run-line); border-top-color: var(--run); animation: tg-spin 0.9s linear infinite; }
+.tk-fix { display: inline-flex; align-items: center; gap: 6px; margin-top: 6px; padding: 4px 10px; border: 0; border-radius: var(--r-sm); background: var(--wait-bg); color: var(--wait); font: 600 12px/1.4 var(--font); cursor: pointer; }
+.tk-fix:hover { filter: brightness(1.1); }
+.tk-fix.sent { cursor: default; background: var(--done-bg); color: var(--done); }
+.tk-fix-hint { font-weight: 400; opacity: 0.85; }
+/* Maximize: the drawer takes the side panel; the panes keep their state, only hidden. */
+tg-side-panel:has(> tg-terminal.max) > .sp-pane { display: none; }
+tg-terminal.sp-drawer.max { flex: 1; }
+tg-terminal.max .term { flex: 1; height: auto; }
 .tty-term .xterm { height: 100%; }
 .term-body { flex: 1; min-height: 0; overflow: auto; padding: 6px 12px 12px; line-height: 19px; background: var(--surface-bg); }
 /* Log: the conversation's runs laid out like the chat. */

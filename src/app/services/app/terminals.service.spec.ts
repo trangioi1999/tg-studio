@@ -125,4 +125,40 @@ describe('TerminalsService', () => {
     await TestBed.inject(TerminalsService).attach('t1', '/a', host);
     expect(host.textContent).toContain('Không tải được terminal: n is not a constructor');
   });
+
+  it('keeps command blocks from the shell marks, ends them, and types ⌃C and reruns', async () => {
+    const { service, backend, terms } = setup();
+    await service.attach('t', '/repo', document.createElement('div'));
+    await tick();
+    for (const ch of 'npm test\r') terms[0].input!(ch);
+    await tick();
+    expect(service.commands()['t']).toMatchObject([{ command: 'npm test', endedAt: null, code: null }]);
+    await new Promise((r) => setTimeout(r, 650));
+    const [block] = service.commands()['t'];
+    expect(block.code).toBe(1);
+    expect(block.endedAt).not.toBeNull();
+    expect(block.output).toContain('2 failed');
+    backend.writes.length = 0;
+    service.rerun('t', 'npm test');
+    service.interrupt('t');
+    expect(backend.writes).toEqual(['npm test\r', '\x03']);
+    service.clear('t');
+    expect(service.commands()['t']).toBeUndefined();
+  });
+
+  it('a dev server block runs until ⌃C, and the shell exiting ends a running block', async () => {
+    const { service, terms } = setup();
+    await service.attach('t', '/repo', document.createElement('div'));
+    await tick();
+    for (const ch of 'npm run dev\r') terms[0].input!(ch);
+    await tick();
+    expect(service.commands()['t'].at(-1)!.endedAt).toBeNull();
+    terms[0].input!('\x03');
+    await tick();
+    expect(service.commands()['t'].at(-1)).toMatchObject({ code: 130 });
+    for (const ch of 'npm run dev\rexit\r') terms[0].input!(ch);
+    await tick();
+    expect(service.commands()['t'].at(-1)).toMatchObject({ command: 'npm run dev', code: null });
+    expect(service.commands()['t'].at(-1)!.endedAt).not.toBeNull();
+  });
 });

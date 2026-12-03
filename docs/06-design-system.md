@@ -153,9 +153,10 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Luôn tối, kể cả theme sáng: `--t-bg #1B1916`, `--t-bar #211F1C`, `--t-line #2E2A25`, `--t-ink #E9E3D9`, `--t-dim #9A9286`, `--t-mut #6F685E`.
 - Thanh: tab Terminal | Log (Log có badge số lỗi), chip shell theo cuộc trò chuyện hoặc dự án, `+`, rồi Xoá / Phóng to / Thu gọn.
 - Khối lệnh: vạch trạng thái bên trái, ✓ hoặc mã thoát + thời lượng, hover hiện Copy / Chạy lại. Khối hỏng có chip **Nhờ <agent> sửa**. Khối đang chạy có spinner và **Dừng ⌃C**.
-- Khối lệnh cần shell integration (chuỗi OSC kiểu 633 của VS Code) để biết lệnh bắt đầu, kết thúc và mã thoát. Chưa có thì terminal hiện như hiện nay (xterm thuần).
+- Khối lệnh cần shell integration (chuỗi OSC kiểu 633 của VS Code) để biết lệnh bắt đầu, kết thúc và mã thoát. Lõi (`system/shell_marks.rs`) mở zsh với một `ZDOTDIR` tạm (các tệp gọi lại `.zshenv`/`.zprofile`/`.zshrc`/`.zlogin` của người dùng) và bash với `--init-file` (tự đọc profile như shell đăng nhập), đọc dấu trong output và phát event `terminal-command` (`start` có lệnh, `end` có mã thoát và ~4 KB cuối output). Shell khác, Windows, `TG_SHELL_MARKS=0` hay bash đã có trap `DEBUG` thì terminal hiện như hiện nay (xterm thuần).
 - Log: chip lọc (Mọi run / theo agent / Chỉ lỗi), ô lọc chữ, công tắc Theo dõi, Chép tất cả. Mỗi dòng: giờ · logo · agent·loại · nội dung. Lọc không đổi `selectedId`.
-- Phím: ⌘J bật/tắt khung, ⌘K xoá, ⌃C dừng, ⌘⇧L sang Log, ⌘T shell mới.
+- Phím: ⌘J bật/tắt panel phải (đã có từ trước, thay cho bật/tắt khung), ⌘K trong terminal xoá màn hình (chỉ macOS; Windows/Linux Ctrl+K là phím của shell; ngoài terminal ⌘K vẫn là Tìm kiếm), ⌃C dừng (xterm gửi thẳng), ⌘⇧L sang Log, ⌘T mở và focus tab Terminal. Phím nằm trong tooltip của tab và nút Xoá.
+- Lệch board, giữ hành vi thật: xterm vẽ output nên khối không được vẽ trong dòng chữ; thanh khối (`.tk`, trên xterm) hiện lệnh **mới nhất** với vạch, trạng thái, thời gian và nút, output vẫn ở xterm ngay dưới. Không có prompt `~/dự án main*` trong khối (shell tự vẽ prompt). Mỗi cuộc trò chuyện một shell nên không có `+` shell mới; ⌘T mở terminal của cuộc trò chuyện. **Nhờ <agent> sửa** gửi lệnh, mã thoát và 60 dòng output cuối qua `RunsService.sendMessage` cho run đang chọn, chỉ khi phiên đang rảnh; không có cho mã 130 (⌃C). **Phóng to** cho khung dưới chiếm cả panel phải (các pane chỉ ẩn).
 
 ### 6.2 Usage & cost
 
