@@ -183,6 +183,7 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.perm.wantsRun': '{agent} wants to run a command',
   'chat.perm.wantsEdit': '{agent} wants to edit a file',
   'chat.perm.wantsTool': '{agent} wants to use a tool',
+  'chat.perm.tegiHolds': 'Tegi is holding the run until you choose',
   'chat.perm.deny': 'Deny',
   'chat.perm.always': 'Always allow',
   'chat.perm.once': 'Allow once',

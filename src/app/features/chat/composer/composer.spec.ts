@@ -88,6 +88,13 @@ describe('composer, labeled chips', () => {
     expect(textOf(el, 'tg-perm-menu button')).toBe('Chỉ hỏi');
   });
 
+  it('shows one Tegi: the approval card hides the dock cat', async () => {
+    const { el } = await setup(run({ status: 'running', permissions: [{ requestId: 'p', toolCall: { rawInput: { command: 'npm test' } }, options: [], rule: null }] }));
+    expect(el.querySelector('tg-dock-mascot')).toBeNull();
+    expect(el.querySelectorAll('tg-mascot').length).toBe(1);
+    expect(el.querySelector('.permission-hold')?.textContent).toContain('Tegi');
+  });
+
   it('names the model after the agent', async () => {
     const { fixture, el, chat } = await setup(run());
     chat.agents.setPref('claude', { model: 'opus-x' });

@@ -20,8 +20,12 @@ import { t } from '../../../i18n/translate';
   template: `
 <section class="cx" [class.big]="!chat.run()" [class.dropping]="chat.dragging()" [attr.aria-label]="t('chat.composer.label')"
   (dragover)="chat.onDragOver($event)" (dragleave)="chat.dragging.set(false)" (drop)="chat.onDrop($event)">
-  @if (chat.run()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
-  @if (chat.run()?.permissions?.length || chat.childApprovals().length) { <tg-approvals /> } @else { <tg-live-status /> }
+  <!-- One moving Tegi per screen: while an approval is open, Tegi is the one in its card (board ChatDark). -->
+  @if (chat.run()?.permissions?.length || chat.childApprovals().length) { <tg-approvals /> }
+  @else {
+    @if (chat.run()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
+    <tg-live-status />
+  }
   @if (chat.scopeShown(); as scope) {
     <div class="cmp-scope dim">{{ t('chat.composer.inFolder') }} <code>{{ scope }}/</code>
       @if (!chat.run()) { <button class="link" (click)="chat.threads.draftScope.set(null)">{{ t('chat.composer.clearScope') }}</button> }

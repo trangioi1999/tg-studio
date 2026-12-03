@@ -17,7 +17,7 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 - QuickSwitch (board `QuickSwitch`).
 - Hộp thêm tài khoản (board `AddAccount`).
 - Hộp Thêm proxy › Gateway (board `AddAccountScreen`). **T3.4 xong.**
-- T3.5 Chat (board `Chat`, lệch board ở `06` §6.4).
+- T3.5 Chat, ChatDark (board `Chat`, `ChatDark`; lệch board ở `06` §6.4).
 
 ## Đã xong: T3.4 tab Kết nối (board `Connections`, `Skills`)
 
@@ -25,7 +25,7 @@ Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_
 
 ## Việc còn lại
 
-- **T3.5** (mỗi màn một commit): ChatDark, AskOnly, ResumeChat, Compare, Pipeline, AgentWindow, Review.
+- **T3.5** (mỗi màn một commit): AskOnly, ResumeChat, Compare, Pipeline, AgentWindow, Review.
 - **Đợt 4:**
   - T4.1 lớp phủ: QuickOpen, Search, ConfirmDelete, GitMenus, ApprovalEdit, Notices.
   - T4.2 mẫu chuyển động.

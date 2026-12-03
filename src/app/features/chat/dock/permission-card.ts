@@ -4,6 +4,7 @@ import { KEYS } from '../../../shared/utils/keys';
 import { errorText } from '../../../shared/utils/errors';
 import { RunsService } from '../../../services/runs/runs.service';
 import { AGENT_META } from '../../../services/agents/agent-meta';
+import { Mascot } from '../../../shared/ui/mascot';
 import { t } from '../../../i18n/translate';
 
 /**
@@ -13,16 +14,17 @@ import { t } from '../../../i18n/translate';
  */
 @Component({
   selector: 'tg-permission-card',
-  imports: [],
+  imports: [Mascot],
   template: `
     <section class="permission" tabindex="-1" role="alertdialog" [attr.aria-label]="t('chat.perm.askLabel', { title: title() })"
       (keydown.meta.enter)="allowOnce()" (keydown.control.enter)="allowOnce()"
       (keydown.meta.backspace)="deny()" (keydown.control.backspace)="deny()">
       <div class="permission-head">
-        @if (command()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17l6-5-6-5M12 19h8"/></svg> }
-        @else if (request().toolCall.kind === 'edit') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg> }
-        @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 4.4 3.4 8.2 8 9 4.6-.8 8-4.6 8-9V6Z"/></svg> }
-        <span class="ellipsis">{{ heading() }}</span>
+        <span class="permission-tegi"><tg-mascot pose="waiting" [size]="36" /><span class="permission-dot" aria-hidden="true"></span></span>
+        <span class="permission-who">
+          <b class="ellipsis">{{ heading() }}</b>
+          <span class="permission-hold">{{ t('chat.perm.tegiHolds') }}</span>
+        </span>
         <!-- A title that only repeats the command would say it twice. -->
         @if (title().trim() !== command()?.trim()) { <span class="permission-meta ellipsis">{{ title() }}</span> }
       </div>
@@ -57,7 +59,7 @@ export class PermissionCard {
     const c = this.request().toolCall.rawInput?.command;
     return Array.isArray(c) ? c.join(' ') : (c ?? null);
   });
-  /** Board `Chat`: "Claude wants to run a command". */
+  /** Boards `Chat`/`ChatDark`: "Claude wants to run a command". */
   protected readonly heading = computed(() => {
     const agent = AGENT_META[this.agent()].name.replace(/ (Code|CLI)$/, '');
     if (this.command()) return t('chat.perm.wantsRun', { agent });

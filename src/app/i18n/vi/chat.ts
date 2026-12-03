@@ -182,6 +182,7 @@ export const chat = {
   'chat.perm.wantsRun': '{agent} muốn chạy một lệnh',
   'chat.perm.wantsEdit': '{agent} muốn sửa một tệp',
   'chat.perm.wantsTool': '{agent} muốn dùng một tool',
+  'chat.perm.tegiHolds': 'Tegi đang giữ lượt chạy tới khi bạn chọn',
   'chat.perm.deny': 'Từ chối',
   'chat.perm.always': 'Luôn cho phép',
   'chat.perm.once': 'Cho phép lần này',
