@@ -87,7 +87,7 @@ Installer: dùng **NSIS** (`.exe`) làm mặc định cho người dùng cuối;
 
 Repo riêng tư nên không dùng GitHub Pages hay link Release được: người tải phải có quyền vào repo. Cách làm:
 
-- Workflow **Download site** (`.github/workflows/site.yml`) build bộ cài Windows và macOS (universal: chạy trên cả Intel và Apple Silicon) trên GitHub Actions, ghép trang tải (`site/`), ảnh giao diện (`docs/ui-review/`), logo agent và bộ cài (nén `.zip`), rồi đẩy sang nhánh **`site-dist`**, trong thư mục `site/`. Nhánh này chỉ có trang đã build, được thay mới mỗi lần chạy (không tích bộ cài cũ trong lịch sử).
+- Workflow **Download site** (`.github/workflows/site.yml`) build bộ cài Windows và macOS (universal: chạy trên cả Intel và Apple Silicon) trên GitHub Actions, ghép trang tải (`site/`), ảnh giao diện (`docs/ui-review/`), logo agent và bộ cài (nén `.7z`), rồi đẩy sang nhánh **`site-dist`**, trong thư mục `site/`. Nhánh này chỉ có trang đã build, được thay mới mỗi lần chạy (không tích bộ cài cũ trong lịch sử).
 - **Cloudflare Worker** (cách đang dùng; Pages vẫn được) nối với repo trong dashboard và deploy nhánh `site-dist`. Máy build của Cloudflare không build bộ cài (nó chạy Linux), nên ở đó không có lệnh build nào.
 
 **Làm một lần trong Cloudflare.** Nhánh `site-dist` có `site/` và `wrangler.jsonc` (Worker chỉ phục vụ `site/` như tệp tĩnh), nên dùng được cả hai kiểu project:
@@ -104,10 +104,10 @@ Cả hai kiểu chỉ publish `site/`: source không có trên `site-dist`, và 
 
 **Mỗi lần có bản mới:** GitHub → Actions → **Download site** → Run workflow (hoặc `gh workflow run "Download site"`). Workflow cập nhật `site-dist`, Cloudflare tự deploy. Trang ở `https://<tên-project>.<subdomain>.workers.dev` (kiểu Worker; subdomain xem ở Workers & Pages → Settings) hoặc `https://<tên-project>.pages.dev` (kiểu Pages). Muốn tên miền riêng: Worker → Settings → Domains & Routes → Add → Custom domain.
 
-Trang tự nhận ra máy Windows hay Mac và đưa bản tương ứng lên trước. Bộ cài được nén thành `.zip` (trình duyệt và bộ lọc mail hay chặn bộ cài chưa ký số); link cố định `downloads/TG-Studio-latest-windows-x64-setup.zip` và `downloads/TG-Studio-latest-macos-universal.zip` luôn trỏ bản mới nhất, trang đọc phiên bản và dung lượng từ `version.json`.
+Trang tự nhận ra máy Windows hay Mac và đưa bản tương ứng lên trước. Bộ cài được nén thành `.7z` (trình duyệt và bộ lọc mail hay chặn bộ cài chưa ký số; Windows 10 cần 7-Zip, macOS cần The Unarchiver hoặc Keka để mở); link cố định `downloads/TG-Studio-latest-windows-x64-setup.7z` và `downloads/TG-Studio-latest-macos-universal.7z` luôn trỏ bản mới nhất, trang đọc phiên bản và dung lượng từ `version.json`.
 
 Bản macOS chưa ký số và chưa notarize: lần đầu mở, chuột phải → Open, hoặc System Settings → Privacy & Security → Open Anyway. Tải qua trình duyệt thì macOS hay báo "app bị hỏng": chạy `xattr -cr "/Applications/TG Studio.app"` một lần. Nếu job macOS lỗi (GitHub hay hết máy macOS: "The job was not acquired by Runner"), workflow vẫn đăng bản Windows mới và giữ bản macOS đã đăng lần trước; chỉ khi chưa từng có bản macOS thì trang mới ghi "macOS: chưa có bản". Chạy lại workflow để có bản macOS mới.
 
 **Chỉ cho người trong nhóm tải:** Cloudflare Zero Trust → Access → Applications → Add → Self-hosted, domain của trang (`<tên-project>.<subdomain>.workers.dev` hoặc `.pages.dev`), policy **Allow** theo danh sách email (gói Free tới 50 người). Người tải nhập email, nhận mã đăng nhập một lần.
 
-Giới hạn (Worker static assets và Pages như nhau): mỗi tệp tối đa 25 MiB; zip Windows khoảng 7 MiB, zip macOS (universal) khoảng 10–15 MiB.
+Giới hạn (Worker static assets và Pages như nhau): mỗi tệp tối đa 25 MiB; 7z Windows khoảng 7–9 MiB, 7z macOS (universal) khoảng 10–15 MiB.

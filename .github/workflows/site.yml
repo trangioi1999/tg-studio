@@ -87,28 +87,29 @@ jobs:
           mkdir -p site/downloads site/ui-review site/agents
           cp -r docs/ui-review/. site/ui-review/
           cp public/agents/*.svg site/agents/
-          # Shipped as a zip, like the builds shared by hand: browsers and mail filters
-          # treat a bare unsigned .exe as suspicious.
-          name="TG-Studio-${version}-windows-x64-setup.zip"
+          # Shipped as a .7z, like the builds shared by hand: browsers and mail filters
+          # treat a bare unsigned .exe as suspicious, and 7z packs smaller than zip.
+          command -v 7z >/dev/null || sudo apt-get install -y p7zip-full
+          name="TG-Studio-${version}-windows-x64-setup.7z"
           mkdir -p pack
           cp "$exe" "pack/TG Studio ${version} Setup.exe"
-          (cd pack && zip -q -9 "../site/downloads/$name" "TG Studio ${version} Setup.exe")
-          cp "site/downloads/$name" site/downloads/TG-Studio-latest-windows-x64-setup.zip
+          (cd pack && 7z a -t7z -mx=9 -bd "../site/downloads/$name" "TG Studio ${version} Setup.exe" >/dev/null)
+          cp "site/downloads/$name" site/downloads/TG-Studio-latest-windows-x64-setup.7z
           bytes="$(stat -c%s "site/downloads/$name")"
           mac=""
           if ls dl-mac/*.dmg >/dev/null 2>&1; then
             dmg="$(ls dl-mac/*.dmg | head -n 1)"
-            mname="TG-Studio-${version}-macos-universal.zip"
+            mname="TG-Studio-${version}-macos-universal.7z"
             cp "$dmg" "pack/TG Studio ${version}.dmg"
-            (cd pack && zip -q -9 "../site/downloads/$mname" "TG Studio ${version}.dmg")
-            cp "site/downloads/$mname" site/downloads/TG-Studio-latest-macos-universal.zip
+            (cd pack && 7z a -t7z -mx=9 -bd "../site/downloads/$mname" "TG Studio ${version}.dmg" >/dev/null)
+            cp "site/downloads/$mname" site/downloads/TG-Studio-latest-macos-universal.7z
             mac="$(printf ',"macos":{"file":"downloads/%s","bytes":%s}' "$mname" "$(stat -c%s "site/downloads/$mname")")"
           elif git fetch --depth 1 origin site-dist && git show FETCH_HEAD:site/version.json > prev.json; then
             # GitHub often has no macOS runner to spare: keep the build published last time
             # rather than dropping macOS from the page.
             mfile="$(node -p "(require('./prev.json').macos || {}).file || ''")"
             if [ -n "$mfile" ] && git show "FETCH_HEAD:site/$mfile" > "site/$mfile"; then
-              cp "site/$mfile" site/downloads/TG-Studio-latest-macos-universal.zip
+              cp "site/$mfile" "site/downloads/TG-Studio-latest-macos-universal.${mfile##*.}"
               mac=",\"macos\":$(node -p "JSON.stringify(require('./prev.json').macos)")"
               echo "macOS: kept $mfile from the previous publish"
             fi
