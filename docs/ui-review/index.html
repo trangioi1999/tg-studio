@@ -293,7 +293,10 @@ const FLOWS = [
     { id: '14-usage', title: 'Chi phí', checks: ['Biểu đồ theo ngày, bảng lượt chạy có logo agent', 'Ngân sách và bảng giá ở cột phải'] },
     { id: '15-agents', title: 'Agent', checks: ['Danh sách agent, phiên bản, trạng thái đăng nhập', 'Nút Dò lại'] },
     { id: '16-integrations', title: 'Kết nối', checks: ['MCP server và Skills'] },
-    { id: '21-project-settings', isNew: true, title: 'Thiết lập dự án', checks: ['Nút ⚙ cạnh tên dự án ở cột trái', 'Script chuẩn bị chạy trong mỗi bản nháp mới', 'Lệnh kiểm tra sau mỗi lượt; hỏng thì gửi lỗi cho agent tự sửa, tối đa N lần'] },
+    { id: '22-network', isNew: true, title: 'Mạng', checks: ['Mỗi agent một đường: trực tiếp, proxy đã lưu, hoặc gateway (riêng Claude)', 'Kiểm tra kết nối theo đường của từng agent'] },
+    { id: '23-quick-switch', isNew: true, title: 'Tài khoản và mạng', checks: ['Bấm tên ở cuối thanh bên', 'Đổi tài khoản và đường mạng của từng agent'] },
+    { id: '24-general', isNew: true, title: 'Chung', checks: ['Theme, màu nhấn, chuyển động', 'Ảnh nền và màu nền tự chọn'] },
+    { id: '21-project-settings', title: 'Thiết lập dự án', checks: ['Nút ⚙ cạnh tên dự án ở cột trái', 'Script chuẩn bị chạy trong mỗi bản nháp mới', 'Lệnh kiểm tra sau mỗi lượt; hỏng thì gửi lỗi cho agent tự sửa, tối đa N lần'] },
   ]},
 ];
 const SCREENS = FLOWS.flatMap((f) => f.screens.map((s) => ({ ...s, flow: f })));

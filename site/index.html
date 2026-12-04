@@ -22,7 +22,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
 <style>
-/* Layout: one download page. Hero (download + real demo video), three features each beside a real
+/* Layout: one download page. Hero (download + real screenshot), four features each beside a real
    screenshot, a short list of the rest, install + requirements, a closing download. */
 :root {
   --bg: #0b0b0d; --panel: #111115; --raised: #18181d; --line: #24242b; --line-2: #34343d;
@@ -183,7 +183,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
       </div>
       <div class="meta" id="dl-meta"><span>Windows 10/11 · macOS 11+ (Intel và Apple Silicon)</span><span>tệp .zip chứa bộ cài</span></div>
     </div>
-    <div class="shot"><video id="demo" src="media/tg-studio-demo.webm" poster="ui-review/img/18-delegate.webp" width="1440" height="900" autoplay muted loop playsinline controls controlslist="nodownload noremoteplayback" preload="metadata" aria-label="Video 1 phút, không có tiếng: hỏi về dự án, giao việc sửa code, duyệt thay đổi, chuyển việc cho Codex, giao cho nhiều agent, xem chi phí"></video></div>
+    <a class="shot" href="ui-review/img/18-delegate.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: một cuộc trò chuyện đang làm việc"><img src="ui-review/img/18-delegate.webp" alt="Cuộc trò chuyện: Claude giao phần viết test cho Codex, panel bên phải hiện kế hoạch, các agent trong cuộc trò chuyện và tệp đã đổi" width="1440" height="900"></a>
   </div>
 
   <section id="tinh-nang">
@@ -203,14 +203,14 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
       <div class="feature flip">
         <div class="text">
           <h2>Quyền của agent và thay đổi theo từng tệp</h2>
-          <p>Chọn Chỉ hỏi, Hỏi trước hoặc Tự động. Lệnh cần quyền hiện thẻ duyệt ngay trên ô chat; <code>git push</code> và <code>merge</code> của agent luôn bị chặn.</p>
+          <p>Chọn Chỉ hỏi, Hỏi trước hoặc Tự làm. Lệnh cần quyền hiện thẻ duyệt ngay trên ô chat; <code>git push</code> và <code>merge</code> của agent luôn bị chặn.</p>
           <ul>
-            <li>Tab Thay đổi làm như git: giữ, hoàn tác hoặc commit từng tệp agent đã sửa.</li>
-            <li>Tệp bạn tự sửa nằm riêng, không lẫn vào phần của agent.</li>
-            <li>Muốn tách hẳn: cho agent làm trong bản nháp tạo từ nhánh bạn chọn.</li>
+            <li>Tab Thay đổi làm như git: giữ, hoàn tác hoặc commit từng tệp, nhóm theo sửa, thêm, xoá, đổi tên.</li>
+            <li>Nút <strong>Viết bằng agent</strong> viết nội dung commit từ diff, bằng agent của cuộc trò chuyện.</li>
+            <li>Thư mục không có Git vẫn xem và hoàn tác được; muốn tách hẳn thì cho agent làm trong bản nháp.</li>
           </ul>
         </div>
-        <a class="shot" href="ui-review/img/17-changes.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: tab Thay đổi"><img src="ui-review/img/17-changes.webp" alt="Tab Thay đổi: hai tệp của agent có ô chọn và nút hoàn tác, một tệp bạn tự sửa, ô nội dung commit" loading="lazy" width="1440" height="900"></a>
+        <a class="shot" href="ui-review/img/17-changes.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: tab Thay đổi"><img src="ui-review/img/17-changes.webp" alt="Tab Thay đổi: ô nội dung commit với nút Viết bằng agent ở trên, các tệp nhóm theo loại có ô chọn" loading="lazy" width="1440" height="900"></a>
       </div>
 
       <div class="feature">
@@ -224,6 +224,19 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
         </div>
         <a class="shot" href="ui-review/img/14-usage.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: màn Chi phí"><img src="ui-review/img/14-usage.webp" alt="Màn Chi phí: tổng chi phí 30 ngày, biểu đồ theo ngày, chi phí theo agent và hạn mức gói Claude Code" loading="lazy" width="1440" height="900"></a>
       </div>
+
+      <div class="feature flip">
+        <div class="text">
+          <h2>Nhiều tài khoản, gateway và proxy theo từng agent</h2>
+          <p>Mỗi agent dùng tài khoản riêng của nó; đổi tài khoản và đường mạng nhanh ở cuối thanh bên.</p>
+          <ul>
+            <li>Gateway nhận request của Claude thay cho Anthropic, vẫn giữ tài khoản bạn chọn.</li>
+            <li>Mỗi agent một đường: Claude qua gateway, Codex qua proxy công ty, Kiro đi thẳng.</li>
+            <li>Khoá và mật khẩu nằm trong Keychain, không ghi ra tệp.</li>
+          </ul>
+        </div>
+        <a class="shot" href="ui-review/img/22-network.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: Cài đặt mạng"><img src="ui-review/img/22-network.webp" alt="Cài đặt › Mạng: mỗi agent một ô chọn đường đi, kết quả kiểm tra kết nối bên phải" loading="lazy" width="1440" height="900"></a>
+      </div>
     </div>
   </section>
 
@@ -236,6 +249,8 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
         <li><h3>Chuyển việc giữa các agent</h3><p>Claude đề xuất giao phần tiếp theo cho Codex, hoặc ngược lại. Bạn đồng ý thì agent kia làm tiếp trong cùng thư mục.</p></li>
         <li><h3>Terminal và editor</h3><p>Mỗi cuộc trò chuyện có terminal riêng; xem và sửa tệp trong editor, vạch màu đánh dấu chỗ agent đã đổi.</p></li>
         <li><h3>Push và tạo PR</h3><p>Commit, push và mở pull request từ tab Thay đổi, không cần chuyển sang cửa sổ khác.</p></li>
+      <li><h3>Bảng agent</h3><p>Mọi agent đang chạy trên một bảng, lọc theo trạng thái và duyệt lệnh ngay trên thẻ.</p></li>
+      <li><h3>Sáng, tối và ảnh nền</h3><p>Chọn theme, màu nhấn, ảnh nền hay màu nền riêng; tắt chuyển động nếu không cần.</p></li>
       </ul>
     </div>
   </section>
@@ -251,7 +266,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
             <li>Windows 10 hoặc 11, 64-bit; hoặc macOS 11 trở lên (Intel hay Apple Silicon)</li>
             <li>Ít nhất một agent CLI: Claude Code, Codex, Gemini CLI hoặc Kiro CLI</li>
             <li>Node.js (có <code>npx</code>) để app tải adapter của Claude và Codex lần đầu</li>
-            <li>Git, nếu muốn dùng chế độ Sửa code</li>
+            <li>Git nếu muốn commit, bản nháp hay chạy song song (thư mục không có Git vẫn sửa và hoàn tác được)</li>
           </ul>
         </div>
         <ol class="steps">
@@ -287,7 +302,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 <footer>
   <div class="wrap">
     <span>TG Studio · bản thử nghiệm</span>
-    <span>Ảnh và video quay ở chế độ dữ liệu mẫu</span>
+    <span>Ảnh chụp ở chế độ dữ liệu mẫu</span>
     <span id="build-info"></span>
   </div>
 </footer>
@@ -340,12 +355,6 @@ document.addEventListener('click', async (e) => {
   catch { b.textContent = 'Bấm giữ để chép'; }
   setTimeout(() => (b.textContent = 'Chép'), 1500);
 });
-
-// The demo video has no sound track; it loops muted with native controls. People who asked for less motion get the poster.
-(() => {
-  const v = document.getElementById('demo');
-  if (v && matchMedia('(prefers-reduced-motion: reduce)').matches) { v.removeAttribute('autoplay'); v.pause(); }
-})();
 </script>
 </body>
 </html>
