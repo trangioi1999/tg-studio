@@ -3,9 +3,9 @@ import { CUSTOM_ELEMENTS_SCHEMA, Component, input } from '@angular/core';
 import { By } from '@angular/platform-browser';
 import { JsonValue } from '../../../core/protocol';
 import { TestBed } from '@angular/core/testing';
-import { toolHead, miniDiff, resultLine, middleTruncate } from './tool-step';
+import { toolHead, toolKind, miniDiff, resultLine, middleTruncate } from './tool-step';
 import { segmentsOf } from './timeline';
-import { ChatTurn } from './chat-turn';
+import { ChatTurn, answerStat } from './chat-turn';
 import { ChatState } from '../chat.state';
 import { Delegations } from './delegations';
 import { Run } from '../../../services/runs/run';
@@ -24,6 +24,24 @@ const change = (oldText = 'x\nPlugins\n', newText = 'x\nMarketplace\n') => ({ co
 const base = (): Run => ({ id: 'r', agent: 'claude', prompt: '', cwd: '', startedAt: 0, endedAt: 1, status: 'done', lines: [], usage: null, exitCode: 0, restored: false, task: true, permissions: [], lastMessage: '', group: null, thread: 'r', project: '', scope: null, waits: [], plan: [], progress: null });
 
 describe('Dòng công cụ CLI', () => {
+  it('lấy mô tả của lệnh làm tên bước, và chọn biểu tượng theo công cụ', () => {
+    const update = { toolCallId: 'b', kind: 'execute', title: 'T=$(mktemp -d); printf x', rawInput: { command: 'T=$(mktemp -d); printf x', description: ' Test the CLIs ' } };
+    expect(toolHead(update)).toEqual({ name: 'Bash', arg: 'T=$(mktemp -d); printf x', desc: 'Test the CLIs' });
+    const lines = applyEvent(base(), { runId: 'r', agent: 'claude', kind: 'tool', line: null, usage: null, code: null, atMs: 1, data: update as JsonValue }, { stopping: false }).run.lines;
+    const seg = segmentsOf(lines, false)[0];
+    expect(seg.kind === 'work' && seg.steps[0].text).toBe('Test the CLIs');
+    expect([toolKind('Bash'), toolKind('Read'), toolKind('MultiEdit'), toolKind('Grep'), toolKind('WebFetch'), toolKind('Task'), toolKind('mcp__x__y')])
+      .toEqual(['run', 'read', 'edit', 'search', 'web', 'agent', 'other']);
+  });
+
+  it('dòng dưới câu trả lời: thời gian, token vào gồm cache, token ra', () => {
+    const r = base();
+    const usage = { inputTokens: 1200, cachedInputTokens: 358000, outputTokens: 3200, costUsd: 0.42, source: 'reported' as const, cumulative: true };
+    expect(answerStat(r, { ms: 52000, usage })).toMatchObject({ time: '52s', tokens: '↑ 359k · ↓ 3.2k token', cost: '$0.42' });
+    expect(answerStat(r, { ms: 3000, live: { inputTokens: null, outputTokens: 40, estimated: true } })?.tokens).toBe('↓ ~40 token');
+    expect(answerStat(r, undefined)).toBeNull();
+  });
+
   it('lấy tên và đối số theo thứ tự ưu tiên', () => {
     expect(toolHead({ kind: 'execute', rawInput: { command: 'npm test' } })).toEqual({ name: 'Bash', arg: 'npm test' });
     expect(toolHead({ _meta: { claudeCode: { toolName: 'Grep' } }, rawInput: { pattern: 'Plugins' } })).toEqual({ name: 'Grep', arg: 'Plugins' });
@@ -158,14 +176,14 @@ describe('Dòng công cụ CLI', () => {
       return fixture.nativeElement as HTMLElement;
     };
     let el = render('Read', path);
-    expect(el.querySelector('.cl-arg-file')?.textContent).toBe('SiteLayout.astro)');
+    expect(el.querySelector('.cl-arg-file')?.textContent).toBe('SiteLayout.astro');
     el = render('Bash', 'cat src/a/b.ts');
     expect(el.querySelector('.cl-arg-prefix')?.textContent).toBe('cat src/a/b.ts');
-    expect(el.querySelector('.cl-arg-file')?.textContent).toBe(')');
+    expect(el.querySelector('.cl-arg-file')?.textContent).toBe('');
     el = render('Fetch', 'https://example.com/a/b');
-    expect(el.querySelector('.cl-arg-file')?.textContent).toBe(')');
+    expect(el.querySelector('.cl-arg-file')?.textContent).toBe('');
     el = render('Grep', 'foo bar/baz');
-    expect(el.querySelector('.cl-arg-file')?.textContent).toBe(')');
+    expect(el.querySelector('.cl-arg-file')?.textContent).toBe('');
   });
   it('long_path_is_middle_truncated', () => {
     const text = middleTruncate(path, 40);
@@ -207,7 +225,7 @@ describe('Dòng công cụ CLI', () => {
     expect(el.querySelector('.cl-arg')?.getAttribute('title')).toBe(path);
     expect(el.querySelector('.cl-arg')?.textContent).toContain('…');
     expect(el.querySelector('.cl-step')?.textContent).toContain('… và 394 dòng nữa');
-    expect(el.querySelector('.cl-step')?.textContent).toContain('+400 −0');
+    expect(el.querySelector('.cl-step')?.textContent).toContain('+400');
     expect(el.querySelectorAll('.cl-step')[0].querySelectorAll('.cl-diff-line')).toHaveLength(6);
   });
   it('lượt xong gộp nhật ký thành một dòng: số bước, số tệp, mở ra xem đủ', () => {

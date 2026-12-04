@@ -1,10 +1,11 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
-import { Run } from '../../../services/runs/run';
+import { Run, TurnStat } from '../../../services/runs/run';
+import { liveTokens } from '../dock/live-status';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { copyText } from '../../../shared/utils/clipboard';
-import { fmtDuration, fmtNumber, fmtUsd } from '../../../shared/utils/format';
+import { fmtDuration, fmtNumber, fmtTokens, fmtUsd } from '../../../shared/utils/format';
 import { Markdown, plainText } from '../../../shared/ui/markdown';
 import { costOf } from '../../../services/usage/pricing';
 import { turnStart } from '../../../services/runs/run';
@@ -13,7 +14,7 @@ import { PROGRESS_KEY, lineText } from './describe-line';
 import { t } from '../../../i18n/translate';
 import { UserMessage } from './user-message';
 import { WorkStep, segmentsOf } from './timeline';
-import { middleTruncate } from './tool-step';
+import { middleTruncate, toolKind } from './tool-step';
 import { TURN_STATUS_LABEL, turnStatus, waitingFirstToken } from './turn-status';
 import { Mascot } from '../../../shared/ui/mascot';
 import { ChatState } from '../chat.state';
@@ -32,6 +33,24 @@ export function workSummary(steps: WorkStep[]): { steps: number; files: number }
   return { steps: steps.filter((st) => st.state !== 'note').length, files: files.size };
 }
 
+export interface AnswerStat { time: string | null; tokens: string | null; cost: string | null; title: string }
+
+/** "1m 12s · ↑ 359k · ↓ 3.2k token · $0.42" under an answer; null when the question left no numbers. */
+export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
+  if (!s) return null;
+  const time = s.ms !== undefined ? fmtDuration(s.ms) : null;
+  const u = s.usage;
+  const hasUsage = !!u && u.inputTokens + u.cachedInputTokens + u.outputTokens > 0;
+  const tokens = hasUsage ? `↑ ${fmtTokens(u.inputTokens + u.cachedInputTokens)} · ↓ ${fmtTokens(u.outputTokens)} token` : s.live ? liveTokens(s.live) : null;
+  const usd = hasUsage ? costOf(r.agent, u, r.startedAt, r.model).usd : null;
+  const cost = usd !== null && usd > 0 ? fmtUsd(usd) : null;
+  if (!time && !tokens) return null;
+  const title = hasUsage
+    ? t('conversation.turnStatTitle', { input: fmtNumber(u.inputTokens), cached: fmtNumber(u.cachedInputTokens), output: fmtNumber(u.outputTokens) })
+    : t('conversation.turnStatTime');
+  return { time, tokens, cost, title };
+}
+
 @Component({
   selector: 'tg-chat-turn',
   imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, Mascot, PlanCard, UserMessage],
@@ -39,13 +58,39 @@ export function workSummary(steps: WorkStep[]): { steps: number; files: number }
 
     <ng-template #step let-st>
       @if (st.head; as head) {
-        <li class="cl-step" [attr.data-state]="st.state">
-          <div class="cl-head">
-            <svg class="cl-mark" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="3"/></svg>
-            <b>{{ head.name }}</b>@if (head.arg !== null) {<span class="cl-arg" [title]="head.arg">(@let parts = argParts(head.arg, head.name);<span class="cl-arg-prefix">{{ parts[0] }}</span><span class="cl-arg-file">{{ parts[1] }})</span></span>}
-          </div>
+        <li class="cl-step" [attr.data-state]="st.state" [attr.data-kind]="toolKind(head.name)">
+          <span class="cl-ic" aria-hidden="true">
+            <svg class="ic" viewBox="0 0 24 24">
+              @switch (toolKind(head.name)) {
+                @case ('run') { <rect x="3.5" y="5" width="17" height="14" rx="2.5"/><path d="m7.5 10 2.5 2-2.5 2M12.5 15h4"/> }
+                @case ('read') { <path d="M14 3.5H7.5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h9a2 2 0 0 0 2-2V8z"/><path d="M14 3.5V8h4.5M9 13h6M9 16.5h4"/> }
+                @case ('edit') { <path d="M4.5 19.5h4l10-10-4-4-10 10z"/><path d="m13 7 4 4"/> }
+                @case ('search') { <circle cx="11" cy="11" r="6"/><path d="m19.5 19.5-4-4"/> }
+                @case ('web') { <circle cx="12" cy="12" r="8"/><path d="M4 12h16M12 4c2.6 3 2.6 13 0 16M12 4c-2.6 3-2.6 13 0 16"/> }
+                @case ('agent') { <circle cx="9" cy="8.5" r="3"/><path d="M3.5 19c.4-3 2.7-5 5.5-5s5.1 2 5.5 5M15.5 5.6a3 3 0 0 1 0 5.8M17.5 14.3c1.7.6 2.8 2.3 3 4.7"/> }
+                @case ('todo') { <path d="M10 6.5h10M10 12h10M10 17.5h10"/><path d="m4 6.5 1.3 1.3L7.5 5.5M4 12l1.3 1.3L7.5 11M4 17.5l1.3 1.3 2.2-2.3"/> }
+                @default { <circle cx="12" cy="12" r="3.5"/> }
+              }
+            </svg>
+          </span>
+          <div class="cl-body">
+            <div class="cl-head">
+              @if (head.desc) {
+                <span class="cl-title" [title]="head.desc">{{ head.desc }}</span>
+              } @else {
+                <span class="cl-name">{{ head.name }}</span>
+                @if (head.arg !== null) {<span class="cl-arg" [title]="head.arg">@let parts = argParts(head.arg, head.name);<span class="cl-arg-prefix">{{ parts[0] }}</span><span class="cl-arg-file">{{ parts[1] }}</span></span>}
+              }
+              @switch (st.state) {
+                @case ('running') { <span class="spin cl-state" aria-hidden="true"></span> }
+                @case ('failed') { <svg class="ic cl-state" viewBox="0 0 24 24" [attr.aria-label]="t('conversation.toolFailed')" role="img"><path d="M7 7l10 10M17 7 7 17"/></svg> }
+              }
+            </div>
+            @if (head.desc && head.arg !== null) {
+              <div class="cl-cmd" [title]="head.arg"><span class="cl-cmd-tool">{{ head.name }}</span><span class="cl-cmd-text">{{ firstLine(head.arg) }}</span></div>
+            }
           @if (st.diff; as diff) {
-            <div class="cl-result">└ +{{ diff.added }} −{{ diff.removed }}</div>
+            <div class="cl-result"><span class="cl-add">+{{ diff.added }}</span> <span class="cl-del">−{{ diff.removed }}</span></div>
             <div class="cl-diff" [title]="diff.path">
               @for (line of diff.lines; track $index) {
                 <div class="cl-diff-line" [attr.data-sign]="line.sign">{{ line.sign }} {{ line.text }}</div>
@@ -53,8 +98,9 @@ export function workSummary(steps: WorkStep[]): { steps: number; files: number }
               @if (diff.more) { <div class="cl-more">{{ t('conversation.moreLines', { n: diff.more }) }}</div> }
             </div>
           } @else if (st.result) {
-            <div class="cl-result" [title]="st.result">└ {{ st.result }}</div>
+            <div class="cl-result" [title]="st.result">{{ st.result }}</div>
           }
+          </div>
         </li>
       } @else {
         <li class="cl-legacy" [attr.data-state]="st.state">
@@ -149,6 +195,13 @@ export function workSummary(steps: WorkStep[]): { steps: number; files: number }
             <button class="act-btn" [class.done]="copied() === tr.id + ':' + $index + ':md'" (click)="copyAnswer(tr.id, $index, answer, true)">
               @if (copied() === tr.id + ':' + $index + ':md') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg>{{ t('common.copied') }} } @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>{{ t('conversation.copyMarkdown') }} }
             </button>
+            @if (stats()[$index]; as s) {
+              <span class="ans-stat mono" [title]="s.title">
+                @if (s.time) { <span class="ans-stat-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>{{ s.time }}</span> }
+                @if (s.tokens) { <span class="ans-stat-item">{{ s.tokens }}</span> }
+                @if (s.cost) { <span class="ans-stat-item">{{ s.cost }}</span> }
+              </span>
+            }
           </div>
         }
       }
@@ -202,9 +255,30 @@ export class ChatTurn {
     });
     return ends;
   });
+  /** Time and tokens of the question each finished answer belongs to, by segment. */
+  protected readonly stats = computed(() => {
+    const r = this.run();
+    const answers = this.answers();
+    const out: Record<number, AnswerStat> = {};
+    let k = 0;
+    this.segments().forEach((seg, i) => {
+      if (seg.kind === 'user') k++;
+      const s = i in answers ? answerStat(r, r.turnStats?.[k]) : null;
+      if (s) out[i] = s;
+    });
+    return out;
+  });
   protected readonly copied = signal<string | null>(null);
   /** First-token wait: Tegi holds the reply slot until the answer starts. */
   protected readonly waiting = computed(() => waitingFirstToken(this.run(), this.segments(), this.chat.runs.now()));
+
+  protected readonly toolKind = toolKind;
+
+  /** A multi-line command shows its first line; the tooltip keeps all of it. */
+  protected firstLine(text: string): string {
+    const lines = text.trim().split(/\r?\n/);
+    return lines.length > 1 ? `${lines[0]} …` : lines[0];
+  }
 
   /** Path-like arguments split into a clipped folder prefix and a bold file name; anything else stays whole. */
   protected argParts(arg: string, tool: string): [string, string] {

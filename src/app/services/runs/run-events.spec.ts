@@ -11,6 +11,25 @@ const run = (over: Partial<Run> = {}): Run => ({
 const ev = (over: Partial<AgentEvent>): AgentEvent => ({ runId: 'r', agent: 'claude', kind: 'log', line: null, usage: null, code: null, atMs: 9, data: null, ...over });
 
 describe('applyEvent', () => {
+  it('records each question\'s time and tokens, whether usage comes before or after turn_end', () => {
+    const u = (input: number, output: number) => ({ inputTokens: input, cachedInputTokens: 0, outputTokens: output, costUsd: null, source: 'tokens' as const, cumulative: true });
+    const go = (r: Run, e: Partial<AgentEvent>) => applyEvent(r, ev(e), { stopping: false }).run;
+    let r = go(run({ waits: [] }), { kind: 'usage', usage: u(100, 10), atMs: 5 });
+    r = go(r, { kind: 'turn_end', atMs: 21, data: { status: 'done' } });
+    expect(r.turnStats?.[0]).toEqual({ usage: u(100, 10), ms: 20 });
+    r = go(r, { kind: 'user', line: 'tiếp', atMs: 30 });
+    r = go(r, { kind: 'turn_end', atMs: 40, data: { status: 'done' } });
+    r = go(r, { kind: 'usage', usage: u(160, 25), atMs: 41 });
+    expect(r.turnStats?.[1]).toEqual({ ms: 10, usage: u(60, 15) });
+    expect(r.turnStats?.[0].usage?.inputTokens).toBe(100);
+  });
+
+  it('keeps the last live count for agents that send no usage', () => {
+    const live = { inputTokens: null, outputTokens: 7, estimated: true };
+    const r = applyEvent(run({ live }), ev({ kind: 'exit', code: 0, atMs: 9 }), { stopping: false }).run;
+    expect(r.turnStats?.[0]).toEqual({ ms: 8, live });
+  });
+
   it('ends a turn the user stopped as stopped, and asks to forget tools and reload limits', () => {
     const { run: next, effects } = applyEvent(run(), ev({ kind: 'turn_end', data: { status: 'done' } }), { stopping: true });
     expect(next).toMatchObject({ status: 'idle', lastTurn: 'stopped', endedAt: 9, waits: [{ from: 1, to: 9 }] });

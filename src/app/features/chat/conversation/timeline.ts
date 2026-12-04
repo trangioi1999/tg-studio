@@ -60,7 +60,8 @@ export function segmentsOf(lines: ConsoleLine[], running: boolean): Segment[] {
           break;
         }
         const failed = /\s✕$/.test(line.text);
-        const text = line.text.replace(/^›\s*/, '').replace(/\s[✓✕]$/, '').trim();
+        // The agent's description ("Run the tests") reads better than a long command line.
+        const text = line.head?.desc ?? line.text.replace(/^›\s*/, '').replace(/\s[✓✕]$/, '').trim();
         if (!text) break;
         const group = work();
         group.steps.push({ text, state: failed ? 'failed' : 'done', ...(line.head ? { head: line.head } : {}), ...(line.result ? { result: line.result } : {}), ...(line.diff ? { diff: line.diff } : {}) });

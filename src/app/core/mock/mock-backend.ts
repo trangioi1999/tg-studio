@@ -260,7 +260,7 @@ export class MockBackend extends AgentBackend {
       { content: 'Chạy test hiện tại', status: 'in_progress' },
       { content: `Sửa theo yêu cầu: ${[...prompt.split('\n')[0]].slice(0, 40).join('')}`, status: 'pending' },
     ] } }, 140);
-    send({ kind: 'tool', data: { toolCallId: 't1', title: 'npm test', kind: 'execute', status: 'pending' } }, 180);
+    send({ kind: 'tool', data: { toolCallId: 't1', title: 'npm test -- --watch=false', kind: 'execute', status: 'pending', rawInput: { command: 'npm test -- --watch=false', description: 'Chạy toàn bộ test' } } }, 180);
     if (approval === 'auto') {
       // Tự làm: no card; the run goes on as if allowed.
       setTimeout(() => void this.respondPermission(runId, `perm-${runId}`, 'allow', false).catch(() => {}), 220);
@@ -292,6 +292,8 @@ export class MockBackend extends AgentBackend {
     send({ kind: 'permission_resolved', data: { requestId } }, 0);
     send({ kind: 'tool', data: { toolCallId: 't1', status: allowed ? 'completed' : 'failed' } }, 40);
     const file = `${task.root}/src/app/app.ts`;
+    send({ kind: 'tool', data: { toolCallId: 't3', title: 'grep -rn "title" src/app', kind: 'search', status: 'completed', rawInput: { pattern: 'title' }, content: [{ type: 'content', content: { type: 'text', text: 'src/app/app.ts:11' } }] } }, 60);
+    send({ kind: 'tool', data: { toolCallId: 't4', title: 'Đọc src/app/app.ts', kind: 'read', status: 'completed', locations: [{ path: file }], content: [{ type: 'content', content: { type: 'text', text: 'a\nb\nc\n' } }] } }, 70);
     send({ kind: 'tool', data: { toolCallId: 't2', title: 'Sửa src/app/app.ts', kind: 'edit', status: 'pending', locations: [{ path: file, line: 11 }] } }, 80);
     // The edit lands in the worktree only when the tool call completes, like a real agent.
     this.later(runId, run, { kind: 'tool', data: { toolCallId: 't2', status: 'completed', content: [{ type: 'diff', path: file }] } }, 450, () => {

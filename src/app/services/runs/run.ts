@@ -80,6 +80,27 @@ export interface Run {
   account?: string | null;
   /** What this run delegated, as tg-bridge reported it. Live runs only. */
   delegations?: Delegation[];
+  /** The session's usage when the current question was sent: a turn's tokens are the difference. Live runs only. */
+  turnBase?: Usage | null;
+  /** Time and tokens of each finished question, by `turnIndex`. Live runs only. */
+  turnStats?: Record<number, TurnStat>;
+}
+
+/** One question's cost: wall time once it ended, tokens from usage (or the last live count). */
+export interface TurnStat { ms?: number; usage?: Usage | null; live?: LiveTokens | null }
+
+/** Which question of the session is running: the first prompt is 0, each later user message adds one. */
+export function turnIndex(r: Run): number {
+  return r.lines.reduce((n, l) => (l.tone === 'user' ? n + 1 : n), 0);
+}
+
+/** The usage between two readings of a session (`base` null: from the start). */
+export function usageSince(now: Usage | null, base: Usage | null | undefined): Usage | null {
+  if (!now) return null;
+  if (!base) return now;
+  const d = (a: number, b: number) => Math.max(0, a - b);
+  return { ...now, inputTokens: d(now.inputTokens, base.inputTokens), cachedInputTokens: d(now.cachedInputTokens, base.cachedInputTokens),
+    outputTokens: d(now.outputTokens, base.outputTokens), costUsd: now.costUsd === null ? null : d(now.costUsd, base.costUsd ?? 0) };
 }
 
 /** A tg-bridge `handoff_to` proposal waiting for the user. */

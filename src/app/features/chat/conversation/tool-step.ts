@@ -1,7 +1,8 @@
 import { t } from '../../../i18n/translate';
 /** One edited file as a few changed lines: counts, the first `max` +/- rows, and how many more were left out. */
 export interface MiniDiff { path: string; added: number; removed: number; lines: { sign: '+' | '-'; text: string }[]; more: number }
-export interface ToolHead { name: string; arg: string | null }
+/** `desc`: the agent's own words for the call (Claude's Bash and Task send one), shown before the raw command. */
+export interface ToolHead { name: string; arg: string | null; desc?: string }
 
 type Json = Record<string, unknown>;
 const obj = (v: unknown): Json => v !== null && typeof v === 'object' ? v as Json : {};
@@ -15,8 +16,22 @@ export function toolHead(update: Json): ToolHead {
   const locations = update['locations'];
   return {
     name: str(obj(obj(update['_meta'])['claudeCode'])['toolName']) ?? names[String(update['kind'])] ?? str(update['title']) ?? t('conversation.tool'),
-    arg: str(command) ?? str(raw['file_path']) ?? str(raw['path']) ?? str(raw['pattern']) ?? str(raw['url']) ?? (Array.isArray(locations) ? str(obj(locations[0])['path']) : null),
+    arg: str(command) ?? str(raw['file_path']) ?? str(raw['path']) ?? str(raw['pattern']) ?? str(raw['url']) ?? str(raw['query']) ?? (Array.isArray(locations) ? str(obj(locations[0])['path']) : null),
+    ...(str(raw['description']) ? { desc: str(raw['description'])!.trim() } : {}),
   };
+}
+
+export type ToolKind = 'run' | 'read' | 'edit' | 'search' | 'web' | 'agent' | 'todo' | 'other';
+const KINDS: Record<string, ToolKind> = {
+  Bash: 'run', BashOutput: 'run', KillShell: 'run', Read: 'read', NotebookRead: 'read',
+  Update: 'edit', Edit: 'edit', MultiEdit: 'edit', Write: 'edit', NotebookEdit: 'edit', Delete: 'edit', Move: 'edit',
+  Grep: 'search', Glob: 'search', Search: 'search', LS: 'search', WebFetch: 'web', WebSearch: 'web', Fetch: 'web',
+  Task: 'agent', Agent: 'agent', TodoWrite: 'todo',
+};
+
+/** Which icon a tool step gets, from its display name. */
+export function toolKind(name: string): ToolKind {
+  return KINDS[name] ?? 'other';
 }
 
 /** Shortens a long path to `max` characters with a middle ellipsis, keeping the file name readable. */

@@ -3,7 +3,7 @@ import { addLine, ConsoleLine, coreNoteMsg, describeLine, MESSAGE_KEY, PROGRESS_
 import { planProposal, toolProposal } from '../../features/chat/dock/proposal';
 import { AgentCommand, AgentEvent, AgentId, ContextUsage, Delegation, PermissionRequest, PlanEntry, RunStatus, StoredRun, Usage } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
-import { Handoff, MAX_LINES, Run } from './run';
+import { Handoff, MAX_LINES, Run, TurnStat, turnIndex, turnStart, usageSince } from './run';
 
 /** What applying an event asks the service to do besides changing the run. */
 export type RunEffect =
@@ -87,7 +87,9 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
       const d = dataOf(e);
       const credits = typeof d['credits'] === 'number' && typeof d['turnCredits'] === 'number'
         ? { total: d['credits'], turn: d['turnCredits'] } : run.credits;
-      return { ...run, usage: mergeUsage(run.usage, e.usage), credits };
+      const usage = mergeUsage(run.usage, e.usage);
+      // Usage may land just before or after turn_end: either way it counts for the current question.
+      return { ...run, usage, credits, turnStats: withStat(run, { usage: usageSince(usage, run.turnBase) }) };
     }
     case 'progress': {
       const d = dataOf(e);
@@ -143,13 +145,13 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
       return { ...run, lines };
     }
     case 'user':
-      return { ...run, status: 'running', turnAt: e.atMs, endedAt: null, exitCode: null, proposal: null, lastTurn: null, live: null, lines: e.line ? [...run.lines, { text: e.line, tone: 'user' as const }].slice(-MAX_LINES) : run.lines };
+      return { ...run, status: 'running', turnAt: e.atMs, turnBase: run.usage, endedAt: null, exitCode: null, proposal: null, lastTurn: null, live: null, lines: e.line ? [...run.lines, { text: e.line, tone: 'user' as const }].slice(-MAX_LINES) : run.lines };
     case 'turn_end': {
       const reported = dataOf(e)['status'];
       const lastTurn = reported === 'failed' || reported === 'stopped' ? reported : ctx.stopping ? 'stopped' : 'done';
       effects.push({ kind: 'forget' }, { kind: 'limits' });
       const waits = run.waits.map((w) => (w.to === null ? { ...w, to: e.atMs } : w));
-      return { ...run, status: 'idle', lastTurn, live: null, endedAt: e.atMs, permissions: [], waits };
+      return { ...run, status: 'idle', lastTurn, live: null, endedAt: e.atMs, permissions: [], waits, turnStats: endStat(run, e.atMs) };
     }
     case 'exit': {
       const reported = dataOf(e)['status'];
@@ -157,9 +159,22 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
         ? reported : ctx.stopping ? 'stopped' : e.code === 0 ? 'done' : 'failed';
       effects.push({ kind: 'forget' }, { kind: 'limits' });
       const waits = run.waits.map((w) => (w.to === null ? { ...w, to: e.atMs } : w));
-      return { ...run, status, live: null, exitCode: e.code, endedAt: e.atMs, permissions: [], waits };
+      // A single-question run ends with exit; an idle session's exit adds no question.
+      const turnStats = run.status === 'running' ? endStat(run, e.atMs) : run.turnStats;
+      return { ...run, status, live: null, exitCode: e.code, endedAt: e.atMs, permissions: [], waits, turnStats };
     }
   }
+}
+
+/** The current question's stat with `patch` applied. */
+function withStat(run: Run, patch: TurnStat): Record<number, TurnStat> {
+  const k = turnIndex(run);
+  return { ...run.turnStats, [k]: { ...run.turnStats?.[k], ...patch } };
+}
+
+/** The current question ended at `at`: its time, and the last live count for agents that send no usage. */
+function endStat(run: Run, at: number): Record<number, TurnStat> {
+  return withStat(run, { ms: Math.max(0, at - turnStart(run)), ...(run.live ? { live: run.live } : {}) });
 }
 
 type Json = Record<string, unknown>;
@@ -200,6 +215,7 @@ function applyTool(lines: ConsoleLine[], update: Json, atMs?: number): ConsoleLi
   const hasName = update['_meta'] != null || update['kind'] != null;
   const tool = hasName ? head.name : previous?.head?.name ?? head.name;
   const result = resultLine(update, tool) ?? previous?.result;
+  const desc = head.desc ?? previous?.head?.desc;
   const diff = miniDiff(update, 6, previous?.diff) ?? previous?.diff;
   // Older title-only events retain the original ConsoleLine shape.
   const rich = previous?.head || hasName || head.arg !== null || result || diff;
@@ -208,7 +224,7 @@ function applyTool(lines: ConsoleLine[], update: Json, atMs?: number): ConsoleLi
   const end = (status === 'completed' || failed) && previous?.end === undefined ? time : previous?.end;
   const line: ConsoleLine = {
     key, label, text: `› ${label}${suffix}`, tone: failed ? 'error' : 'tool',
-    ...(rich ? { head: { name: tool, arg: head.arg ?? previous?.head?.arg ?? null } } : {}),
+    ...(rich ? { head: { name: tool, arg: head.arg ?? previous?.head?.arg ?? null, ...(desc ? { desc } : {}) } } : {}),
     ...(result ? { result } : {}),
     ...(diff ? { diff } : {}),
     ...(at !== undefined ? { at } : {}),
