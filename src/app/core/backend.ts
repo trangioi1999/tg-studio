@@ -138,6 +138,8 @@ export abstract class AgentBackend {
   abstract deleteProxyEntry(id: string): Promise<ProxyEntry[]>;
   /** Every agent through a saved proxy, or direct with null. */
   abstract useProxy(id: string | null): Promise<ProxySettings>;
+  /** One agent through a saved proxy, or direct with null; the others keep theirs. */
+  abstract useProxyFor(agent: AgentId, id: string | null): Promise<ProxySettings>;
   abstract testProxyEntry(id: string): Promise<ConnTest>;
   abstract testConnection(agent: AgentId, account?: string | null): Promise<ConnTest>;
   abstract gatewayModels(url: string, key?: string | null, account?: string | null): Promise<GatewayModel[]>;
@@ -388,6 +390,7 @@ export class TauriBackend extends AgentBackend {
   saveProxyEntry(entry: ProxyEntry, password?: string) { return invoke<ProxyEntry[]>('save_proxy_entry', { entry, password: password ?? null }); }
   deleteProxyEntry(id: string) { return invoke<ProxyEntry[]>('delete_proxy_entry', { id }); }
   useProxy(id: string | null) { return invoke<ProxySettings>('use_proxy', { id }); }
+  useProxyFor(agent: AgentId, id: string | null) { return invoke<ProxySettings>('use_proxy_for', { agent, id }); }
   testProxyEntry(id: string) { return invoke<ConnTest>('test_proxy_entry', { id }); }
   testConnection(agent: AgentId, account: string | null = null) { return invoke<ConnTest>('test_connection', { agent, account }); }
   gatewayModels(url: string, key: string | null = null, account: string | null = null) { return invoke<GatewayModel[]>('gateway_models', { url, key, account }); }

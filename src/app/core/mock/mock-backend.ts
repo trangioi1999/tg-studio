@@ -787,15 +787,32 @@ export class MockBackend extends AgentBackend {
 
   async deleteProxyEntry(id: string): Promise<ProxyEntry[]> {
     this.proxies = this.proxies.filter((p) => p.id !== id);
-    if (this.proxy.active === id) this.proxy = { ...this.proxy, mode: 'off', active: null, url: '' };
+    const routes = Object.fromEntries(Object.entries(this.proxy.routes ?? {}).filter(([, r]) => r !== id));
+    this.proxy = this.withRoutes(routes);
     return structuredClone(this.proxies);
   }
 
   async useProxy(id: string | null): Promise<ProxySettings> {
     const e = id ? this.proxies.find((p) => p.id === id) : null;
     if (id && !e) throw appError('proxy.notFound', 'Không tìm thấy proxy.');
-    this.proxy = e ? { ...this.proxy, mode: 'manual', active: e.id, url: e.url, username: e.username, noProxy: e.noProxy, hasPassword: e.hasPassword, agents: ['claude', 'codex', 'gemini', 'kiro'] } : { ...this.proxy, mode: 'off' };
+    this.proxy = this.withRoutes(e ? { claude: e.id, codex: e.id, gemini: e.id, kiro: e.id } : {});
     return structuredClone(this.proxy);
+  }
+
+  async useProxyFor(agent: AgentId, id: string | null): Promise<ProxySettings> {
+    if (id && !this.proxies.some((p) => p.id === id)) throw appError('proxy.notFound', 'Không tìm thấy proxy.');
+    const routes: Partial<Record<AgentId, string>> = this.proxy.mode === 'manual' ? { ...this.proxy.routes } : {};
+    if (id) routes[agent] = id;
+    else delete routes[agent];
+    this.proxy = this.withRoutes(routes);
+    return structuredClone(this.proxy);
+  }
+
+  /** As `with_routes` in proxy.rs: Manual over the routes, Off when every agent goes direct. */
+  private withRoutes(routes: Partial<Record<AgentId, string>>): ProxySettings {
+    const first = this.proxies.find((p) => p.id === Object.values(routes)[0]);
+    if (!first) return { ...this.proxy, mode: 'off', active: null, url: '', routes: {} };
+    return { ...this.proxy, mode: 'manual', active: first.id, url: first.url, username: first.username, noProxy: first.noProxy, hasPassword: first.hasPassword, agents: Object.keys(routes) as AgentId[], routes };
   }
 
   async testProxyEntry(id: string): Promise<ConnTest> {
@@ -811,7 +828,7 @@ export class MockBackend extends AgentBackend {
   }
 
   async testConnection(agent: AgentId): Promise<ConnTest> {
-    if (this.proxy.mode !== 'off' && agent === 'kiro') return { ok: false, status: 407, ms: 96 };
+    if (agent === 'kiro' && this.proxy.mode === 'manual' && this.proxy.routes?.kiro) return { ok: false, status: 407, ms: 96 };
     return { ok: true, status: 200, ms: agent === 'claude' ? 182 : 240 };
   }
 

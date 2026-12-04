@@ -5,6 +5,7 @@ use crate::agents::adapters::AgentKind;
 use crate::store::Store;
 use crate::AppError;
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// Always direct, whatever the user lists: a gateway or MCP server on this machine.
 const LOCAL: [&str; 3] = ["localhost", "127.0.0.1", "::1"];
@@ -36,6 +37,10 @@ pub struct ProxySettings {
     /// The saved proxy (`ProxyEntry::id`) Manual mode uses; its password is that entry's.
     #[serde(default)]
     pub active: Option<String>,
+    /// Manual mode, one way per agent: the saved proxy each agent goes through. An agent left
+    /// out goes direct. Settings saved before this existed fill it from `active` and `agents`.
+    #[serde(default)]
+    pub routes: BTreeMap<AgentKind, String>,
 }
 
 /// One saved proxy (Cài đặt › Proxy). Mạng picks one; its password stays in the keychain.
@@ -60,19 +65,19 @@ pub struct ProxyEntry {
 fn all_agents() -> Vec<AgentKind> { AgentKind::ALL.to_vec() }
 
 impl Default for ProxySettings {
-    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false, system_supported: false, active: None } }
+    fn default() -> Self { Self { mode: ProxyMode::Off, url: String::new(), username: String::new(), no_proxy: String::new(), agents: all_agents(), has_password: false, system_supported: false, active: None, routes: BTreeMap::new() } }
 }
 
-/// The proxy variables for the processes of one spawn.
+/// The proxy variables for the processes of one spawn, per agent.
 #[derive(Debug, Clone, Default)]
-pub struct ProxyEnv { vars: Vec<(String, String)>, agents: Vec<AgentKind> }
+pub struct ProxyEnv { vars: BTreeMap<AgentKind, Vec<(String, String)>> }
 
 impl ProxyEnv {
     pub fn off() -> Self { Self::default() }
 
-    /// The variables this agent gets; nothing when the proxy is off or not for it.
+    /// The variables this agent gets; nothing when it goes direct.
     pub fn for_agent(&self, agent: AgentKind) -> Vec<(String, String)> {
-        if self.agents.contains(&agent) { self.vars.clone() } else { vec![] }
+        self.vars.get(&agent).cloned().unwrap_or_default()
     }
 }
 
@@ -147,7 +152,7 @@ pub fn build(settings: &ProxySettings, password: Option<&str>, system: Option<Sy
         for key in ["ALL_PROXY", "all_proxy"] { vars.push((key.to_string(), url.clone())); }
     }
     for key in ["NO_PROXY", "no_proxy"] { vars.push((key.to_string(), no_proxy.clone())); }
-    Ok(ProxyEnv { vars, agents: settings.agents.clone() })
+    Ok(ProxyEnv { vars: settings.agents.iter().map(|a| (*a, vars.clone())).collect() })
 }
 
 const KEY: &str = "proxy";
@@ -190,11 +195,20 @@ fn save_settings(store: &Store, settings: &ProxySettings) -> Result<(), AppError
 /// The settings that send every agent through `entry`.
 fn settings_for(entry: &ProxyEntry, system_supported: bool) -> ProxySettings {
     ProxySettings { mode: ProxyMode::Manual, url: entry.url.clone(), username: entry.username.clone(), no_proxy: entry.no_proxy.clone(),
-        agents: all_agents(), has_password: entry.has_password, system_supported, active: Some(entry.id.clone()) }
+        agents: all_agents(), has_password: entry.has_password, system_supported, active: Some(entry.id.clone()),
+        routes: AgentKind::ALL.iter().map(|a| (*a, entry.id.clone())).collect() }
+}
+
+/// Older settings name one proxy for a list of agents; that is one way per listed agent.
+fn normalized(mut settings: ProxySettings) -> ProxySettings {
+    if settings.mode == ProxyMode::Manual && settings.routes.is_empty() {
+        if let Some(id) = settings.active.clone() { settings.routes = settings.agents.iter().map(|a| (*a, id.clone())).collect(); }
+    }
+    settings
 }
 
 pub fn load(store: &Store) -> ProxySettings {
-    store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
+    normalized(store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default())
 }
 
 /// The proxy the usual variables name (`get`: a variable's value), HTTPS first, with `NO_PROXY`.
@@ -223,6 +237,17 @@ fn system_supported() -> bool {
 pub fn current(store: &Store) -> ProxyEnv {
     let settings = load(store);
     if settings.mode == ProxyMode::Off { return ProxyEnv::off(); }
+    if settings.mode == ProxyMode::Manual && !settings.routes.is_empty() {
+        let list = load_list(store);
+        let mut env = ProxyEnv::off();
+        for (agent, id) in &settings.routes {
+            let Some(entry) = list.iter().find(|e| &e.id == id) else { continue };
+            let password = if entry.has_password { crate::accounts::secrets::get(SECRET_ACCOUNT, &secret_key(id)).ok().flatten() } else { None };
+            let one = ProxySettings { agents: vec![*agent], ..settings_for(entry, false) };
+            if let Ok(built) = build(&one, password.as_deref(), None) { env.vars.extend(built.vars); }
+        }
+        return env;
+    }
     let key = settings.active.as_deref().map_or_else(|| SECRET_KEY.to_string(), secret_key);
     let password = if settings.has_password { crate::accounts::secrets::get(SECRET_ACCOUNT, &key).ok().flatten() } else { None };
     let system = if settings.mode == ProxyMode::System { system_proxy() } else { None };
@@ -294,8 +319,9 @@ fn save_entry(store: &Store, entry: ProxyEntry, password: Option<String>) -> Res
     match old { Some(i) => list[i] = entry.clone(), None => list.push(entry.clone()) }
     save_list(store, &list)?;
     let settings = load(store);
-    if settings.mode == ProxyMode::Manual && settings.active.as_deref() == Some(entry.id.as_str()) {
-        save_settings(store, &settings_for(&entry, settings.system_supported))?;
+    if settings.mode == ProxyMode::Manual && settings.routes.values().any(|r| *r == entry.id) {
+        let supported = settings.system_supported;
+        save_settings(store, &with_routes(settings, &list, supported))?;
     }
     Ok(list)
 }
@@ -307,9 +333,10 @@ pub fn delete_proxy_entry(store: tauri::State<'_, Store>, id: String) -> Result<
     list.retain(|e| e.id != id);
     save_list(&store, &list)?;
     crate::accounts::secrets::delete(SECRET_ACCOUNT, &secret_key(&id));
-    let settings = load(&store);
-    if settings.active.as_deref() == Some(id.as_str()) {
-        save_settings(&store, &ProxySettings { mode: ProxyMode::Off, active: None, url: String::new(), username: String::new(), has_password: false, ..settings })?;
+    let mut settings = load(&store);
+    if settings.mode == ProxyMode::Manual && settings.routes.values().any(|r| *r == id) {
+        settings.routes.retain(|_, r| *r != id);
+        save_settings(&store, &with_routes(settings, &list, system_supported()))?;
     }
     Ok(list)
 }
@@ -327,6 +354,43 @@ pub fn use_proxy(store: tauri::State<'_, Store>, id: Option<String>) -> Result<P
     };
     save_settings(&store, &settings)?;
     Ok(ProxySettings { system_supported: supported, ..settings })
+}
+
+/// Manual mode over `settings.routes`, Off when every agent goes direct. `active`, `url` and
+/// `agents` follow the first route so older readers still see one.
+fn with_routes(settings: ProxySettings, list: &[ProxyEntry], system_supported: bool) -> ProxySettings {
+    let mut routes = settings.routes.clone();
+    routes.retain(|_, id| list.iter().any(|e| &e.id == id));
+    let Some(first) = routes.values().next().and_then(|id| list.iter().find(|e| &e.id == id)) else {
+        return ProxySettings { mode: ProxyMode::Off, active: None, url: String::new(), username: String::new(), has_password: false, routes, system_supported, ..settings };
+    };
+    ProxySettings { agents: routes.keys().copied().collect(), ..settings_for(first, system_supported) }.with(routes)
+}
+
+impl ProxySettings {
+    fn with(mut self, routes: BTreeMap<AgentKind, String>) -> Self { self.routes = routes; self }
+}
+
+/// Sends one agent through a saved proxy, or straight out with `None`; the others keep theirs.
+#[tauri::command(async)]
+pub fn use_proxy_for(store: tauri::State<'_, Store>, agent: AgentKind, id: Option<String>) -> Result<ProxySettings, AppError> {
+    route_agent(&store, agent, id)
+}
+
+fn route_agent(store: &Store, agent: AgentKind, id: Option<String>) -> Result<ProxySettings, AppError> {
+    let list = load_list(store);
+    let mut settings = load(store);
+    if settings.mode != ProxyMode::Manual { settings.routes.clear(); }
+    match id {
+        Some(id) => {
+            if !list.iter().any(|e| e.id == id) { return Err(app_err!("proxy.notFound", "Không tìm thấy proxy.")); }
+            settings.routes.insert(agent, id);
+        }
+        None => { settings.routes.remove(&agent); }
+    }
+    let settings = with_routes(settings, &list, system_supported());
+    save_settings(store, &settings)?;
+    Ok(settings)
 }
 
 /// Reaches api.anthropic.com through one saved proxy and keeps the result on the entry.
@@ -477,6 +541,35 @@ mod tests {
         save_entry(&store, moved, None).unwrap();
         assert_eq!(load(&store).url, "socks5://127.0.0.1:1081", "sửa mục đang dùng thì đổi luôn");
         assert!(save_entry(&store, ProxyEntry { url: "proxy:1".into(), ..added }, None).is_err());
+    }
+
+    /// Claude through one proxy, Codex through another, Kiro direct.
+    #[test]
+    fn each_agent_takes_its_own_way() {
+        let store = Store::open_in_memory().unwrap();
+        let entry = |url: &str| ProxyEntry { id: String::new(), name: String::new(), url: url.into(), username: String::new(), no_proxy: String::new(), has_password: false, tested: None };
+        save_entry(&store, entry("http://office:3128"), None).unwrap();
+        let list = save_entry(&store, entry("socks5://home:1080"), None).unwrap();
+        let (office, home) = (list[0].id.clone(), list[1].id.clone());
+        route_agent(&store, AgentKind::Claude, Some(office.clone())).unwrap();
+        let s = route_agent(&store, AgentKind::Codex, Some(home.clone())).unwrap();
+        assert_eq!(s.mode, ProxyMode::Manual);
+        let env = current(&store);
+        assert_eq!(var(&env.for_agent(AgentKind::Claude), "HTTPS_PROXY"), Some("http://office:3128"));
+        assert_eq!(var(&env.for_agent(AgentKind::Codex), "ALL_PROXY"), Some("socks5://home:1080"));
+        assert!(env.for_agent(AgentKind::Kiro).is_empty(), "agent chưa chọn thì đi thẳng");
+        assert!(route_agent(&store, AgentKind::Kiro, Some("nope".into())).is_err());
+        route_agent(&store, AgentKind::Claude, None).unwrap();
+        assert!(current(&store).for_agent(AgentKind::Claude).is_empty());
+        let s = route_agent(&store, AgentKind::Codex, None).unwrap();
+        assert_eq!(s.mode, ProxyMode::Off, "không agent nào qua proxy thì tắt");
+    }
+
+    /// Settings of older versions: one proxy for a list of agents.
+    #[test]
+    fn one_proxy_for_listed_agents_becomes_their_ways() {
+        let s = normalized(ProxySettings { mode: ProxyMode::Manual, active: Some("x".into()), agents: vec![AgentKind::Codex], ..Default::default() });
+        assert_eq!(s.routes.into_iter().collect::<Vec<_>>(), [(AgentKind::Codex, "x".to_string())]);
     }
 
     #[test]

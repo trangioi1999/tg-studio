@@ -94,6 +94,7 @@ pub fn run() {
             accounts::delete_account,
             accounts::set_active_account,
             accounts::set_gateway_route,
+            system::proxy::use_proxy_for,
             accounts::reveal_account_secret,
             accounts::login::account_info,
             accounts::login::account_usage,

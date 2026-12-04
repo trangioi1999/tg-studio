@@ -26,11 +26,21 @@ describe('NetworkSettings', () => {
   }
   const route = (el: HTMLElement, text: string) => [...el.querySelectorAll<HTMLButtonElement>('.nw-route')].find((b) => b.textContent?.includes(text))!;
 
+  const way = (el: HTMLElement, i: number) => el.querySelectorAll<HTMLSelectElement>('.nw-way')[i];
+  async function choose(fixture: { detectChanges(): void }, select: HTMLSelectElement, value: string) {
+    select.value = value;
+    select.dispatchEvent(new Event('change'));
+    await settle();
+    fixture.detectChanges();
+  }
+
   it('starts direct and lists gateways before proxies', async () => {
     const { el } = await setup();
     expect(el.querySelector('.nw-opt[aria-checked="true"]')?.textContent).toContain('Trực tiếp');
     expect([...el.querySelectorAll('.nw-route b')].map((b) => b.textContent)).toEqual(['tg-gateway', 'Office proxy', 'Home SOCKS']);
-    expect(el.querySelector('.nw-tests b')?.textContent).toBe('Kiểm tra kết nối');
+    expect(el.querySelector('.nw-tests b')?.textContent).toBe('Đường của từng agent');
+    expect([...way(el, 0).options].map((o) => o.textContent)).toEqual(['Trực tiếp', 'tg-gateway', 'Office proxy', 'Home SOCKS']);
+    expect([...way(el, 1).options].map((o) => o.textContent)).toEqual(['Trực tiếp', 'Office proxy', 'Home SOCKS']);
   });
 
   it('a proxy routes every agent and a gateway only Claude, never both, and the account stays', async () => {
@@ -43,8 +53,7 @@ describe('NetworkSettings', () => {
     fixture.detectChanges();
     expect(use).toHaveBeenLastCalledWith('office');
     expect(route(el, 'Office proxy').getAttribute('aria-checked')).toBe('true');
-    expect(el.querySelector('.nw-tests b')?.textContent).toBe('Kiểm tra qua Office proxy');
-    expect(el.querySelectorAll('.nw-test-res[data-tone="muted"]').length).toBe(0);
+    expect([0, 1, 2, 3].map((i) => way(el, i).value)).toEqual(['proxy:office', 'proxy:office', 'proxy:office', 'proxy:office']);
 
     route(el, 'tg-gateway').click();
     await settle();
@@ -53,8 +62,7 @@ describe('NetworkSettings', () => {
     expect(accounts.gateway()).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
     expect(accounts.active('claude')).toBe(before);
     expect(route(el, 'tg-gateway').getAttribute('aria-checked')).toBe('true');
-    const results = [...el.querySelectorAll('.nw-test')].map((r) => r.textContent);
-    expect(results.filter((r) => r?.includes('không đi qua')).length).toBe(3);
+    expect([0, 1, 2, 3].map((i) => way(el, i).value)).toEqual(['gateway:c0ffee00c0ffee00c0ffee00c0ffee02', '', '', '']);
 
     (el.querySelector('.nw-opt') as HTMLElement).click();
     await settle();
@@ -62,6 +70,25 @@ describe('NetworkSettings', () => {
     expect(accounts.gateway()).toBeNull();
     expect(accounts.active('claude')).toBe(before);
     expect(el.querySelector('.nw-opt')?.getAttribute('aria-checked')).toBe('true');
+  });
+
+  it('each agent takes its own way', async () => {
+    const { fixture, el } = await setup();
+    const accounts = TestBed.inject(AccountsService);
+    const one = vi.spyOn(backend, 'useProxyFor');
+    await choose(fixture, way(el, 0), 'gateway:c0ffee00c0ffee00c0ffee00c0ffee02');
+    await choose(fixture, way(el, 1), 'proxy:office');
+    expect(accounts.gateway()).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
+    expect(one).toHaveBeenLastCalledWith('codex', 'office');
+    expect([0, 1, 2, 3].map((i) => way(el, i).value)).toEqual(['gateway:c0ffee00c0ffee00c0ffee00c0ffee02', 'proxy:office', '', '']);
+    expect(el.querySelector('.nw-opt')?.getAttribute('aria-checked')).toBe('false');
+    expect(el.querySelector('.nw-routes')?.textContent).toContain('đường khác nhau');
+
+    await choose(fixture, way(el, 0), 'proxy:home');
+    expect(accounts.gateway()).toBeNull();
+    expect(one).toHaveBeenLastCalledWith('claude', 'home');
+    await choose(fixture, way(el, 3), 'proxy:office');
+    expect(el.querySelectorAll('.nw-test-res')[3].textContent).toContain('407');
   });
 });
 

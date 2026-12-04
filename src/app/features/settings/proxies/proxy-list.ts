@@ -1,6 +1,7 @@
 import { Component, OnInit, computed, inject, signal } from '@angular/core';
 import { Account, AgentId, ProxyEntry } from '../../../core/protocol';
 import { I18nKey, t } from '../../../i18n/translate';
+import { AGENT_META } from '../../../services/agents/agent-meta';
 import { ProxiesService, Route } from '../../../services/app/proxies.service';
 import { UiService } from '../../../services/app/ui.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
@@ -87,23 +88,25 @@ export class ProxyList implements OnInit {
   }
 
   protected readonly cards = computed<Card[]>(() => {
-    const current = this.proxies.current()?.id;
+    const ways = this.proxies.ways();
+    const users = (id: string) => (Object.keys(ways) as AgentId[]).filter((a) => ways[a]?.id === id);
     return this.proxies.routes().map((route) => {
+      const using = users(route.id);
       const test = this.proxies.tests()[route.id];
       if (route.kind === 'gateway') {
         const a = route.account;
         const url = a.items.find((i) => i.key === 'ANTHROPIC_BASE_URL')?.value ?? '';
         const mapped = a.items.some((i) => /^ANTHROPIC_(DEFAULT_\w+_)?MODEL$/.test(i.key));
-        const state: CardState = route.id === current ? 'use' : test ? (test.ok ? 'ok' : 'fail') : 'untested';
+        const state: CardState = using.length ? 'use' : test ? (test.ok ? 'ok' : 'fail') : 'untested';
         return { route, name: a.name, logos: ['claude'], state, type: t('proxies.typeGateway', { n: a.items.length }), address: url,
           usedBy: mapped ? t('proxies.usedByClaudeMapped') : 'Claude', cta: t('proxies.editEnv') };
       }
       const e = route.entry;
       const socks = /^socks/i.test(e.url);
-      const state: CardState = route.id === current ? 'use' : e.tested === null ? 'untested' : e.tested ? 'ok' : 'fail';
+      const state: CardState = using.length ? 'use' : e.tested === null ? 'untested' : e.tested ? 'ok' : 'fail';
       const kind = socks ? t('proxies.typeSocks') : t('proxies.typeHttp');
       return { route, name: e.name, logos: ['claude', 'codex'], state, type: e.hasPassword ? `${kind} · ${t('proxies.passwordKept')}` : kind,
-        address: withUser(e.url, e.username), usedBy: t('proxies.usedByAll'), cta: t('accounts.edit') };
+        address: withUser(e.url, e.username), usedBy: using.length && using.length < 4 ? using.map((a) => AGENT_META[a].name.replace(/ (Code|CLI)$/, '')).join(', ') : t('proxies.usedByAll'), cta: t('accounts.edit') };
     });
   });
 

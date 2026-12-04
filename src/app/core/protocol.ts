@@ -540,6 +540,8 @@ export interface ProxySettings {
   systemSupported?: boolean;
   /** The saved proxy (`ProxyEntry.id`) Manual mode uses. */
   active?: string | null;
+  /** Manual mode: the saved proxy each agent goes through; an agent left out goes direct. */
+  routes?: Partial<Record<AgentId, string>>;
 }
 
 /** One saved proxy (Cài đặt › Proxy); Mạng picks one. Keep in sync with proxy.rs. */

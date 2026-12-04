@@ -183,6 +183,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Skills: chip agent (logo 16, tên ngắn, số), ô Filter skills (≥ 220 px); nhóm = nhãn CAPS + đường dẫn mono, lưới 3 cột thẻ `/tên` (Codex `$tên`) + tag `project` / `user` / `plugin`.
 - Lệch board, giữ hành vi thật: chip **Library** (thư viện SKILL.md của app) sau các agent; nút đọc lại cạnh ô lọc; nút Cài / Cập nhật / Đưa vào thư viện trong thẻ; nhóm "Có trong thư viện, <agent> chưa có".
 
+### 6.3a Cài đặt › Mạng và bảng chuyển nhanh (boards `SettingsNetwork`, `QuickSwitch`)
+
+- Board: một nhóm chọn Trực tiếp | Qua một proxy cho mọi agent; thẻ phải là kết quả kiểm tra.
+- Lệch board, giữ hành vi thật: mỗi agent có đường riêng. Nhóm chọn bên trái vẫn đặt chung cho mọi agent (gateway chỉ cho Claude); khi các agent khác nhau thì không radio nào được chọn và dưới danh sách ghi "đường khác nhau". Thẻ phải thành **Đường của từng agent**: logo, tên ngắn, ô chọn (Trực tiếp, các proxy đã lưu, gateway chỉ ở hàng Claude) cao 32 px, kết quả kiểm tra mono bên phải. Bảng chuyển nhanh thay nhóm radio Proxy bằng bốn hàng như vậy; dòng tóm tắt ghi "mỗi agent một đường" khi khác nhau. Thẻ proxy ở tab Proxy ghi tên các agent đang dùng nó.
+
 ### 6.4 Chat
 
 - Composer: chip có chữ (12.5 px, viền `--line`, nền `--raised`, bo 8): `<logo> Claude · <model> ⌄`, quyền (`Ask first` / `Ask only` / `Autonomous`), nơi làm việc (`In place` / `Draft · <nhánh>`); vòng context kèm số mono `62% · 124k / 200k`; nút gửi tối 32 px bo 10 (Dừng cùng kiểu).

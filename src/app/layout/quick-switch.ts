@@ -12,8 +12,8 @@ const shortName = (a: AgentId) => AGENT_META[a].name.replace(/ (Code|CLI)$/, '')
 
 /**
  * Quick switch (board `QuickSwitch`): the row at the bottom of the sidebar opens a popover to pick
- * the account each agent uses and the route (Direct, a Claude gateway or a saved proxy), the same
- * radio group as Cài đặt › Mạng (`ProxiesService`).
+ * the account each agent uses and each agent's way (Direct, a saved proxy, or a gateway for
+ * Claude), as in Cài đặt › Mạng (`ProxiesService.useFor`). The board has one route for all.
  */
 @Component({
   selector: 'tg-quick-switch',
@@ -34,18 +34,18 @@ const shortName = (a: AgentId) => AGENT_META[a].name.replace(/ (Code|CLI)$/, '')
           </div>
         }
         <span class="qs-lbl qs-sep">{{ t('quick.proxy') }}</span>
-        <div role="radiogroup" [attr.aria-label]="t('quick.proxy')">
-          <button type="button" class="qs-row" role="radio" [attr.aria-checked]="!proxies.current()" (click)="route(null)">
-            <span class="qs-radio" aria-hidden="true"></span>
-            <span class="qs-text"><b>{{ t('quick.direct') }}</b><small class="mono">{{ t('quick.noProxy') }}</small></span>
-          </button>
-          @for (r of proxies.routes(); track r.kind + r.id) {
-            <button type="button" class="qs-row" role="radio" [attr.aria-checked]="proxies.current()?.id === r.id && proxies.current()?.kind === r.kind" (click)="route(r)">
-              <span class="qs-radio" aria-hidden="true"></span>
-              <span class="qs-text"><b class="ellipsis">{{ routeName(r) }}</b><small class="mono ellipsis">{{ routeSub(r) }}</small></span>
-            </button>
-          }
-        </div>
+        @for (agent of wayAgents; track agent) {
+          <label class="qs-way">
+            <tg-agent-avatar [agent]="agent" [size]="16" />
+            <span class="qs-way-name">{{ short(agent) }}</span>
+            <select class="qs-select" [attr.aria-label]="t('network.wayFor', { agent: short(agent) })" (change)="routeFor(agent, $any($event.target).value)">
+              <option value="" [selected]="!proxies.ways()[agent]">{{ t('quick.direct') }}</option>
+              @for (r of proxies.choicesFor(agent); track r.kind + r.id) {
+                <option [value]="r.kind + ':' + r.id" [selected]="proxies.ways()[agent]?.id === r.id">{{ routeName(r) }} · {{ routeSub(r) }}</option>
+              }
+            </select>
+          </label>
+        }
         @if (error(); as e) { <p class="error-text qs-err" role="alert">{{ e }}</p> }
         <div class="qs-links">
           <button type="button" class="link" (click)="go('accounts')">{{ t('quick.accountsLink') }}</button>
@@ -64,6 +64,7 @@ export class QuickSwitch {
   protected readonly t = t;
   protected readonly meta = AGENT_META;
   protected readonly agents = ACCOUNT_AGENTS;
+  protected readonly wayAgents: AgentId[] = ['claude', 'codex', 'gemini', 'kiro'];
   protected readonly short = shortName;
   protected readonly accounts = inject(AccountsService);
   protected readonly proxies = inject(ProxiesService);
@@ -89,11 +90,15 @@ export class QuickSwitch {
     return { name, initial: name.charAt(0).toUpperCase() };
   });
 
-  /** "Personal · cc-gateway": Claude's account, then the route (a gateway keeps the account). */
+  /**
+   * "Personal · cc-gateway": Claude's account, then the way (a gateway keeps the account), or
+   * "each agent its own way" when they differ.
+   */
   protected readonly summary = computed(() => {
     const route = this.proxies.current();
     const account = this.accounts.label('claude', this.accounts.active('claude'));
-    return [account, route ? this.routeName(route) : t('quick.direct')].filter(Boolean).join(' · ');
+    const way = this.proxies.mixed() ? t('quick.mixed') : route ? this.routeName(route) : t('quick.direct');
+    return [account, way].filter(Boolean).join(' · ');
   });
 
   /** Gateways are routes (the Proxy group), not accounts. */
@@ -133,9 +138,11 @@ export class QuickSwitch {
     try { await this.accounts.use(agent, id); } catch (e) { this.error.set(errorText(e)); }
   }
 
-  protected async route(r: Route | null): Promise<void> {
+  /** `value`: "" for direct, else `kind:id` of a route. */
+  protected async routeFor(agent: AgentId, value: string): Promise<void> {
     this.error.set(null);
-    try { await this.proxies.use(r); } catch (e) { this.error.set(errorText(e)); }
+    const r = this.proxies.choicesFor(agent).find((x) => `${x.kind}:${x.id}` === value) ?? null;
+    try { await this.proxies.useFor(agent, r); } catch (e) { this.error.set(errorText(e)); }
   }
 
   protected go(tab: 'accounts' | 'proxies'): void {

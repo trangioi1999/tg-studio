@@ -16,7 +16,10 @@ function setup() {
     { kind: 'proxy', id: 'office', entry: { id: 'office', name: 'Office proxy', url: 'http://proxy.corp.local:3128', username: '', noProxy: '', hasPassword: false, tested: null } },
   ]);
   const current = signal<Route | null>(null);
-  const proxies = { routes, current, load: vi.fn().mockResolvedValue(undefined), use: vi.fn().mockResolvedValue(undefined) };
+  const mixed = signal(false);
+  const ways = signal<Record<AgentId, Route | null>>({ claude: null, codex: null, gemini: null, kiro: null });
+  const choicesFor = (a: AgentId) => routes().filter((r) => r.kind === 'proxy' || a === 'claude');
+  const proxies = { routes, current, mixed, ways, choicesFor, load: vi.fn().mockResolvedValue(undefined), useFor: vi.fn().mockResolvedValue(undefined) };
   const active: Record<string, string> = { claude: 'default', codex: 'default' };
   const accounts = {
     info: signal({ 'default:claude': { loggedIn: true, email: 'gioi@example.com', plan: 'Max 20x', method: null } }),
@@ -55,16 +58,25 @@ describe('QuickSwitch', () => {
     expect(trigger.querySelector('small')!.textContent).toBe('Personal · Kết nối thẳng');
   });
 
-  it('lists accounts without gateways, and gateways with proxies as one radio group', () => {
+  it('says when agents take different ways', () => {
+    const { fixture, root, proxies } = setup();
+    proxies.mixed.set(true);
+    fixture.detectChanges();
+    expect(root.querySelector('.qs-trigger small')!.textContent).toBe('Personal · mỗi agent một đường');
+  });
+
+  it('lists accounts without gateways, and a way per agent with gateways for Claude only', () => {
     const { fixture, root, proxies } = setup();
     root.querySelector<HTMLButtonElement>('.qs-trigger')!.click();
     fixture.detectChanges();
     const groups = root.querySelectorAll('[role=radiogroup]');
     expect([...groups[0].querySelectorAll('b')].map((b) => b.textContent)).toEqual(['Claude · Personal']);
-    const proxyRows = [...groups[2].querySelectorAll<HTMLButtonElement>('.qs-row')];
-    expect(proxyRows.map((r) => r.querySelector('small')!.textContent)).toEqual(['không qua proxy', 'gateway · Claude', 'proxy.corp.local:3128']);
-    expect(proxyRows[0].getAttribute('aria-checked')).toBe('true');
-    proxyRows[1].click();
-    expect(proxies.use).toHaveBeenCalledWith(expect.objectContaining({ kind: 'gateway', id: 'gw' }));
+    const selects = [...root.querySelectorAll<HTMLSelectElement>('.qs-select')];
+    expect(selects.length).toBe(4);
+    expect([...selects[0].options].map((o) => o.textContent)).toEqual(['Kết nối thẳng', 'cc-gateway · gateway · Claude', 'Office proxy · proxy.corp.local:3128']);
+    expect([...selects[1].options].map((o) => o.value)).toEqual(['', 'proxy:office']);
+    selects[1].value = 'proxy:office';
+    selects[1].dispatchEvent(new Event('change'));
+    expect(proxies.useFor).toHaveBeenCalledWith('codex', expect.objectContaining({ kind: 'proxy', id: 'office' }));
   });
 });
