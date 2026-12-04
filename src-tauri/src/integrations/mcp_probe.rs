@@ -144,7 +144,7 @@ async fn curl(url: &str, headers: &[String], body: &str) -> Result<(u16, Option<
         let mut file = options.open(&path).map_err(|e| e.to_string())?;
         std::io::Write::write_all(&mut file, config.as_bytes()).map_err(|e| e.to_string())?;
     }
-    let output = env::command("curl").args(["-sS", "-i", "--max-time", "30", "-X", "POST", "-K"]).arg(&path).arg(url)
+    let output = env::command("curl").args(env::curl_tls_args()).args(["-sS", "-i", "--max-time", "30", "-X", "POST", "-K"]).arg(&path).arg(url)
         .env("PATH", env::login_path()).stdin(std::process::Stdio::null()).kill_on_drop(true).output().await;
     let _ = std::fs::remove_file(&path);
     let output = output.map_err(|e| e.to_string())?;

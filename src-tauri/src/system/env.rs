@@ -212,6 +212,14 @@ fn read_login_path() -> (String, Option<String>, &'static str, Option<String>, S
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
 /// Every asynchronous child process starts here, never from `Command::new`.
+/// Extra `curl` flags for the app's own checks. Windows curl (Schannel) fails the TLS
+/// handshake when it cannot reach the certificate's revocation server, which is common
+/// behind a proxy or a network that inspects TLS (`CRYPT_E_NO_REVOCATION_CHECK`).
+/// Best-effort still refuses a certificate known to be revoked; other systems skip the check.
+pub fn curl_tls_args() -> &'static [&'static str] {
+    if cfg!(windows) { &["--ssl-revoke-best-effort"] } else { &[] }
+}
+
 pub fn command(program: impl AsRef<std::ffi::OsStr>) -> tokio::process::Command {
     #[cfg_attr(not(windows), allow(unused_mut))]
     let mut cmd = tokio::process::Command::new(program);
@@ -334,6 +342,13 @@ pub fn adapter_env(cmd: &mut tokio::process::Command) {
 #[cfg(test)]
 mod tests {
     use std::{fs, path::Path};
+
+    #[test]
+    fn windows_curl_checks_revocation_only_as_far_as_it_can() {
+        let args = super::curl_tls_args();
+        assert_eq!(args.contains(&"--ssl-revoke-best-effort"), cfg!(windows));
+        assert!(!args.contains(&"--ssl-no-revoke") && !args.contains(&"-k") && !args.contains(&"--insecure"));
+    }
 
     #[test]
     fn claude_exe_is_found_beside_the_npm_shim_or_in_the_native_install() {

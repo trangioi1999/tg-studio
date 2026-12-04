@@ -4,6 +4,9 @@
 
 ## [Chưa phát hành]
 
+### Sửa
+- Windows: kiểm tra proxy, tài khoản và MCP không còn báo `CRYPT_E_NO_REVOCATION_CHECK` khi mạng hay proxy chặn máy chủ thu hồi chứng chỉ (curl dùng `--ssl-revoke-best-effort`; chứng chỉ đã bị thu hồi vẫn bị từ chối).
+
 ## [0.10.0] - 2026-12-04
 
 ### Thêm

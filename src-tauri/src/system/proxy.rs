@@ -361,6 +361,7 @@ async fn curl(url: &str, headers: &[String], env: &[(String, String)]) -> Result
     }
     let started = std::time::Instant::now();
     let output = crate::system::env::command("curl")
+        .args(crate::system::env::curl_tls_args())
         .args(["-sS", "--max-time", "10", "-w", "\n%{http_code}", "-K"]).arg(&path).arg(url)
         .env("PATH", crate::system::env::login_path()).envs(env.iter().map(|(k, v)| (k, v)))
         .stdin(std::process::Stdio::null()).kill_on_drop(true).output().await;
