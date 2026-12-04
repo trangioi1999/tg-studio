@@ -5,6 +5,7 @@ export const errorsSystem = {
   'err.accounts.infoFailed': 'Không đọc được thông tin tài khoản: {detail}',
   'err.accounts.loginFailed': 'Đăng nhập không thành công: {detail}',
   'err.accounts.signOutFailed': 'Không đăng xuất được: {detail}',
+  'err.accounts.browserMissing': 'Không thấy trình duyệt {browser} trên máy.',
   'err.accounts.signOutUnsupported': 'Tài khoản này không đăng nhập bằng gói, không có gì để đăng xuất.',
   'err.accounts.loginUnsupported': '{agent} chưa đăng nhập được từ app.',
   'err.accounts.invalidName': 'Tên tài khoản cần từ 1 đến 40 ký tự.',

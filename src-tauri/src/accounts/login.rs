@@ -78,7 +78,7 @@ fn apply(cmd: &mut tokio::process::Command, (vars, unset): &(Vec<(String, String
     cmd.envs(vars.iter().map(|(k, v)| (k, v)));
 }
 
-fn quiet_dir() -> std::path::PathBuf {
+pub(crate) fn quiet_dir() -> std::path::PathBuf {
     // Never the home folder: Claude looks around its working folder and macOS would ask
     // for Desktop, Documents… on behalf of TG Studio.
     let dir = std::env::temp_dir().join("tg-studio-accounts");
@@ -182,23 +182,47 @@ pub fn start_login(app: tauri::AppHandle, store: tauri::State<'_, Store>, termin
     id: String, cols: u16, rows: u16) -> Result<crate::system::terminal::TerminalInfo, AppError> {
     let (agent, dir, account) = account_of(&store, &id)?;
     let console = account.as_ref().is_some_and(|a| a.kind == super::AccountKind::ApiKey);
-    let (program, args): (&str, Vec<String>) = match agent {
-        AgentKind::Claude => ("claude", vec!["auth".into(), "login".into(), if console { "--console" } else { "--claudeai" }.into()]),
-        AgentKind::Codex => ("codex", vec!["login".into()]),
-        _ => return Err(app_err!("accounts.loginUnsupported", "{agent} chưa đăng nhập được từ app.", agent = agent.display_name())),
+    if !matches!(agent, AgentKind::Claude | AgentKind::Codex) {
+        return Err(app_err!("accounts.loginUnsupported", "{agent} chưa đăng nhập được từ app.", agent = agent.display_name()));
+    }
+    let (mut vars, unset) = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
+    // A private window or a profile of its own (`browser`), unless the default browser is chosen.
+    let opener = super::browser::opener_for(&store, super::browser::profile_dir(dir.as_deref(), &id));
+    let mut watch: Option<Box<dyn FnMut(&str) + Send>> = None;
+    let (program, args): (&str, Vec<String>) = if agent == AgentKind::Claude {
+        if let Some(script) = opener.as_ref().and_then(|o| super::browser::write_script(o, dir.as_deref(), &id)) {
+            vars.push(("BROWSER".into(), script));
+        }
+        ("claude", vec!["auth".into(), "login".into(), if console { "--console" } else { "--claudeai" }.into()])
+    } else if let Some(opener) = opener {
+        // Codex always opens the default browser; with a device code it opens none, and the
+        // app opens the link it prints, once.
+        let (mut seen, mut done) = (String::new(), false);
+        watch = Some(Box::new(move |data: &str| {
+            if done || seen.len() > 16_000 { return; }
+            seen.push_str(data);
+            if let Some(url) = super::browser::first_url(&seen) {
+                done = true;
+                opener.open(&url);
+            }
+        }));
+        ("codex", vec!["login".into(), "--device-auth".into()])
+    } else {
+        ("codex", vec!["login".into()])
     };
-    let (vars, unset) = login_vars(agent, dir.as_deref(), &crate::system::proxy::current(&store));
-    crate::accounts::login::open_terminal(app, terminals, &format!("login:{id}"), program, &args, &vars, &unset, cols, rows)
+    crate::accounts::login::open_terminal(app, terminals, &format!("login:{id}"), program, &args, &vars, &unset, cols, rows, watch)
 }
 
 #[allow(clippy::too_many_arguments)]
 fn open_terminal(app: tauri::AppHandle, terminals: tauri::State<'_, crate::system::terminal::Terminals>, key: &str, program: &str, args: &[String],
-    vars: &[(String, String)], unset: &[String], cols: u16, rows: u16) -> Result<crate::system::terminal::TerminalInfo, AppError> {
+    vars: &[(String, String)], unset: &[String], cols: u16, rows: u16, watch: Option<Box<dyn FnMut(&str) + Send>>) -> Result<crate::system::terminal::TerminalInfo, AppError> {
     use tauri::Emitter;
     let id = std::sync::Arc::new(std::sync::Mutex::new(String::new()));
     let (out_id, exit_id, out_app) = (id.clone(), id.clone(), app.clone());
+    let watch = std::sync::Mutex::new(watch);
     let mut assigned = id.lock().unwrap_or_else(|e| e.into_inner());
     let info = terminals.open_program(key, &quiet_dir(), cols, rows, program, args, vars, unset, move |data| {
+        if let Some(watch) = watch.lock().unwrap_or_else(|e| e.into_inner()).as_mut() { watch(&data); }
         let id = out_id.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let _ = out_app.emit("terminal-output", serde_json::json!({ "id": id, "data": data }));
     }, move |code| {

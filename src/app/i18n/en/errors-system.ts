@@ -7,6 +7,7 @@ export const errorsSystem: Record<keyof typeof vi, string> = {
   'err.accounts.infoFailed': 'Could not read the account details: {detail}',
   'err.accounts.loginFailed': 'Sign-in failed: {detail}',
   'err.accounts.signOutFailed': 'Could not sign out: {detail}',
+  'err.accounts.browserMissing': 'Browser {browser} is not installed on this computer.',
   'err.accounts.signOutUnsupported': 'This account does not use a plan login, so there is nothing to sign out of.',
   'err.accounts.loginUnsupported': '{agent} cannot be signed in from the app yet.',
   'err.accounts.invalidName': 'An account name needs 1 to 40 characters.',

@@ -527,6 +527,26 @@ export interface AccountInfo {
   method: string | null;
 }
 
+/** Where a sign-in page opens: the default browser, a private window, or a profile of the account's own. */
+export type LoginMode = 'default' | 'private' | 'profile';
+
+export interface LoginBrowser {
+  mode: LoginMode;
+  /** `chrome`, `edge`, `brave`, `chromium`, `firefox`; null with `default`. */
+  browser: string | null;
+}
+
+export interface BrowserInfo {
+  id: string;
+  name: string;
+}
+
+export interface LoginBrowserState {
+  settings: LoginBrowser;
+  /** Installed browsers that take the private/profile flags. */
+  browsers: BrowserInfo[];
+}
+
 export type ProxyMode = 'off' | 'system' | 'manual';
 
 export interface ProxySettings {

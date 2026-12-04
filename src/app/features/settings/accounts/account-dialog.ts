@@ -1,6 +1,6 @@
 import { Component, DestroyRef, OnInit, computed, inject, input, output, signal } from '@angular/core';
 import { AgentBackend } from '../../../core/backend';
-import { Account, AccountKind, AgentId, ConfigItem, GatewayModel } from '../../../core/protocol';
+import { Account, AccountKind, AgentId, ConfigItem, GatewayModel, LoginBrowserState } from '../../../core/protocol';
 import { I18nKey, t } from '../../../i18n/translate';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { ACCOUNT_AGENTS, AccountsService } from '../../../services/agents/accounts.service';
@@ -8,6 +8,7 @@ import { UiService } from '../../../services/app/ui.service';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { PastedItem, parseConfigPaste } from '../../../shared/utils/config-paste';
 import { errorText } from '../../../shared/utils/errors';
+import { LoginBrowserPicker } from './login-browser';
 
 /** choose: how to connect · connect: sign in, key or gateway · name: name it and use it. */
 type Step = 'choose' | 'connect' | 'name';
@@ -19,7 +20,7 @@ const LOGIN_TIMEOUT_S = 300;
 /** Adds or edits one account in three steps (design A): choose, connect, name. */
 @Component({
   selector: 'tg-account-dialog',
-  imports: [AgentAvatar],
+  imports: [AgentAvatar, LoginBrowserPicker],
   template: `
     @if (boardFlow()) {
     <div class="ac-backdrop" (click)="close()">
@@ -37,6 +38,7 @@ const LOGIN_TIMEOUT_S = 300;
                 </button>
               }
             </div>
+            @if (option() !== 'key') { <tg-login-browser [agent]="agentPick()" [state]="browserState()" (changed)="browserState.set($event)" /> }
           }
           @case ('connect') {
             @if (kind() === 'subscription') {
@@ -52,6 +54,8 @@ const LOGIN_TIMEOUT_S = 300;
                 <div class="ac-checking"><span class="spin" aria-hidden="true"></span>{{ t('accounts.checkingEvery') }}
                   <button type="button" class="link" [disabled]="!draftId()" (click)="restartLogin()">{{ t('accounts.reopen') }}</button></div>
               }
+              @if (deviceCode(); as code) { <div class="st-callout"><span>{{ t('accounts.browser.code') }} <b class="mono ac-code">{{ code }}</b></span></div> }
+              @if (login() !== 'done') { <tg-login-browser [agent]="agentPick()" [state]="browserState()" (changed)="browserState.set($event)" /> }
             } @else {
               <div class="ac-agents" role="group" [attr.aria-label]="t('accounts.forAgent')">
                 @for (a of agents; track a) {
@@ -162,8 +166,10 @@ const LOGIN_TIMEOUT_S = 300;
                         <span class="mono dim">{{ elapsed() }}</span></li>
                     </ol>
                     @if (output()) { <details class="ac-details"><summary>{{ t('accounts.cliDetails') }}</summary><pre class="mono">{{ output() }}</pre></details> }
+                    @if (deviceCode(); as code) { <div class="st-callout"><span>{{ t('accounts.browser.code') }} <b class="mono ac-code">{{ code }}</b></span></div> }
                     <div class="st-callout"><span>{{ t('accounts.loginNote', { agent: meta[agentPick()].name }) }}</span></div>
                   }
+                  @if (login() !== 'done') { <tg-login-browser [agent]="agentPick()" [state]="browserState()" (changed)="browserState.set($event)" /> }
                 }
                 @case ('apiKey') {
                   <label class="st-field"><span>{{ t('accounts.apiKey') }}</span>
@@ -327,6 +333,15 @@ export class AccountDialog implements OnInit {
   protected readonly output = signal('');
   protected readonly doneEmail = signal('');
   protected readonly plan = signal('');
+  /** Where the sign-in page opens; changing it applies on the next Open again. */
+  protected readonly browserState = signal<LoginBrowserState | null>(null);
+  /** Codex opens only the default browser, so another one signs in with a device code. */
+  protected readonly deviceAuth = computed(() => this.agentPick() === 'codex' && (this.browserState()?.settings.mode ?? 'default') !== 'default');
+  /** The one-time code `codex login --device-auth` prints (e.g. ABCD-1234). */
+  protected readonly deviceCode = computed(() => {
+    if (!this.deviceAuth()) return null;
+    return this.output().match(/^\s*([A-Z0-9]{4,6}-[A-Z0-9]{4,6})\s*$/m)?.[1] ?? null;
+  });
   private readonly seconds = signal(0);
   private timer: ReturnType<typeof setInterval> | null = null;
   private termId: string | null = null;
@@ -343,7 +358,7 @@ export class AccountDialog implements OnInit {
     { id: 'key', agent: 'claude', label: 'accounts.opt.key', lead: 'accounts.optLead.key' },
   ];
   protected readonly option = computed(() => (this.kind() === 'apiKey' ? 'key' : this.agentPick() === 'codex' ? 'codex' : 'claude'));
-  protected readonly loginCmd = computed(() => (this.agentPick() === 'codex' ? 'codex login' : 'claude auth login'));
+  protected readonly loginCmd = computed(() => (this.agentPick() === 'codex' ? (this.deviceAuth() ? 'codex login --device-auth' : 'codex login') : 'claude auth login'));
   /** The last lines the sign-in printed, else "Opening browser…". */
   protected readonly termLines = computed(() => {
     const lines = this.output().split(/\r?\n/).map((l) => l.trim()).filter(Boolean);
@@ -409,6 +424,7 @@ export class AccountDialog implements OnInit {
   ngOnInit(): void {
     this.destroy.onDestroy(() => this.stopLogin());
     this.agentPick.set(this.agent());
+    void this.backend.getLoginBrowser().then((s) => this.browserState.set(s), () => {});
     const a = this.account();
     if (!a) {
       const k = this.startKind();

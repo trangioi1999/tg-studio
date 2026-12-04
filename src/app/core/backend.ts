@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, LoginBrowser, LoginBrowserState, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -130,6 +130,9 @@ export abstract class AgentBackend {
   abstract codexApiLogin(id: string, key: string): Promise<void>;
   /** `~/.claude/settings.json` without the keys a paste drops. */
   abstract importClaudeSettings(): Promise<string>;
+  /** Where sign-in pages open (`accounts::browser`), with the browsers found. */
+  abstract getLoginBrowser(): Promise<LoginBrowserState>;
+  abstract setLoginBrowser(settings: LoginBrowser): Promise<LoginBrowserState>;
   /** Minutes an idle agent session stays open (`system::idle`); 0 = never closed. */
   abstract getIdleLimit(): Promise<number>;
   abstract setIdleLimit(minutes: number): Promise<number>;
@@ -392,6 +395,8 @@ export class TauriBackend extends AgentBackend {
   startLogin(id: string, cols: number, rows: number) { return invoke<TerminalInfo>('start_login', { id, cols, rows }); }
   codexApiLogin(id: string, key: string) { return invoke<void>('codex_api_login', { id, key }); }
   importClaudeSettings() { return invoke<string>('import_claude_settings'); }
+  getLoginBrowser() { return invoke<LoginBrowserState>('get_login_browser'); }
+  setLoginBrowser(settings: LoginBrowser) { return invoke<LoginBrowserState>('set_login_browser', { settings }); }
   getIdleLimit() { return invoke<number>('get_idle_limit'); }
   setIdleLimit(minutes: number) { return invoke<number>('set_idle_limit', { minutes }); }
   getProxy() { return invoke<ProxySettings>('get_proxy'); }
