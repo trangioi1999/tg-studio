@@ -805,7 +805,9 @@ tg-integrations { display: block; }
 
 /* Chat column */
 /* The chat keeps a readable column: the code panel gives way first. */
-.center.chat { min-width: 420px; background: var(--surface-bg); position: relative; }
+/* Boards Chat / ChatDark: a warm glow low on the chat; none over a chosen background. */
+.center.chat { min-width: 420px; background: radial-gradient(600px 420px at 70% 100%, var(--glow), transparent), var(--surface-bg); position: relative; }
+html[data-backdrop] .center.chat { background: var(--surface-bg); }
 /* Row heading the chat (board `Chat`): agent, title, status, tabs · folder, branch, `…`. */
 .ch-head { flex: none; display: flex; align-items: center; gap: 10px; min-height: 48px; padding: 6px 16px 6px 24px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .ch-title { margin: 0; min-width: 0; flex: 0 1 auto; font-size: 15px; font-weight: 600; }

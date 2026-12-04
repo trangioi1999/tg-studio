@@ -30,6 +30,12 @@ Yêu cầu của chủ repo, vẫn áp dụng:
 
 Lõi (`enabled`/`projects`/`tested`, Keychain, `test_mcp_server`, `import_skill_folder`) và UI (CSS `cn-`) đã push. Lệch board ghi ở `docs/06-design-system.md` §6.3 và plan T3.4 phần 9. Mock có sẵn 4 server mẫu của board (github, figma, postgres-local, playwright) để chụp màn hình.
 
+## Sau kế hoạch: rà lại board Chat (2026-12-04)
+
+- Bảng context (vòng % cạnh ô chat) theo bảng context của Claude Code: Môi trường (tài khoản, dự án, nhánh), Từ lần cập nhật trước, dòng deferred, mục gập có số, Đã thu gọn (`06` §6.12).
+- Panel phải: tab **Progress** thay tab Agent (kế hoạch, agent trong cuộc trò chuyện, chip ngữ cảnh, thẻ tệp đã đổi); thẻ **Plan** trong tin của agent; hàng agent con có nút ⤢ và khung terminal 3 dòng khi đang chạy; vệt nền ấm `--glow` của vùng chat (`06` §6.4).
+- Mock chụp màn hình: bỏ onboarding bằng `localStorage tg.onboarded = '1'`; theme là `tg.theme` = `light` | `dark`.
+
 ## Việc còn lại
 
 - **Đợt 4:** xong.
