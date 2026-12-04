@@ -74,9 +74,9 @@ Dưới ô chat có hai nút:
 
 Gọi skill: gõ `/` ở đầu ô chat để mở danh sách skill và lệnh của agent đang chọn, chia nhóm **Skill của dự án**, **Skill trên máy**, **Plugin**, **Lệnh**. Gõ tiếp để lọc, ↑/↓ để chọn, Enter hoặc Tab để chèn, Esc để đóng. Với Codex, skill gọi bằng `$` ở bất kỳ đâu trong câu. App đọc danh sách từ chính agent (mở phiên không gửi prompt, không tốn token), nên skill trong `.claude/skills/` (Claude) hay `.agents/skills/` (Codex) của dự án đều hiện ra. Mục **Cài đặt → Kết nối** có phần *Skill agent đang thấy* liệt kê đủ cho dự án đang mở.
 
-Xoá một cuộc trò chuyện: rê chuột lên nó ở cột trái, bấm biểu tượng thùng rác rồi **Xoá**. Lịch sử chat và bản nháp của nó bị xoá; thay đổi đã nằm trong code của bạn vẫn giữ nguyên, số liệu Chi phí không đổi. Không xoá được khi agent đang chạy.
+Xoá một cuộc trò chuyện: rê chuột lên nó ở cột trái, bấm biểu tượng thùng rác, hộp xác nhận hiện agent, số lượt và chi phí, bấm **Xoá cuộc trò chuyện**. Lịch sử chat và bản nháp của nó bị xoá; thay đổi đã nằm trong code của bạn vẫn giữ nguyên, số liệu Chi phí không đổi. Không xoá được khi agent đang chạy.
 
-![Xác nhận xoá ngay tại dòng](images/delete.png)
+![Hộp xác nhận xoá cuộc trò chuyện](images/delete.png)
 
 Trong chat, các bước agent làm (đọc tệp, chạy lệnh…) hiện thành từng dòng kiểu CLI (tên công cụ, đối số, kết quả, thay đổi ngắn); luôn thấy 3 bước gần nhất, các bước trước đó gập lại thành "N bước trước". Câu trả lời hiển thị đúng định dạng (đậm, danh sách, code). Cột trái có logo agent và trạng thái: chấm xanh dương là **Đang chạy**, chấm vàng kèm chữ **Chờ duyệt**, nhãn **Xong** (xanh lá), **Lỗi** (đỏ). Vòng quay chỉ có ở đầu câu trả lời đang chạy.
 

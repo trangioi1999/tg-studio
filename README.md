@@ -6,11 +6,11 @@ App desktop để chat và giao việc cho nhiều coding agent (**Claude Code, 
 >
 > Đã có:
 > - chat nhiều câu trong một phiên agent, 3 quyền (Chỉ hỏi, Hỏi trước, Tự động), làm thẳng trong thư mục hoặc trong bản nháp;
-> - đính kèm ảnh chụp màn hình và tệp vào tin nhắn (dán, kéo thả, nút kẹp giấy);
+> - đính kèm ảnh chụp màn hình và tệp vào tin nhắn (dán, kéo thả, nút +);
 > - tab Thay đổi kiểu git: commit hoặc hoàn tác theo tệp, Push và Tạo PR;
 > - terminal riêng cho từng cuộc trò chuyện; thiết lập dự án (script chuẩn bị bản nháp, lệnh kiểm tra sau mỗi lượt);
 > - agent tự giao một phần việc cho agent khác, hiện lồng trong cuộc trò chuyện;
-> - chạy song song, so sánh và ghép kết quả, Theo các bước, Giám sát;
+> - chạy song song, so sánh và ghép kết quả, Theo các bước, bảng Agent;
 > - Chi phí: giá, ngân sách, CSV, hạn mức gói Claude và Codex;
 > - MCP, gọi skill bằng `/`, báo khi có bản mới.
 >
@@ -20,9 +20,13 @@ App desktop để chat và giao việc cho nhiều coding agent (**Claude Code, 
 
 ## Giao diện
 
-**Chat với agent:** cột trái là dự án và các cuộc trò chuyện, có nhãn trạng thái (Đang làm, Chờ duyệt, Xong, Lỗi). Các bước agent làm gom vào một dòng Nhật ký làm việc, câu trả lời hiển thị Markdown.
+**Bắt đầu:** màn đầu hỏi agent nên làm gì, ghi tên dự án, nhánh và số tệp chưa commit. Dưới ô chat là thẻ của từng agent (model, phần hạn mức đã dùng) và ba cách bắt đầu: Hỏi về code, Sửa lỗi, Lên kế hoạch → review.
 
-**Đính kèm ảnh và tệp:** dán ảnh chụp lỗi giao diện (Ctrl+V), kéo thả tệp vào ô chat hoặc bấm nút kẹp giấy. Ảnh hiện thành ảnh nhỏ, tệp thành thẻ tên, bấm × để bỏ. Ảnh gửi thẳng cho agent nhận ảnh (Claude, Codex…), tệp chữ nhỏ gửi kèm nội dung, tệp khác gửi đường dẫn để agent tự mở. Tệp lưu trong thư mục dữ liệu của app, không ghi vào repo, và vẫn hiện khi mở lại cuộc trò chuyện.
+![Màn bắt đầu với thẻ agent và ba cách bắt đầu](docs/images/chat-home.png)
+
+**Chat với agent:** cột trái là dự án và các cuộc trò chuyện, có nhãn trạng thái (Đang làm, Chờ duyệt, Xong, Lỗi). Lượt đã xong gom các bước vào một dòng "Đã làm trong 2s · 3 bước · 1 tệp", bấm để xem đủ; câu trả lời hiển thị Markdown. Panel phải tự mở khi agent có kế hoạch, giao việc hoặc sửa tệp đầu tiên.
+
+**Đính kèm ảnh và tệp:** dán ảnh chụp lỗi giao diện (Ctrl+V), kéo thả tệp vào ô chat hoặc bấm nút **+**. Ảnh hiện thành ảnh nhỏ, tệp thành thẻ tên, bấm × để bỏ. Ảnh gửi thẳng cho agent nhận ảnh (Claude, Codex…), tệp chữ nhỏ gửi kèm nội dung, tệp khác gửi đường dẫn để agent tự mở. Tệp lưu trong thư mục dữ liệu của app, không ghi vào repo, và vẫn hiện khi mở lại cuộc trò chuyện.
 
 ![Tin nhắn có ảnh chụp lỗi và tệp đính kèm](docs/images/attach.png)
 
@@ -38,13 +42,18 @@ App desktop để chat và giao việc cho nhiều coding agent (**Claude Code, 
 
 ![Claude giao Codex viết test và một Claude phụ cập nhật docs](docs/images/delegate.png)
 
-**Terminal:** khung dưới có tab Terminal, mỗi cuộc trò chuyện một shell, mở đúng thư mục agent đang làm (bản nháp hoặc thư mục dự án). Tab Log bên cạnh vẫn xem log của từng lượt.
+**View Code (Ctrl+3 / ⌘3):** cây tệp có chữ A/M cho tệp agent thêm hoặc sửa, tab có chấm khi tệp đã đổi, dòng đường dẫn ghi "Claude Code đã sửa N dòng · Xem diff". Thanh dưới editor báo khi agent đang sửa đúng tệp bạn mở.
 
-![Terminal của cuộc trò chuyện dưới tab Thay đổi](docs/images/terminal.png)
+![View Code với cây tệp, editor và terminal](docs/images/code.png)
 
-**Thiết lập dự án:** nút ⚙ cạnh tên dự án ở cột trái.
+**Terminal:** khung dưới của view Code mở sẵn, mỗi cuộc trò chuyện một shell, mở đúng thư mục agent đang làm (bản nháp hoặc thư mục dự án). Lệnh hỏng có nút **Nhờ Claude sửa** gửi output lỗi vào cuộc trò chuyện. Tab Log bên cạnh xem log của từng lượt.
+
+![Terminal của cuộc trò chuyện trong view Code](docs/images/terminal.png)
+
+**Thiết lập dự án:** nút ⋯ cạnh tên dự án ở cột trái mở trang của dự án; sửa đến đâu lưu đến đó.
 - *Script chuẩn bị* chạy một lần trong mỗi bản nháp mới, trước khi agent bắt đầu (ví dụ `npm ci`, chép `.env` qua `TG_ROOT_PATH`).
-- *Lệnh kiểm tra* chạy sau mỗi lượt agent có sửa tệp; hỏng thì app gửi lỗi cho agent tự sửa, tối đa số lần bạn chọn.
+- *Kiểm tra sau mỗi lượt* (bật/tắt được) chạy sau mỗi lượt agent có sửa tệp; hỏng thì app gửi lỗi cho agent tự sửa, tối đa số lần bạn chọn. Dưới mỗi ô ghi lần chạy gần nhất.
+- *Mặc định cho dự án này*: agent, nơi làm việc và nhánh gốc của bản nháp riêng cho thư mục này.
 
 ![Thiết lập dự án](docs/images/project-settings.png)
 
@@ -52,7 +61,7 @@ App desktop để chat và giao việc cho nhiều coding agent (**Claude Code, 
 
 ![Thẻ duyệt lệnh](docs/images/approval.png)
 
-**Gọi skill:** gõ `/` ở đầu ô chat (Codex: `$`) để chọn skill của dự án, của máy, của plugin hoặc lệnh của agent. Danh sách đọc từ chính agent, không tốn token.
+**Gọi skill:** gõ `/` ở đầu ô chat (Codex: `$`) để chọn skill của dự án, của máy, của plugin hoặc lệnh của agent; Tab hoặc Enter để chèn. Danh sách đọc từ chính agent, không tốn token.
 
 ![Danh sách skill khi gõ /](docs/images/skills.png)
 
@@ -64,15 +73,15 @@ App desktop để chat và giao việc cho nhiều coding agent (**Claude Code, 
 
 ![So sánh và ghép kết quả của nhiều agent](docs/images/compare.png)
 
-**Giám sát:** hàng chờ việc của bạn, timeline có đoạn chờ duyệt, một cột cho mỗi agent.
+**Agent (Ctrl+2 / ⌘2):** mọi phiên trên các dự án trong bốn cột Đang chạy · Cần bạn · Xong · Lỗi, với số liệu trong ngày (đang chạy, cần bạn, xong, chi phí, token). Duyệt lệnh ngay trên thẻ, lọc theo dự án.
 
-![Màn Giám sát](docs/images/mission-control.png)
+![Màn Agent](docs/images/mission-control.png)
 
-**Chi phí:** chi phí và token theo ngày theo agent, bảng giá, ngân sách, xuất CSV. Thanh dưới cùng hiện hạn mức gói 5 giờ / 7 ngày (bấm để cập nhật), tài nguyên máy và phiên bản đang chạy.
+**Sử dụng và chi phí:** chi phí và token theo ngày theo agent, bảng giá, ngân sách, xuất CSV. Thanh dưới cùng hiện hạn mức gói 5 giờ / 7 ngày (bấm để cập nhật), tài nguyên máy và phiên bản đang chạy.
 
-![Màn Chi phí](docs/images/usage.png)
+![Màn Sử dụng và chi phí](docs/images/usage.png)
 
-<sub>Ảnh chụp ở chế độ mock (`npm start`), dữ liệu là mẫu. Chụp lại: `npm start -- --port 4321`, rồi chạy `scripts/capture-screens.js` bằng Playwright (ảnh trong `docs/images/`) và `node scripts/capture-ui-review.js` (ảnh của trang review và trang tải).</sub>
+<sub>Ảnh chụp ở chế độ mock (`npm start`), dữ liệu là mẫu. Chụp lại: `npm start -- --port 4321`, rồi `node scripts/capture-screens.js` (cần Playwright; ảnh vào `docs/images/`, chụp riêng vài ảnh: `node scripts/capture-screens.js http://localhost:4321/ code,usage`) và `node scripts/capture-ui-review.js` (ảnh của trang review và trang tải).</sub>
 
 **Review giao diện:** mở `docs/ui-review/index.html` trong trình duyệt (bản trên trang tải: `/ui-review/`).
 - **Bộ sưu tập** (mặc định) hiện 21 màn hình theo luồng, lọc theo luồng, màn mới có nhãn "Mới"; bấm để xem lớn.

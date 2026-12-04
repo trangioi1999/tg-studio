@@ -254,7 +254,7 @@ export class MockBackend extends AgentBackend {
     send({ kind: 'message', data: { text: 'trước khi sửa.' } }, 100);
     send({ kind: 'plan', data: { entries: [
       { content: 'Chạy test hiện tại', status: 'in_progress' },
-      { content: `Sửa theo yêu cầu: ${prompt.slice(0, 40)}`, status: 'pending' },
+      { content: `Sửa theo yêu cầu: ${[...prompt.split('\n')[0]].slice(0, 40).join('')}`, status: 'pending' },
     ] } }, 140);
     send({ kind: 'tool', data: { toolCallId: 't1', title: 'npm test', kind: 'execute', status: 'pending' } }, 180);
     if (approval === 'auto') {
