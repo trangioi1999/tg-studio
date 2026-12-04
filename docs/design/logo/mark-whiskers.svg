@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="TG Studio">
+  <path d="M14 24 L16 7 L28 17 Q32 16 36 17 L48 7 L50 24 Q55 31 55 38 Q55 56 32 56 Q9 56 9 38 Q9 31 14 24 Z" fill="#24211D" stroke="#24211D" stroke-width="3" stroke-linejoin="round"/>
+  <g fill="#F0B453"><ellipse cx="24" cy="34" rx="3" ry="4"/><ellipse cx="40" cy="34" rx="3" ry="4"/></g>
+  <path d="M30 42 h4 l-2 2.4 z" fill="#F0B453"/>
+  <g stroke-width="2.4" stroke-linecap="round">
+    <path d="M22 43 L3 40" stroke="#D97757"/>
+    <path d="M22 47 L4 49" stroke="#1F9E89"/>
+    <path d="M42 43 L61 40" stroke="#4B7BEC"/>
+    <path d="M42 47 L60 49" stroke="#B75CC2"/>
+  </g>
+</svg>
