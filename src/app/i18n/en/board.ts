@@ -20,6 +20,8 @@ export const board: Record<keyof typeof vi, string> = {
   'board.needsYou': 'Needs you',
   'board.running': 'Running',
   'board.done': 'Done',
+  'board.showMore': 'Show {n} more',
+  'board.showLess': 'Show less',
   'board.failed': 'Failed',
   'board.answerFailed': "Couldn't send the approval answer. Please try again.",
   'board.untitled': 'Conversation',

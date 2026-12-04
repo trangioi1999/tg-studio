@@ -463,6 +463,14 @@ export class ChatState {
     const canCompact = r.agent === 'claude' && this.perm() !== 'read';
     return { turns, long: chars > LONG_CONVERSATION || turns >= 10, recapTokens: Math.max(1, Math.round(recapOf(r).length / 3)), canCompact };
   });
+  /**
+   * The card only for a long conversation, where reloading costs many tokens and the choice
+   * matters; a short one just carries on with the same session on the next message.
+   */
+  readonly resumeCard = computed(() => {
+    const choice = this.resumeChoice();
+    return choice?.long ? choice : null;
+  });
   /** The user's pick for that choice; null: the default for its length. */
   readonly resumePick = signal<'resume' | 'compact' | 'fresh' | null>(null);
   readonly resumeMode = computed(() => {

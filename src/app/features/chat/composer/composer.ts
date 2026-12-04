@@ -18,7 +18,7 @@ import { t } from '../../../i18n/translate';
   selector: 'tg-composer',
   imports: [AgentMenu, Approvals, CommandMenu, ContextChip, DockMascot, GitSetup, LiveStatus, PermMenu, PipelineSteps, PlaceMenu],
   template: `
-@if (chat.resumeChoice(); as rc) {
+@if (chat.resumeCard(); as rc) {
   <!-- Board ResumeChat: how a closed session continues, as three radio cards above the composer. -->
   <section class="rs-card" [attr.aria-label]="t('chat.resume.ended')">
     <div class="rs-head"><b>{{ t('chat.resume.ended') }}</b><span class="rs-turns">{{ t('chat.resume.turns', { n: rc.turns }) }}@if (rc.long) { · {{ t('chat.resume.long') }} }</span></div>
@@ -37,7 +37,7 @@ import { t } from '../../../i18n/translate';
   <!-- One moving Tegi per screen: while an approval is open, Tegi is the one in its card (board ChatDark); a plan card (board AskOnly) or the resume choice (board ResumeChat) hides it too. -->
   @if (chat.run()?.permissions?.length || chat.childApprovals().length) { <tg-approvals /> }
   @else {
-    @if (chat.run() && !chat.proposalShown() && !chat.resumeChoice()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
+    @if (chat.run() && !chat.proposalShown() && !chat.resumeCard()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
     <tg-live-status />
   }
   @if (chat.scopeShown(); as scope) {

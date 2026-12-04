@@ -273,7 +273,7 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Tiêu đề **Agents** + câu dẫn; nút lọc dự án (`All projects` + tên từng dự án, nút đang chọn nền `--text`) ở góc phải, chỉ hiện khi có từ hai dự án.
 - Dải số liệu hôm nay (`boardKpis`): running, need you (`--wait` khi > 0), done today, spent today, tokens today, số mono 22 px; thẻ Tegi cuối dải khi có run chờ duyệt.
 - Bốn cột (`COLUMNS`, `columnOf`): Running `--run`, Needs you `--wait`, Done `--done`, Failed `--fail`; đầu cột chấm 8 px + tên + số. Thẻ bo 12, padding 12, nền `--raised`: logo 20 + tên việc, dòng phụ 12.5 px (`detail`), thanh 3 px `--run` theo kế hoạch khi đang chạy, khung mono `--wait-tint` với lệnh xin duyệt + **Allow once** tối / **Deny**, chân mono thời gian · chi phí.
-- Lệch board, giữ hành vi thật: run "ngủ" (nghỉ ≥ 5 phút hoặc nạp lại) nằm ở cột Done, không có cột riêng; thanh chỉ hiện khi agent có kế hoạch (board vẽ cho mọi run đang chạy); Kiro không có chi phí nên chân thẻ ghi "—" thay cho số credit.
+- Lệch board, giữ hành vi thật: run "ngủ" (nghỉ ≥ 5 phút hoặc nạp lại) nằm ở cột Done, không có cột riêng; thanh chỉ hiện khi agent có kế hoạch (board vẽ cho mọi run đang chạy); Kiro không có chi phí nên chân thẻ ghi "—" thay cho số credit. Cột Done và Failed chỉ hiện 5 thẻ mới nhất, nút viền đứt `ab-more` "Xem thêm N" / "Thu gọn" ở cuối cột (board có ít thẻ; danh sách thật dài ra theo ngày).
 
 ### 6.15 Trang dự án (board `ProjectSettings`)
 

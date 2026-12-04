@@ -18,6 +18,8 @@ export const board = {
   'board.needsYou': 'Cần bạn',
   'board.running': 'Đang chạy',
   'board.done': 'Xong',
+  'board.showMore': 'Xem thêm {n}',
+  'board.showLess': 'Thu gọn',
   'board.failed': 'Lỗi',
   'board.answerFailed': 'Không gửi được câu trả lời duyệt. Vui lòng thử lại.',
   'board.untitled': 'Cuộc trò chuyện',

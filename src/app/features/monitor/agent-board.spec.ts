@@ -52,6 +52,17 @@ describe('Bảng agent', () => {
     expect(el.querySelector('.ab-card[data-col="failed"] .ab-detail')?.textContent).toBe('Hai');
     expect(el.querySelector('.ab-card[data-col="needs_you"] .ab-ask')?.textContent).toBe('Chạy kiểm tra');
   });
+  it('shows the newest five finished cards until asked for the rest', async () => {
+    const done = Array.from({ length: 8 }, (_, i) => run({ id: `d${i}`, thread: `d${i}`, status: 'done', endedAt: Date.now() - i * 1000, startedAt: Date.now() - 60_000 - i * 1000 }));
+    const { el, fixture } = await setup(done);
+    const shown = () => el.querySelectorAll('.ab-card[data-col="done"]').length;
+    expect(el.querySelector('.ab-col-head .ab-n')).toBeTruthy();
+    expect(shown()).toBe(5);
+    button(el, 'Xem thêm 3').click(); fixture.detectChanges();
+    expect(shown()).toBe(8);
+    button(el, 'Thu gọn').click(); fixture.detectChanges();
+    expect(shown()).toBe(5);
+  });
   it('filters by project when there are several', async () => {
     const { el, fixture } = await setup([run(), run({ id: 'o', thread: 'o', project: '/site', cwd: '/site' })]);
     expect(el.querySelectorAll('.ab-card')).toHaveLength(2);

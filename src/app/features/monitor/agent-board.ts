@@ -11,6 +11,9 @@ import { boardCards, BoardCard, BoardColumn, columnOf, COLUMNS } from './board';
 import { MissionControl } from './mission-control';
 import { t, type I18nKey } from '../../i18n/translate';
 
+/** Cards a Done or Failed column shows before "Show more". */
+const LIMIT = 5;
+
 @Component({
   selector: 'tg-agent-board',
   host: { class: 'center screen' },
@@ -33,7 +36,7 @@ import { t, type I18nKey } from '../../i18n/translate';
           @for (col of columns(); track col.id) {
             <section class="ab-col" [attr.aria-label]="t(labels[col.id])">
               <h2 class="ab-col-head"><span class="ab-dot" [attr.data-col]="col.id" aria-hidden="true"></span>{{ t(labels[col.id]) }}<span class="ab-n">{{ col.cards.length }}</span></h2>
-              @for (c of col.cards; track c.runId) {
+              @for (c of col.shown; track c.runId) {
                 <article class="ab-card" [attr.data-col]="col.id">
                   <button type="button" class="ab-open" #opener (click)="ui.openAgentWindow(c.runId, opener)" [attr.aria-label]="t('board.openWindow', { title: c.title })">
                     <span class="ab-title"><tg-agent-avatar [agent]="c.agent" [size]="20" /><span class="ellipsis">{{ c.title }}</span></span>
@@ -55,6 +58,11 @@ import { t, type I18nKey } from '../../i18n/translate';
                     <span>{{ usd(c.costUsd) }}</span>
                   </div>
                 </article>
+              }
+              @if (col.cards.length > col.shown.length) {
+                <button type="button" class="ab-more" (click)="expand(col.id)">{{ t('board.showMore', { n: col.cards.length - col.shown.length }) }}</button>
+              } @else if (col.cards.length > LIMIT && expanded().has(col.id)) {
+                <button type="button" class="ab-more" (click)="expand(col.id)">{{ t('board.showLess') }}</button>
               }
             </section>
           }
@@ -81,8 +89,19 @@ export class AgentBoard {
   protected readonly columns = computed(() => {
     const p = this.project();
     const cards = this.cards().filter((c) => p === null || c.project === p);
-    return COLUMNS.map((id) => ({ id, cards: cards.filter((c) => columnOf(c) === id) }));
+    const open = this.expanded();
+    return COLUMNS.map((id) => {
+      const all = cards.filter((c) => columnOf(c) === id);
+      // Finished work piles up: its columns show the newest few until asked for the rest.
+      const capped = (id === 'done' || id === 'failed') && !open.has(id);
+      return { id, cards: all, shown: capped ? all.slice(0, LIMIT) : all };
+    });
   });
+  protected readonly LIMIT = LIMIT;
+  protected readonly expanded = signal<ReadonlySet<BoardColumn>>(new Set());
+  protected expand(id: BoardColumn): void {
+    this.expanded.update((s) => { const next = new Set(s); if (next.has(id)) next.delete(id); else next.add(id); return next; });
+  }
   protected readonly busy = signal<Record<string, boolean>>({});
   protected readonly errors = signal<Record<string, string>>({});
 

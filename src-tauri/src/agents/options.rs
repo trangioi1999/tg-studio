@@ -268,14 +268,14 @@ pub async fn agent_options(store: tauri::State<'_, crate::store::Store>, agent: 
 
 pub(crate) async fn options_for(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], unset: &[String]) -> Result<AgentOptions, AppError> {
     probe_session(agent, cwd, account_env, unset, Arc::new(Silent), |client, _, _| async move {
-        parse(&client.config_options())
+        Ok(parse(&client.config_options()))
     }).await
 }
 
 /// One question for an ACP agent (Gemini, Kiro) that must change nothing: every permission it
 /// asks is refused, and the app's client offers no file or terminal methods. Keeps the text.
 #[derive(Default)]
-struct ReadOnly(std::sync::Mutex<String>);
+struct ReadOnly(std::sync::Mutex<String>, Option<crate::acp::handlers::Sandbox>);
 impl ClientHandler for ReadOnly {
     fn on_notification(&self, method: &str, params: Value) {
         let update = &params["update"];
@@ -284,6 +284,20 @@ impl ClientHandler for ReadOnly {
         }
     }
     fn on_request(&self, method: String, params: Value) -> HandlerFuture {
+        // Reading the folder is fine (the client says it can, and Kiro reads through it);
+        // writing and commands are refused with a reason, as in Chỉ hỏi.
+        let refused = |m: &str| crate::acp::transport::RpcError { code: -32000, message: m.into(), data: None };
+        match method.as_str() {
+            "fs/read_text_file" => {
+                let read = match &self.1 { Some(sandbox) => sandbox.read_text_file(&params), None => Err(refused("Không có thư mục để đọc.")) };
+                return Box::pin(async move { read });
+            }
+            // i18n: agent
+            "fs/write_text_file" => return Box::pin(async move { Err(refused("Chỉ đọc: không được ghi tệp.")) }),
+            // i18n: agent
+            m if m.starts_with("terminal/") => return Box::pin(async move { Err(refused("Chỉ đọc: không được chạy lệnh.")) }),
+            _ => {}
+        }
         Box::pin(async move {
             if method != "session/request_permission" { return Err(method_not_found(&method)); }
             let reject = params["options"].as_array().into_iter().flatten()
@@ -300,7 +314,7 @@ impl ClientHandler for ReadOnly {
 /// Asks an ACP agent once in `cwd` and returns what it wrote. Every tool permission is refused,
 /// so it can only answer from the prompt. `limit` bounds the turn.
 pub(crate) async fn ask_read_only(agent: AgentKind, cwd: &Path, account_env: &[(String, String)], unset: &[String], prompt: String, limit: Duration) -> Result<String, AppError> {
-    let handler = Arc::new(ReadOnly::default());
+    let handler = Arc::new(ReadOnly(Default::default(), crate::acp::handlers::Sandbox::new(cwd).ok()));
     let text = handler.clone();
     probe_session(agent, Some(cwd.to_string_lossy().into_owned()), account_env, unset, handler, move |client, _, id| async move {
         match tokio::time::timeout(limit, client.prompt_turn(&id, &prompt)).await {
@@ -308,7 +322,7 @@ pub(crate) async fn ask_read_only(agent: AgentKind, cwd: &Path, account_env: &[(
             Ok(Err(e)) => Err(app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = e)),
             Err(_) => { let _ = client.cancel(&id); Err(app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = "quá 2 phút")) }
         }
-    }).await?
+    }).await
 }
 
 struct CommandsHandler(std::sync::Mutex<Option<tokio::sync::oneshot::Sender<Value>>>);
@@ -334,7 +348,7 @@ pub(crate) async fn commands_for(agent: AgentKind, cwd: Option<String>, account_
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let handler = Arc::new(CommandsHandler(std::sync::Mutex::new(Some(sender))));
     probe_session(agent, cwd, account_env, unset, handler, move |_, dir, _| async move {
-        wait_commands(agent, &dir, receiver).await
+        Ok(wait_commands(agent, &dir, receiver).await)
     }).await
 }
 
@@ -348,7 +362,7 @@ async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::ones
 
 /// Both probes share setup and cleanup, including failures; neither sends a prompt.
 async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], unset: &[String], handler: Arc<dyn ClientHandler>, read: F) -> Result<T, AppError>
-where F: FnOnce(Arc<AcpClient>, PathBuf, String) -> Fut, Fut: std::future::Future<Output = T> {
+where F: FnOnce(Arc<AcpClient>, PathBuf, String) -> Fut, Fut: std::future::Future<Output = Result<T, AppError>> {
     let (program, args) = agent.acp_command(env::which).ok_or_else(|| app_err!("agents.adapterMissing", "Không tìm thấy adapter cho {agent}.", agent = agent.display_name()))?;
     let dir = cwd.map(std::path::PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
     let mut process = env::command(&program);
@@ -384,7 +398,7 @@ where F: FnOnce(Arc<AcpClient>, PathBuf, String) -> Fut, Fut: std::future::Futur
     let result = tokio::time::timeout(timeout + Duration::from_secs(5), probe).await
         .unwrap_or_else(|_| Err(app_err!("agents.probeTimeout", "{agent} không trả lời kịp.", agent = agent.display_name())));
     let result = match result {
-        Ok(id) => Ok(read(client.clone(), dir, id).await),
+        Ok(id) => read(client.clone(), dir, id).await,
         Err(error) => Err(error),
     };
     client.close();
@@ -654,7 +668,16 @@ mod tests {
         let picked = ask(json!([{"optionId":"ok","kind":"allow_once"},{"optionId":"no","kind":"reject_once"}])).await.unwrap();
         assert_eq!(picked, json!({"outcome":{"outcome":"selected","optionId":"no"}}));
         assert_eq!(ask(json!([{"optionId":"ok","kind":"allow_always"}])).await.unwrap(), json!({"outcome":{"outcome":"cancelled"}}));
-        assert!(h.on_request("fs/write_text_file".into(), json!({})).await.is_err());
+        assert!(h.on_request("fs/write_text_file".into(), json!({"path": "a", "content": "x"})).await.is_err());
+        assert!(h.on_request("terminal/create".into(), json!({"command": "rm"})).await.is_err());
+        let dir = std::env::temp_dir().join(format!("tg-ro-{}", uuid::Uuid::new_v4()));
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("a.txt"), "hi\n").unwrap();
+        let reader = ReadOnly(Default::default(), crate::acp::handlers::Sandbox::new(&dir).ok());
+        let read = reader.on_request("fs/read_text_file".into(), json!({"path": dir.join("a.txt")})).await.unwrap();
+        assert_eq!(read["content"], "hi\n");
+        assert!(reader.on_request("fs/write_text_file".into(), json!({"path": dir.join("a.txt"), "content": "x"})).await.is_err());
+        assert_eq!(std::fs::read_to_string(dir.join("a.txt")).unwrap(), "hi\n");
     }
 
     #[tokio::test]

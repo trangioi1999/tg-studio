@@ -1,7 +1,7 @@
 import { EmptyState } from '../../shared/ui/empty-state';
 import { ChatBanners } from './banners';
 import { ChatHeader } from './chat-header';
-import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, afterRenderEffect, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { isQuiet, turnStart } from '../../services/runs/run';
 import { fmtDuration } from '../../shared/utils/format';
@@ -98,6 +98,27 @@ export class AgentPanel {
     this.scroller();
     queueMicrotask(() => this.measure());
   });
+  /** Whether the chat was at its end before the last change: then it stays there as lines come. */
+  private stick = true;
+  private shown: string | null = null;
+  /**
+   * Opening a conversation (or a tab of it), or sending, shows its newest messages; new lines
+   * keep the view at the end unless the user scrolled up to read.
+   */
+  private readonly follow = afterRenderEffect(() => {
+    const r = this.chat.run();
+    const key = r ? `${r.id}:${this.chat.tab()}:${this.chat.pending()?.at ?? ''}` : null;
+    const el = this.scroller()?.nativeElement;
+    if (!el || !r) return;
+    untracked(() => {
+      const opened = key !== this.shown;
+      this.shown = key;
+      if (opened || this.stick) {
+        el.scrollTop = el.scrollHeight;
+        this.stick = true;
+      }
+    });
+  });
   private readonly theme = inject(ThemeService);
   private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
   private readonly injector = inject(Injector);
@@ -184,7 +205,9 @@ export class AgentPanel {
 
   protected measure(): void {
     const el = this.scroller()?.nativeElement;
-    this.chat.atBottom.set(!el || el.scrollHeight - el.clientHeight - el.scrollTop < 24);
+    const bottom = !el || el.scrollHeight - el.clientHeight - el.scrollTop < 24;
+    this.chat.atBottom.set(bottom);
+    this.stick = bottom;
   }
 
   /** Ctrl/⌘+Shift+M opens the agent and model picker; Esc closes a menu, or stops the agent. */

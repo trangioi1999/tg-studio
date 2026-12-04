@@ -55,6 +55,7 @@ interface Composer {
   addFiles(files: File[]): Promise<void>;
   resumeChoice(): { turns: number; long: boolean; recapTokens: number; canCompact: boolean } | null;
   resumeMode(): 'resume' | 'compact' | 'fresh' | null;
+  resumeCard(): { long: boolean } | null;
   resumePick: { set(v: 'resume' | 'compact' | 'fresh' | null): void };
   attachments(): { name: string; image: boolean }[];
   removeAttachment(id: number): void;
@@ -722,6 +723,7 @@ describe('AgentPanel composer', () => {
     runs.runs.update((all) => all.map((r) => (r.id === id ? { ...r, status: 'done' as const, restored: true } : r)));
     expect(panel.resumeChoice()).toMatchObject({ turns: 1, long: false });
     expect(panel.resumeMode()).toBe('resume');
+    expect(panel.resumeCard()).toBeNull(); // short: no card, the next message just resumes
     panel.resumePick.set('fresh');
     panel.prompt.set('câu tiếp');
     await panel.send();
@@ -749,6 +751,7 @@ describe('AgentPanel composer', () => {
     runs.runs.update((all) => all.map((r) => (r.id === id ? { ...r, status: 'done' as const, restored: true, lines } : r)));
     expect(panel.resumeChoice()?.long).toBe(true);
     expect(panel.resumeMode()).toBe('fresh');
+    expect(panel.resumeCard()?.long).toBe(true);
   });
 
   it('gives the words back when the agent cannot start', async () => {

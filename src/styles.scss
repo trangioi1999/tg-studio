@@ -1659,6 +1659,9 @@ tg-agent-board tg-mission-control { display: contents; }
 /* Four columns (board Agents): Running, Needs you, Done, Failed; small cards. */
 .ab-cols { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; align-items: start; }
 .ab-col { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.ab-more { align-self: flex-start; min-height: 32px; padding: 0 10px; border: 1px dashed var(--line-strong); border-radius: 8px; background: transparent; color: var(--text-2); font-size: 12.5px; font-weight: 600; cursor: pointer; }
+.ab-more:hover { background: var(--hover); color: var(--text); }
+.ab-more:focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 .ab-col-head { display: flex; align-items: center; gap: 8px; margin: 0; font-size: 13.5px; font-weight: 600; }
 .ab-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--done); }
 .ab-dot[data-col='running'] { background: var(--run); }

@@ -95,14 +95,22 @@ describe('composer, labeled chips', () => {
     expect(el.querySelector('.permission-hold')?.textContent).toContain('Tegi');
   });
 
-  it('asks how a closed session continues with three radio cards', async () => {
+  it('carries a short closed session on without asking', async () => {
     const { fixture, el, chat } = await setup(run({ restored: true, status: 'done', task: true, perm: 'ask', place: 'direct' }));
+    fixture.detectChanges();
+    expect(el.querySelector('.rs-mode')).toBeNull();
+    expect(chat.resumeMode()).toBe('resume');
+  });
+
+  it('asks how a long closed session continues with three radio cards', async () => {
+    const lines = Array.from({ length: 12 }, (_, i) => ({ text: `câu ${i}`, tone: 'user' as const }));
+    const { fixture, el, chat } = await setup(run({ restored: true, status: 'done', task: true, perm: 'ask', place: 'direct', lines }));
     fixture.detectChanges();
     const modes = Array.from(el.querySelectorAll<HTMLButtonElement>('.rs-mode'));
     expect(modes.map((m) => m.querySelector('b')!.textContent)).toEqual(['Nối lại', 'Thu gọn trước', 'Bắt đầu mới']);
-    expect(modes[0].getAttribute('aria-checked')).toBe('true');
-    expect(modes[0].querySelector('.rs-tag')?.textContent).toBe('Gợi ý');
-    expect(el.querySelector('.rs-turns')?.textContent).toBe('1 lượt');
+    expect(modes[2].getAttribute('aria-checked')).toBe('true');
+    expect(modes[2].querySelector('.rs-tag')?.textContent).toBe('Gợi ý');
+    expect(el.querySelector('.rs-turns')?.textContent?.trim()).toBe('13 lượt · dài');
     modes[1].click();
     fixture.detectChanges();
     expect(chat.resumeMode()).toBe('compact');
