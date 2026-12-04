@@ -214,6 +214,11 @@ pub fn direct_files(wt: &Worktree) -> Result<(PathBuf, PathBuf), AppError> {
     Ok((dir.join(format!("{}.index", wt.run_id)), dir.join(format!("{}.accepted", wt.run_id))))
 }
 
+/// The tree of HEAD a direct run last saw (`diff::follow_head`), beside its accepted tree.
+pub fn direct_head_path(wt: &Worktree) -> Result<PathBuf, AppError> {
+    Ok(direct_files(wt)?.1.with_extension("head"))
+}
+
 /// A direct run: snapshot the folder as it is now (tracked, staged and untracked files,
 /// ignoring what `.gitignore` ignores) so the review shows only what the agent changes.
 /// Nothing in the folder or the user's index changes.
@@ -234,6 +239,8 @@ pub fn direct_coded(repo: &Path, run_id: &str) -> Result<Worktree, AppError> {
     add_all_but_tg(|args| git_index(&repo, &index, args, None), &["-A"])?;
     let tree = git_index(&repo, &index, &["write-tree"], None)?.trim().to_owned();
     fs::write(&accepted, &tree).map_err(io_error)?;
+    let head = git(&repo, &["rev-parse", "HEAD^{tree}"], None)?;
+    fs::write(direct_head_path(&wt)?, head.trim()).map_err(io_error)?;
     Ok(Worktree { base: tree, ..wt })
 }
 
@@ -252,7 +259,7 @@ pub fn remove_coded(repo: &Path, wt: &Worktree, delete_branch: bool) -> Result<(
     if wt.is_direct() {
         // The user's own folder: only the app's bookkeeping files go away, never the folder.
         let (index, accepted) = direct_files(wt)?;
-        for file in [index, accepted] {
+        for file in [index, accepted, direct_head_path(wt)?] {
             if let Err(e) = fs::remove_file(file) { if e.kind() != std::io::ErrorKind::NotFound { return Err(io_error(e)); } }
         }
         return Ok(());

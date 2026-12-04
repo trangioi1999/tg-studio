@@ -165,6 +165,7 @@ pub fn pending(wt: &Worktree) -> Result<Vec<FileDiff>, AppError> {
     if !wt.is_direct() && git(&wt.path, &["rev-parse", "HEAD"], None)?.trim() != wt.base {
         git(&wt.path, &["reset", "--soft", &wt.base], None)?;
     }
+    if wt.is_direct() { follow_head(wt)?; }
     // The agent owns its index too; only this saved tree records user approval.
     let accepted = accepted_tree(wt)?;
     if run_git(wt, &["write-tree"], None).map(|t| t.trim() != accepted.trim()).unwrap_or(true) {
@@ -380,6 +381,42 @@ fn cut(text: &str, limit: usize) -> String {
         Some((at, _)) => format!("{}\n…", &text[..at]),
         None => text.to_string(),
     }
+}
+
+/// A direct run works in the user's folder, so a file committed outside the app (by the
+/// agent, a terminal, a pull) leaves its changes, as in `git status`: every file HEAD changed
+/// since the run last looked (`<run>.head`, written by `worktree::direct`) is taken as it is in
+/// HEAD, like `mark_committed` does. The accepted tree also holds the user's uncommitted work
+/// from before the run; HEAD did not change those files, so they stay as they are.
+fn follow_head(wt: &Worktree) -> Result<(), AppError> {
+    let names = |out: String| -> Vec<String> { out.split('\0').filter(|p| !p.is_empty()).map(str::to_owned).collect() };
+    // No commit yet: nothing can have been committed outside the app.
+    let Ok(head) = git(&wt.path, &["rev-parse", "--verify", "-q", "HEAD^{tree}"], None) else { return Ok(()) };
+    let head = head.trim().to_owned();
+    let file = crate::workspace::worktree::direct_head_path(wt)?;
+    let last = std::fs::read_to_string(&file).ok().map(|t| t.trim().to_owned());
+    if last.as_deref() == Some(head.as_str()) { return Ok(()); }
+    let accepted = accepted_tree(wt)?;
+    run_git(wt, &["read-tree", &accepted], None)?;
+    let committed = match &last {
+        Some(last) => names(git(&wt.path, &["diff", "--name-only", "-z", "--no-renames", last, &head], None)?),
+        // A run from before `<run>.head`: files that differ from HEAD in the accepted tree but
+        // already match HEAD on disk, and that HEAD has (a deletion of a file never committed
+        // looks the same on disk). Intent-to-add, as in `pending`, so new files count as dirty.
+        None => {
+            let moved = names(git(&wt.path, &["diff", "--name-only", "-z", "--no-renames", &accepted, &head], None)?);
+            crate::workspace::worktree::add_all_but_tg(|args| run_git(wt, args, None), &["-N", "--ignore-removal"])?;
+            let dirty: std::collections::HashSet<String> = names(run_git(wt, &["diff", "--name-only", "-z", "--no-renames", &head], None)?).into_iter().collect();
+            let in_head: std::collections::HashSet<String> = names(git(&wt.path, &["ls-tree", "-r", "-z", "--name-only", &head], None)?).into_iter().collect();
+            moved.into_iter().filter(|p| !dirty.contains(p) && in_head.contains(p)).collect()
+        }
+    };
+    if !committed.is_empty() {
+        run_git(wt, &["--literal-pathspecs", "reset", "-q", "HEAD", "--pathspec-from-file=-", "--pathspec-file-nul"], Some(&nul_list(&committed)))?;
+        save_accepted(wt)?;
+    }
+    std::fs::write(&file, &head)
+        .map_err(|e| app_err!("workspace.acceptedSaveFailed", "Không lưu được phần thay đổi đã nhận: {detail}", detail = e))
 }
 
 /// After a commit from the app: a direct run counts these files as they now are in HEAD,
@@ -606,18 +643,29 @@ mod tests {
         assert_eq!(staged(&r.0).unwrap(), ["file.txt", "new.txt"]);
     }
 
-    #[test] fn direct_keep_accepts_a_change_the_agent_already_committed() {
+    #[test] fn direct_run_drops_what_was_committed_outside_the_app() {
         let r = Repo::new();
         let w = crate::workspace::worktree::direct(&r.0, "direct-run-3").unwrap();
-        // The agent writes a file, then stages and commits it on its own.
+        // The agent (or a terminal) writes files, then commits them on its own.
+        change(&w);
         r.write("docs/mock.html", "<html></html>\n");
-        git(&r.0, &["add", "docs/mock.html"], None).unwrap();
+        r.write("gone.txt", "x\n");
+        git(&r.0, &["add", "-A"], None).unwrap();
         git(&r.0, &["commit", "-qm", "mockup"], None).unwrap();
+        r.write("later.txt", "not committed\n");
+        assert_eq!(paths(&pending(&w).unwrap()), ["later.txt"], "committed files leave the run's changes, as in git status");
+        // An edit after the commit shows only what changed since that commit.
+        r.write("docs/mock.html", "<html>v2</html>\n");
         let files = pending(&w).unwrap();
-        assert_eq!(files.iter().map(|f| f.path.as_str()).collect::<Vec<_>>(), ["docs/mock.html"]);
-        accept_all(&r.0, &w).unwrap();
-        assert!(pending(&w).unwrap().is_empty());
-        // Keeping a change the agent only staged works the same way.
+        assert_eq!(paths(&files), ["docs/mock.html", "later.txt"]);
+        assert!(files[0].patch_header.contains("docs/mock.html") && files[0].hunks[0].lines.contains(&"-<html></html>".to_string()), "{:?}", files[0].hunks);
+        // A committed deletion leaves too; reverting goes back to the commit, not to the run's start.
+        git(&r.0, &["rm", "-q", "gone.txt"], None).unwrap();
+        git(&r.0, &["commit", "-qm", "remove"], None).unwrap();
+        assert_eq!(paths(&pending(&w).unwrap()), ["docs/mock.html", "later.txt"]);
+        revert_files(&w, &s(&["docs/mock.html"])).unwrap();
+        assert_eq!(fs::read_to_string(r.0.join("docs/mock.html")).unwrap(), "<html></html>\n");
+        // Keeping a change the agent only staged still goes through review.
         let w = crate::workspace::worktree::direct(&r.0, "direct-run-4").unwrap();
         r.write("b.txt", "b\n");
         git(&r.0, &["add", "b.txt"], None).unwrap();
