@@ -57,7 +57,7 @@ describe('composer, labeled chips', () => {
       expect(tipOf(el, '.cx-plus')).toBe('Add a file, command or skill');
       expect(textOf(el, 'tg-perm-menu button')).toBe('Ask first');
       expect(textOf(el, 'tg-place-menu button')).toBe('In place');
-      expect(el.querySelector('textarea')!.getAttribute('placeholder')).toBe('Give an agent a task or ask it something');
+      expect(el.querySelector('textarea')!.getAttribute('placeholder')).toBe('Describe the change. Drop files or screenshots here.');
       expect(el.querySelector('.chat-tab')!.textContent!.trim()).toBe('Chat');
     } finally {
       setLang('vi');

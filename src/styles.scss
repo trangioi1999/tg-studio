@@ -1108,6 +1108,34 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 .home .home-col { padding-bottom: 8vh; }
 .home .suggest { justify-content: center; }
 .home-agent { display: flex; align-items: center; gap: 8px; min-height: 32px; font-size: var(--fs-sm); color: var(--text-2); }
+/* Board NewChat: eyebrow, big question, agent cards with their limits, Start from. */
+.home .home-col:has(.nc-head) { gap: 26px; }
+.nc-head { gap: 8px; }
+.nc-head .home-mascot { margin-bottom: 4px; }
+.nc-eyebrow { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); overflow-wrap: anywhere; }
+.nc-head h1 { font-size: 34px; font-weight: 700; letter-spacing: -.02em; text-wrap: balance; }
+.nc-head p { font-size: 15px; color: var(--text-2); }
+.nc-agents { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.nc-agent { display: flex; align-items: center; gap: 10px; min-width: 0; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: background-color var(--t-quick) var(--ease-standard), border-color var(--t-quick) var(--ease-standard); }
+.nc-agent:hover { border-color: var(--line-strong); }
+.nc-agent.on { background: var(--accent-soft); border-color: color-mix(in oklch, var(--accent) 45%, transparent); }
+.nc-agent:focus-visible, .nc-starter:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.nc-agent-text { display: flex; flex-direction: column; min-width: 0; }
+.nc-agent-text b { font-size: 13px; font-weight: 600; }
+.nc-agent-text span { font-size: 11.5px; color: var(--text-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.nc-agent-text span[data-tone='warn'] { color: var(--wait); }
+.nc-agent-text span[data-tone='hit'] { color: var(--fail); }
+.nc-agent-text span[data-tone='off'] { color: var(--faint); }
+.nc-start { display: flex; flex-direction: column; gap: 8px; }
+.nc-lbl { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.nc-starters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.nc-starter { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-panel); color: var(--text); font: inherit; text-align: left; cursor: pointer; transition: border-color var(--t-quick) var(--ease-standard), background-color var(--t-quick) var(--ease-standard); }
+.nc-starter:hover { border-color: var(--line-strong); background: var(--raised); }
+.nc-starter b { font-size: 13.5px; font-weight: 600; }
+.nc-starter span { font-size: 12.5px; color: var(--text-2); }
+.cx-compare { border-color: transparent; background: transparent; }
+.cx-compare:hover { background: var(--hover); color: var(--text); }
+@media (max-width: 760px) { .nc-agents { grid-template-columns: repeat(2, minmax(0, 1fr)); } .nc-starters { grid-template-columns: 1fr; } }
 
 /* Side panel: 45% of the room after the sidebar (or the width dragged to). It sits beside the chat,
    never over it, and shrinks first, so the chat and its approval card stay whole at 1024px. */

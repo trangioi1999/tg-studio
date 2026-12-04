@@ -242,6 +242,12 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Agent nào báo gì thì hiện nấy: Claude đủ nhóm; agent chỉ báo tổng (Codex, Gemini) có một dòng "Đang dùng" + "Còn trống"; Kiro chỉ có phần trăm và câu ghi chú. "Đã thu gọn" là suy ra ở UI (mức dùng tụt dưới 60 % lần đo trước), không phải tín hiệu từ CLI.
 - Màu nhóm là token `--ctx-1`…`--ctx-8` và `--ctx-since` (giống nhau ở hai theme).
 
+### 6.13 Màn bắt đầu (board `NewChat`)
+
+- Trong một dự án: Tegi hero 124 px, dòng CAPS `dự án · nhánh · clean` (hoặc `N tệp chưa commit`, `chưa có commit`, `không phải repo Git`), tiêu đề 34/700 "What should the agents work on?", câu phụ 15 px; composer; hàng 4 thẻ agent (`homeCards`, CSS `nc-`): logo 28, tên ngắn, dòng phụ `model · 62% of 5h` (hạn mức cửa sổ đầu từ `RunsService.limits`, Kiro là `334 / 2,000 credits`, màu theo ngưỡng §2.5), chưa đăng nhập "Needs sign-in", chưa cài "not installed" (bấm mở Cài đặt › Agent); thẻ của agent đang chọn nền `--accent-soft`. Mục **Start from**: Ask about the code (đổi quyền sang Chỉ hỏi), Fix failing tests (điền sẵn yêu cầu), Pipeline: plan → build → review (chế độ theo bước; tên bước lấy từ pipeline đã lưu).
+- Composer của cuộc trò chuyện mới có chip **+ Compare with…** (giao song song).
+- Lệch board, giữ hành vi thật: không có chip thư mục trong composer (thư mục đã ở dòng CAPS và thanh bên); dòng phụ không có model khi agent chưa báo; "Fix failing tests" ghi "Runs the tests, then fixes what fails." vì lệnh kiểm tra của dự án có thể chưa đặt; mô tả Pipeline đếm bước (một agent có thể làm nhiều bước).
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

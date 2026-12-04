@@ -85,6 +85,9 @@ import { t } from '../../../i18n/translate';
     @if (chat.perm() !== 'read' && !chat.run()?.task) {
       <tg-place-menu />
     }
+    @if (!chat.run() && chat.team() === 'single' && chat.choices().length > 1) {
+      <button class="cx-chip cx-compare" [title]="t('chat.composer.compareTip')" (click)="chat.setTeam('parallel')">+ {{ t('chat.composer.compareWith') }}</button>
+    }
     @if (chat.team() === 'pipeline') {
       <button class="cx-ib" [class.open]="chat.editSteps()" [attr.aria-pressed]="chat.editSteps()" [attr.aria-label]="stepsTip()" [attr.data-tip]="stepsTip()" (click)="chat.editSteps.set(!chat.editSteps())">
         @if (chat.editSteps()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7"/></svg> }
