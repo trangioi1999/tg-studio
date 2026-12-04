@@ -4,6 +4,19 @@
 
 ## [Chưa phát hành]
 
+### Thêm
+- Làm việc trong thư mục không có Git, như Claude Code CLI: agent sửa thẳng trong thư mục, tab Thay đổi vẫn xem và hoàn tác được (app giữ một bản theo dõi ẩn trong dữ liệu của app, không tạo `.git`). Không có bản nháp, chạy song song hay commit ở thư mục này.
+- Tab Thay đổi: ô nội dung commit nằm trên cùng, nút **Viết bằng agent** viết nội dung commit từ diff các tệp đã chọn (chỉ đọc, không tự commit).
+- Cài đặt › Chung: màu nhấn, Chuyển động (Đầy đủ / Nhẹ / Tắt), thêm 6 ảnh nền và màu nền tự chọn.
+
+### Thay đổi
+- Gateway là đường đi của Claude, không còn là một tài khoản: Claude giữ tài khoản đang chọn (cả gói đã đăng nhập) và request đi tới gateway thay vì Anthropic; gateway có token riêng thì dùng token đó.
+- Terminal và log theo theme sáng/tối.
+- Chữ rõ hơn: chữ phụ và nhãn đậm hơn, chữ thân nét 450.
+
+### Sửa
+- Tab Thay đổi tự cập nhật khi agent sửa tệp, khi mở tab và khi quay lại app.
+
 ## [0.10.1] - 2026-12-04
 
 ### Sửa
