@@ -58,8 +58,8 @@ pub fn commit_files(store: State<'_, Store>, tasks: State<'_, TaskRuns>, run_id:
         Ok(hash)
     })
 }
-/// A commit message for the chosen files, written by the run's agent (Claude for an agent
-/// without a verified read-only flag), read-only in the user's folder. Nothing is committed.
+/// A commit message for the chosen files, written by `agent` (the conversation's, or the one
+/// picked in the menu) without changing anything in the user's folder. Nothing is committed.
 #[tauri::command]
 pub async fn suggest_commit_message(app: AppHandle, run_id: String, paths: Vec<String>, agent: AgentKind, account: Option<String>) -> Result<String, AppError> {
     let (repo, _) = stored_worktree(&app.state::<Store>(), &run_id)?;
@@ -68,7 +68,13 @@ pub async fn suggest_commit_message(app: AppHandle, run_id: String, paths: Vec<S
         tauri::async_runtime::spawn_blocking(move || -> Result<_, AppError> { Ok((diff::commit_preview(&repo, &paths, 24_000)?, diff::recent_subjects(&repo, 8))) })
             .await.map_err(|e| e.to_string())??
     };
-    let agent = if agent == AgentKind::Codex { AgentKind::Codex } else { AgentKind::Claude };
+    // Gemini and Kiro have no read-only one-shot mode the app trusts: a short ACP session whose
+    // every permission request is refused, so they answer from the prompt and edit nothing.
+    if matches!(agent, AgentKind::Gemini | AgentKind::Kiro) {
+        let launch = crate::accounts::launch::launch_env(&app.state::<Store>(), agent, account.as_deref())?;
+        let text = crate::agents::options::ask_read_only(agent, &repo, &launch.env, &launch.unset, commit_prompt(&preview, &recent), Duration::from_secs(120)).await?;
+        return clean_message(&text).ok_or_else(|| app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = "agent không trả lời"));
+    }
     let bin = tauri::async_runtime::spawn_blocking(move || env::which(agent.binary()))
         .await.map_err(|e| e.to_string())?
         .ok_or_else(|| app_err!("task.binaryMissing", "Không tìm thấy `{binary}` trong PATH.", binary = agent.binary()))?;

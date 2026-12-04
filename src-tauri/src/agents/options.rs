@@ -267,9 +267,48 @@ pub async fn agent_options(store: tauri::State<'_, crate::store::Store>, agent: 
 }
 
 pub(crate) async fn options_for(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], unset: &[String]) -> Result<AgentOptions, AppError> {
-    probe_session(agent, cwd, account_env, unset, Arc::new(Silent), |client, _| async move {
+    probe_session(agent, cwd, account_env, unset, Arc::new(Silent), |client, _, _| async move {
         parse(&client.config_options())
     }).await
+}
+
+/// One question for an ACP agent (Gemini, Kiro) that must change nothing: every permission it
+/// asks is refused, and the app's client offers no file or terminal methods. Keeps the text.
+#[derive(Default)]
+struct ReadOnly(std::sync::Mutex<String>);
+impl ClientHandler for ReadOnly {
+    fn on_notification(&self, method: &str, params: Value) {
+        let update = &params["update"];
+        if method == "session/update" && update["sessionUpdate"] == "agent_message_chunk" && update["content"]["type"] == "text" {
+            if let Some(text) = update["content"]["text"].as_str() { self.0.lock().unwrap().push_str(text); }
+        }
+    }
+    fn on_request(&self, method: String, params: Value) -> HandlerFuture {
+        Box::pin(async move {
+            if method != "session/request_permission" { return Err(method_not_found(&method)); }
+            let reject = params["options"].as_array().into_iter().flatten()
+                .find(|o| o["kind"] == "reject_once" || o["kind"] == "reject_always").and_then(|o| o["optionId"].as_str());
+            Ok(match reject {
+                Some(id) => json!({"outcome": {"outcome": "selected", "optionId": id}}),
+                None => json!({"outcome": {"outcome": "cancelled"}}),
+            })
+        })
+    }
+    fn on_closed(&self) {}
+}
+
+/// Asks an ACP agent once in `cwd` and returns what it wrote. Every tool permission is refused,
+/// so it can only answer from the prompt. `limit` bounds the turn.
+pub(crate) async fn ask_read_only(agent: AgentKind, cwd: &Path, account_env: &[(String, String)], unset: &[String], prompt: String, limit: Duration) -> Result<String, AppError> {
+    let handler = Arc::new(ReadOnly::default());
+    let text = handler.clone();
+    probe_session(agent, Some(cwd.to_string_lossy().into_owned()), account_env, unset, handler, move |client, _, id| async move {
+        match tokio::time::timeout(limit, client.prompt_turn(&id, &prompt)).await {
+            Ok(Ok(_)) => Ok(text.0.lock().unwrap().clone()),
+            Ok(Err(e)) => Err(app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = e)),
+            Err(_) => { let _ = client.cancel(&id); Err(app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = "quá 2 phút")) }
+        }
+    }).await?
 }
 
 struct CommandsHandler(std::sync::Mutex<Option<tokio::sync::oneshot::Sender<Value>>>);
@@ -294,7 +333,7 @@ pub async fn agent_commands(store: tauri::State<'_, crate::store::Store>, agent:
 pub(crate) async fn commands_for(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], unset: &[String]) -> Result<Vec<AgentCommand>, AppError> {
     let (sender, receiver) = tokio::sync::oneshot::channel();
     let handler = Arc::new(CommandsHandler(std::sync::Mutex::new(Some(sender))));
-    probe_session(agent, cwd, account_env, unset, handler, move |_, dir| async move {
+    probe_session(agent, cwd, account_env, unset, handler, move |_, dir, _| async move {
         wait_commands(agent, &dir, receiver).await
     }).await
 }
@@ -309,7 +348,7 @@ async fn wait_commands(agent: AgentKind, dir: &Path, receiver: tokio::sync::ones
 
 /// Both probes share setup and cleanup, including failures; neither sends a prompt.
 async fn probe_session<T, F, Fut>(agent: AgentKind, cwd: Option<String>, account_env: &[(String, String)], unset: &[String], handler: Arc<dyn ClientHandler>, read: F) -> Result<T, AppError>
-where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output = T> {
+where F: FnOnce(Arc<AcpClient>, PathBuf, String) -> Fut, Fut: std::future::Future<Output = T> {
     let (program, args) = agent.acp_command(env::which).ok_or_else(|| app_err!("agents.adapterMissing", "Không tìm thấy adapter cho {agent}.", agent = agent.display_name()))?;
     let dir = cwd.map(std::path::PathBuf::from).filter(|d| d.is_dir()).unwrap_or_else(std::env::temp_dir);
     let mut process = env::command(&program);
@@ -340,13 +379,12 @@ where F: FnOnce(Arc<AcpClient>, PathBuf) -> Fut, Fut: std::future::Future<Output
     let probe = async {
         let failed = |e: String| app_err!("agents.probeFailed", "{detail}", detail = e);
         client.initialize().await.map_err(failed)?;
-        client.new_session(&dir, serde_json::json!([])).await.map_err(failed)?;
-        Ok::<_, AppError>(())
+        client.new_session(&dir, serde_json::json!([])).await.map_err(failed)
     };
     let result = tokio::time::timeout(timeout + Duration::from_secs(5), probe).await
         .unwrap_or_else(|_| Err(app_err!("agents.probeTimeout", "{agent} không trả lời kịp.", agent = agent.display_name())));
     let result = match result {
-        Ok(()) => Ok(read(client.clone(), dir).await),
+        Ok(id) => Ok(read(client.clone(), dir, id).await),
         Err(error) => Err(error),
     };
     client.close();
@@ -601,6 +639,22 @@ mod tests {
         fn on_notification(&self, _: &str, _: Value) {}
         fn on_request(&self, method: String, _: Value) -> HandlerFuture { Box::pin(async move { Err(method_not_found(&method)) }) }
         fn on_closed(&self) {}
+    }
+
+    /// Commit messages of Gemini and Kiro: the text is kept and no tool is ever allowed.
+    #[tokio::test]
+    async fn read_only_refuses_every_permission_and_keeps_the_text() {
+        let h = ReadOnly::default();
+        for part in ["feat: ", "add x"] {
+            h.on_notification("session/update", json!({"update":{"sessionUpdate":"agent_message_chunk","content":{"type":"text","text":part}}}));
+        }
+        h.on_notification("session/update", json!({"update":{"sessionUpdate":"agent_thought_chunk","content":{"type":"text","text":"hmm"}}}));
+        assert_eq!(*h.0.lock().unwrap(), "feat: add x");
+        let ask = |options: Value| h.on_request("session/request_permission".into(), json!({"options": options}));
+        let picked = ask(json!([{"optionId":"ok","kind":"allow_once"},{"optionId":"no","kind":"reject_once"}])).await.unwrap();
+        assert_eq!(picked, json!({"outcome":{"outcome":"selected","optionId":"no"}}));
+        assert_eq!(ask(json!([{"optionId":"ok","kind":"allow_always"}])).await.unwrap(), json!({"outcome":{"outcome":"cancelled"}}));
+        assert!(h.on_request("fs/write_text_file".into(), json!({})).await.is_err());
     }
 
     #[tokio::test]

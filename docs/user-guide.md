@@ -106,7 +106,7 @@ Thay đổi của agent là thay đổi git bình thường, không phải duy�
 - Tab **Thay đổi** ghi tổng ("12 tệp · +340 −120"), ô nội dung commit (gợi ý từ yêu cầu của bạn) và hai nhóm tệp:
   - **Của agent**: tệp agent sửa trong cuộc trò chuyện, mặc định được chọn để commit.
   - **Bạn tự sửa**: tệp bạn đã đổi trước khi agent bắt đầu, mặc định không chọn.
-- Ô **Nội dung commit** nằm trên cùng. **Viết bằng agent** nhờ agent (Codex với cuộc trò chuyện của Codex, còn lại Claude) đọc diff của các tệp đã chọn và viết nội dung theo kiểu commit gần đây của repo; agent chỉ đọc, không commit. Sửa lại tuỳ ý rồi bấm Commit.
+- Ô **Nội dung commit** nằm trên cùng. **Viết bằng agent** nhờ agent của cuộc trò chuyện (nút logo bên cạnh để đổi sang agent khác) đọc diff của các tệp đã chọn và viết nội dung theo kiểu commit gần đây của repo; agent chỉ đọc, không commit; Gemini và Kiro viết qua một phiên ngắn mà mọi quyền dùng tool đều bị từ chối. Việc này tốn token của agent được chọn. Sửa lại tuỳ ý rồi bấm Commit.
 - **Commit N tệp** chỉ commit các tệp được chọn. Phần bạn đã tự stage ở tệp khác vẫn giữ nguyên.
 - **↶** ở mỗi tệp, hoặc **Hoàn tác tất cả**, trả tệp về đúng như trước khi agent sửa (không về commit cuối), nên phần bạn sửa dở trước đó không mất. Tệp agent tạo mới bị xoá.
 - Bấm một tệp để mở trong editor (panel chuyển sang tab **Tệp**); dòng agent sửa có vạch màu. Giữ hay bỏ là theo cả tệp, không theo từng đoạn.

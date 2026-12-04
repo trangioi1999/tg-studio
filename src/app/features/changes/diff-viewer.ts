@@ -79,6 +79,26 @@ function kindOf(status: string): Kind {
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
               {{ generating() ? t('code.chg.generating') : t('code.chg.generate') }}
             </button>
+            <span class="rv-writer">
+              <button type="button" class="btn ghost sm rv-writer-btn" aria-haspopup="menu" [attr.aria-expanded]="writerOpen()" [disabled]="generating()"
+                [attr.aria-label]="t('code.chg.writerPick', { agent: writerName() })" [title]="t('code.chg.writerPick', { agent: writerName() })" (click)="writerOpen.set(!writerOpen())">
+                <tg-agent-avatar [agent]="writer()" [size]="14" />
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+              </button>
+              @if (writerOpen()) {
+                <div class="rv-writer-menu" role="menu" [attr.aria-label]="t('code.chg.writerTitle')">
+                  <span class="rv-writer-lbl">{{ t('code.chg.writerTitle') }}</span>
+                  @for (a of writers; track a) {
+                    <button type="button" role="menuitemradio" class="rv-writer-item" [attr.aria-checked]="writer() === a" (click)="pickWriter(a)">
+                      <tg-agent-avatar [agent]="a" [size]="16" />
+                      <span>{{ meta[a].name }}</span>
+                      @if (a === agent()) { <small>{{ t('code.chg.writerOwn') }}</small> }
+                    </button>
+                  }
+                  <span class="rv-writer-note">{{ t('code.chg.writerNote') }}</span>
+                </div>
+              }
+            </span>
           </div>
           <textarea id="rv-msg" class="mono" rows="3" [value]="message()" [disabled]="generating()" (input)="edited.set($any($event.target).value)"></textarea>
           <span class="rv-hint">{{ t('code.chg.onlyPicked') }}</span>
@@ -214,8 +234,16 @@ export class DiffViewer {
   protected readonly confirmingRevert = signal<string | null>(null);
   protected readonly message = computed(() => this.edited() ?? this.suggestion());
   protected readonly generating = signal(false);
-  /** Who writes the message: Codex for a Codex run, else Claude (the others have no verified read-only mode). */
-  private readonly writer = computed<AgentId>(() => (this.agent() === 'codex' ? 'codex' : 'claude'));
+  /**
+   * Who writes the message: the conversation's agent unless another is picked in the menu.
+   * Claude and Codex run read-only one-shots; Gemini and Kiro a short ACP session with every
+   * tool permission refused (`ask_read_only`), so none of them changes a file.
+   */
+  protected readonly chosenWriter = signal<AgentId | null>(null);
+  protected readonly writer = computed<AgentId>(() => this.chosenWriter() ?? this.agent());
+  protected readonly writerOpen = signal(false);
+  protected readonly writers: AgentId[] = ['claude', 'codex', 'gemini', 'kiro'];
+  protected readonly meta = AGENT_META;
   protected readonly writerName = computed(() => AGENT_META[this.writer()].name);
   /** Push and PR always work on the project folder, also for a draft (applied there first). */
   private readonly root = computed(() => this.runs.runs().find((r) => r.id === this.runId())?.project || this.workspace.project()?.root || null);
@@ -433,6 +461,19 @@ export class DiffViewer {
     await this.load();
     void this.workspace.refresh(id);
   }
+
+  protected pickWriter(a: AgentId): void {
+    this.chosenWriter.set(a === this.agent() ? null : a);
+    this.writerOpen.set(false);
+  }
+
+  @HostListener('document:pointerdown', ['$event'])
+  protected closeWriter(e: PointerEvent): void {
+    if (this.writerOpen() && !(e.target as Element | null)?.closest?.('.rv-writer')) this.writerOpen.set(false);
+  }
+
+  @HostListener('document:keydown.escape')
+  protected escWriter(): void { this.writerOpen.set(false); }
 
   /** Asks the agent for a message from the chosen files' diff; it replaces what is in the box. */
   protected async generate(): Promise<void> {

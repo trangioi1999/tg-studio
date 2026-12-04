@@ -169,6 +169,26 @@ describe('DiffViewer (changes as git sees them)', () => {
     expect(backend.calls[1]).toEqual(['commit', ['src/a.ts', 'src/new.ts'], 'feat(export): add CSV export']);
   });
 
+  it('writes with the conversation\'s agent, or the one picked in the menu', async () => {
+    const { backend, el, fixture, button, settle } = await setup();
+    fixture.componentRef.setInput('agent', 'kiro');
+    await settle();
+    button('Viết bằng agent').click();
+    await settle();
+    expect(backend.calls.at(-1)).toEqual(['suggest', ['src/a.ts', 'src/new.ts'], 'kiro']);
+    el.querySelector<HTMLButtonElement>('.rv-writer-btn')!.click();
+    await settle();
+    const items = [...el.querySelectorAll<HTMLButtonElement>('.rv-writer-item')];
+    expect(items.map((i) => i.getAttribute('aria-checked'))).toEqual(['false', 'false', 'false', 'true']);
+    expect(items[3].textContent).toContain('của cuộc trò chuyện');
+    items[2].click();
+    await settle();
+    expect(el.querySelector('.rv-writer-menu')).toBeNull();
+    button('Viết bằng agent').click();
+    await settle();
+    expect(backend.calls.at(-1)).toEqual(['suggest', ['src/a.ts', 'src/new.ts'], 'gemini']);
+  });
+
   it('reloads by itself when the agent writes a file or the window comes back', async () => {
     const { backend, el, settle } = await setup();
     expect(el.querySelectorAll('.chg-name').length).toBe(3);
