@@ -56,7 +56,7 @@ const LABEL: Record<Delegation['status'], [State, I18nKey]> = {
                   [title]="it.run ? t('conversation.dlgWatch') : ''">
                   <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
                   <tg-agent-avatar [agent]="it.agent" [size]="18" />
-                  <strong>{{ meta[it.agent].name }}</strong>
+                  <strong>{{ it.agent === parent().agent ? meta[it.agent].name : t('conversation.handedTo', { agent: short(it.agent) }) }}</strong>
                   <span class="ellipsis dlg-task" [title]="it.task">{{ it.task }}</span>
                 </button>
                 <span class="pill" [attr.data-status]="it.state">
@@ -101,6 +101,9 @@ export class Delegations {
    * The agent's own subagents (`<parent>~n`): no marker places them, so by default they sit in
    * the end block. True puts them in this block too; false keeps them out of the end block.
    */
+  protected short(a: AgentId): string {
+    return this.meta[a].name.replace(/ (Code|CLI)$/, '');
+  }
   readonly subagents = input<boolean | null>(null);
   protected readonly meta = AGENT_META;
   protected readonly t = t;

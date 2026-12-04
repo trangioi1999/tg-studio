@@ -12,7 +12,7 @@ import { Delegations } from './delegations';
 import { PROGRESS_KEY, lineText } from './describe-line';
 import { t } from '../../../i18n/translate';
 import { UserMessage } from './user-message';
-import { segmentsOf } from './timeline';
+import { WorkStep, segmentsOf } from './timeline';
 import { middleTruncate } from './tool-step';
 import { TURN_STATUS_LABEL, turnStatus, waitingFirstToken } from './turn-status';
 import { Mascot } from '../../../shared/ui/mascot';
@@ -20,6 +20,18 @@ import { ChatState } from '../chat.state';
 import { PlanCard } from '../plan/plan-card';
 
 /** One run of the conversation: the user's message, then what the agent said and did. */
+const EDITS = new Set(['Update', 'Write', 'Edit', 'Delete', 'Move', 'MultiEdit']);
+
+/** "7 steps · 5 files": the steps of a work log and the files it changed. */
+export function workSummary(steps: WorkStep[]): { steps: number; files: number } {
+  const files = new Set<string>();
+  for (const st of steps) {
+    const path = st.diff?.path ?? (st.head && EDITS.has(st.head.name) ? st.head.arg : null);
+    if (path) files.add(path);
+  }
+  return { steps: steps.filter((st) => st.state !== 'note').length, files: files.size };
+}
+
 @Component({
   selector: 'tg-chat-turn',
   imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, Mascot, PlanCard, UserMessage],
@@ -83,6 +95,21 @@ import { PlanCard } from '../plan/plan-card';
           @case ('user') { <tg-user-message [text]="seg.text" /> }
           @case ('text') { <tg-markdown [animate]="last && tr.status === 'running'" class="msg-agent" [class.typing]="last && tr.status === 'running'" [text]="seg.text" /> }
           @case ('work') {
+            @if (!seg.live && !tr.permissions.length) {
+              <!-- Board ChatDark: a finished work log folds to one line. -->
+              @let sum = workSummary(seg.steps);
+              <details class="cl-done" [attr.aria-label]="t('conversation.workLog')">
+                <summary>
+                  <svg class="ic chev" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>
+                  <span>{{ workCount() === 1 && duration(tr) ? t('conversation.workedFor', { time: duration(tr) }) : t('conversation.worked') }} · {{ t('conversation.nSteps', { n: sum.steps }) }}@if (sum.files) { · {{ t('common.files', { n: sum.files }) }} }@if (seg.failed) { · <span class="cl-done-fail">{{ t('conversation.stepErrors', { n: seg.failed }) }}</span> }</span>
+                </summary>
+                <ol class="cl-list">
+                  @for (st of seg.steps; track $index) {
+                    <ng-container [ngTemplateOutlet]="step" [ngTemplateOutletContext]="{ $implicit: st }" />
+                  }
+                </ol>
+              </details>
+            } @else {
             <section class="cl-work" [attr.aria-label]="t('conversation.workLog')">
               @if (seg.live) {
                 <div class="cl-live">
@@ -109,6 +136,7 @@ import { PlanCard } from '../plan/plan-card';
                 }
               </ol>
             </section>
+            }
           }
           @case ('delegate') { <tg-delegations [parent]="tr" [only]="seg.refs" [subagents]="$index === lastDelegate() ? true : null" /> }
         }
@@ -138,6 +166,9 @@ import { PlanCard } from '../plan/plan-card';
   `,
 })
 export class ChatTurn {
+  protected readonly workSummary = workSummary;
+  /** How many work logs the turn has: "Worked for" uses the turn's time only when there is one. */
+  protected readonly workCount = computed(() => this.segments().filter((s) => s.kind === 'work').length);
   protected readonly chat = inject(ChatState);
   protected readonly meta = AGENT_META;
   readonly run = input.required<Run>();

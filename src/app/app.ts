@@ -54,7 +54,7 @@ export class App {
     // Starts collecting UI errors for the diagnostics report.
     inject(DiagnosticsService);
     inject(CheckService);
-    // Show the code panel once per conversation, when its first changes appear. Closing it stays closed.
+    // Show the side panel once per conversation, when it has a plan, a sub-agent or changes. Closing it stays closed.
     const runs = inject(RunsService);
     const workspace = inject(WorkspaceService);
     // Plan limits: a window can reset, and another CLI session can spend, while nothing runs here.
@@ -69,7 +69,12 @@ export class App {
     const shown = new Set<string>();
     effect(() => {
       const run = runs.selected();
-      if (!run?.task || !workspace.diffs()[run.id]?.length || shown.has(run.thread)) return;
+      if (!run || shown.has(run.thread)) return;
+      // Board `Chat`: the Progress tab is open beside a conversation with something to follow.
+      const lead = run.parent ? runs.runs().find((r) => r.id === run.parent) ?? run : run;
+      const follow = lead.plan.length > 0 || runs.runs().some((r) => r.parent === lead.id)
+        || (run.task && !!workspace.diffs()[run.id]?.length);
+      if (!follow) return;
       shown.add(run.thread);
       untracked(() => this.ui.sideOpen.set(true));
     });

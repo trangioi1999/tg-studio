@@ -93,7 +93,9 @@ describe('Dòng công cụ CLI', () => {
     fixture.componentRef.setInput('run', { ...run, status: 'idle' });
     fixture.detectChanges();
     expect(el.querySelector('.turn-progress')).toBeNull();
-    expect(el.querySelector('.cl-work')?.textContent).not.toContain('tg-bridge');
+    expect(el.querySelector('.cl-work')).toBeNull();
+    expect(el.querySelector('.cl-done')?.textContent).toContain('Đọc tệp');
+    expect(el.querySelector('.cl-done')?.textContent).not.toContain('tg-bridge');
   });
   it('subagent nằm chung khối giao việc cuối của lượt, không thì ở cuối', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ChatState, useValue: { runs: { now: () => 1 } } }] });
@@ -191,7 +193,7 @@ describe('Dòng công cụ CLI', () => {
     TestBed.configureTestingModule({ providers: [{ provide: ChatState, useValue: { runs: { now: () => 1 } } }] });
     TestBed.overrideComponent(ChatTurn, { remove: { imports: [Delegations, UserMessage] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
     const fixture = TestBed.createComponent(ChatTurn);
-    const run = base();
+    const run: Run = { ...base(), status: 'running' };
     run.lines = Array.from({ length: 5 }, () => ({ text: '› Sửa tệp ✓', tone: 'tool' as const, head: { name: 'Update', arg: path }, diff: miniDiff(change('', 'a\n'.repeat(400)))! }));
     expect(segmentsOf(run.lines, false)[0]).toMatchObject({ steps: run.lines.map(l => ({ head: l.head, diff: l.diff })) });
     fixture.componentRef.setInput('run', run);
@@ -207,5 +209,19 @@ describe('Dòng công cụ CLI', () => {
     expect(el.querySelector('.cl-step')?.textContent).toContain('… và 394 dòng nữa');
     expect(el.querySelector('.cl-step')?.textContent).toContain('+400 −0');
     expect(el.querySelectorAll('.cl-step')[0].querySelectorAll('.cl-diff-line')).toHaveLength(6);
+  });
+  it('lượt xong gộp nhật ký thành một dòng: số bước, số tệp, mở ra xem đủ', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: ChatState, useValue: { runs: { now: () => 1 } } }] });
+    TestBed.overrideComponent(ChatTurn, { remove: { imports: [Delegations, UserMessage] }, add: { schemas: [CUSTOM_ELEMENTS_SCHEMA] } });
+    const fixture = TestBed.createComponent(ChatTurn);
+    const run = base();
+    run.lines = Array.from({ length: 5 }, () => ({ text: '› Sửa tệp ✓', tone: 'tool' as const, head: { name: 'Update', arg: path }, diff: miniDiff(change('', 'a\n'))! }));
+    fixture.componentRef.setInput('run', run);
+    fixture.detectChanges();
+    const el: HTMLElement = fixture.nativeElement;
+    const done = el.querySelector<HTMLDetailsElement>('details.cl-done')!;
+    expect(done.open).toBe(false);
+    expect(done.querySelector('summary')?.textContent).toContain('5 bước');
+    expect(done.querySelectorAll('.cl-step')).toHaveLength(5);
   });
 });

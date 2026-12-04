@@ -1484,6 +1484,16 @@ tg-page, tg-agents-panel, tg-price-settings { display: block; }
 .cl-diff-line[data-sign='+'] { background: var(--add-bg); color: var(--add); }
 .cl-diff-line[data-sign='-'] { background: var(--del-bg); color: var(--del); }
 .cl-more { padding: 3px 10px; color: var(--muted); }
+/* A finished work log, folded to one line (board ChatDark). */
+.cl-done { border: 1px solid var(--line); border-radius: 10px; background: var(--surface-panel); }
+.cl-done > summary { display: flex; align-items: center; gap: 6px; padding: 9px 12px; color: var(--text-2); font-size: 13px; cursor: pointer; list-style: none; }
+.cl-done > summary::-webkit-details-marker { display: none; }
+.cl-done > summary .chev { width: 14px; height: 14px; transition: transform var(--t-quick) var(--ease-standard); }
+.cl-done[open] > summary .chev { transform: rotate(90deg); }
+.cl-done > summary:hover { color: var(--text); }
+.cl-done > summary:focus-visible { outline: 2px solid var(--focus); outline-offset: -2px; border-radius: 10px; }
+.cl-done > .cl-list { padding: 0 12px 10px; }
+.cl-done-fail { color: var(--fail); }
 .cl-earlier summary { cursor: pointer; color: var(--muted); font-size: var(--fs-sm); padding: 4px 0; }
 .cl-legacy { display: flex; align-items: center; gap: 8px; padding: 4px 12px; color: var(--muted); min-width: 0; font-size: var(--fs-sm); }
 .cl-legacy[data-state='failed'] { color: var(--fail); }
