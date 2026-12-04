@@ -5,7 +5,7 @@ import { WorkspaceService } from '../workspace.service';
 export type Screen = 'chat' | 'mission' | 'settings' | 'usage' | 'project' | 'onboarding';
 export type ConsoleView = 'log' | 'changes' | 'editor' | 'compare';
 /** The side panel's tabs: the conversation's agents, its changes, the files and editors. */
-export type PanelTab = 'agents' | 'changes' | 'files';
+export type PanelTab = 'progress' | 'changes' | 'files';
 /** The three views of the top bar (board TopBar): the conversation, the project's code, everything running. */
 export type View = 'chat' | 'code' | 'agents';
 /** The parts of Cài đặt: language, theme, the open project's hooks, agents, MCP and skills, usage with prices and budgets, version and diagnostics. */
@@ -32,7 +32,7 @@ export class UiService {
    * The side panel's tab. Only the user or an open they asked for changes it (a file → Tệp,
    * a review → Thay đổi); new events never do.
    */
-  readonly panelTab = signal<PanelTab>('agents');
+  readonly panelTab = signal<PanelTab>('progress');
   /** The parallel group compared in the Thay đổi tab, instead of the selected run's changes. */
   readonly compareGroup = signal<string | null>(null);
   /** The panel is narrower than {@link SIDE_COMPACT_PX}: the file tree folds away unless asked for. */

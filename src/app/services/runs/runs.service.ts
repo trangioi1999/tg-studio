@@ -34,6 +34,8 @@ export class RunsService {
   readonly handoffs = signal<Handoff[]>([]);
   /** Per run: the file the agent touched last. Cleared when the run ends. */
   readonly activity = signal<Record<string, AgentActivity>>({});
+  /** Files each run's tool calls named, newest first (at most 12), kept after the turn ends: the Context chips of the Progress tab. Live runs only. */
+  readonly touched = signal<Record<string, string[]>>({});
   private readonly tools = new Map<string, { path: string | null; line: number | null; editing: boolean }>();
 
   readonly usageByAgent = computed<AgentUsage[]>(() =>
@@ -465,6 +467,8 @@ export class RunsService {
     if (!path) return;
     const done = update['status'] === 'completed' || update['status'] === 'failed';
     this.activity.update((a) => ({ ...a, [runId]: { toolCallId: id, path, line, editing, done, at } }));
+    const seen = this.touched()[runId] ?? [];
+    if (seen[0] !== path) this.touched.update((all) => ({ ...all, [runId]: [path, ...seen.filter((p) => p !== path)].slice(0, 12) }));
   }
 
   private forget(runId: string): void {

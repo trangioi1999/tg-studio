@@ -75,7 +75,7 @@ describe('Delegated agents', () => {
     expect([sub.parent, sub.prompt, sub.thread]).toEqual(['p', 'Tìm cấu hình', runs.runs().find((r) => r.id === 'p')!.thread]);
     const el = render(runs);
     expect(el.querySelector('.dlg-task')!.textContent).toContain('Tìm cấu hình');
-    expect(el.querySelector('.dlg-now')!.textContent).toContain('Thấy ở a.json');
+    expect(el.querySelector('.dlg-tail')!.textContent).toContain('Thấy ở a.json');
     expect([...el.querySelectorAll('button')].some((b) => b.textContent!.includes('Xem thay đổi'))).toBe(false);
   });
 
@@ -198,8 +198,13 @@ describe('Delegated agents', () => {
     send({ kind: 'started', line: 'Claude' });
     send({ runId: 'p~1', kind: 'started', line: 'Subagent · Tìm', data: { parent: 'p', subagent: true, title: 'Tìm' } });
     send({ runId: 'p~1', kind: 'tool', data: { toolCallId: 's1', title: 'Đọc a.json', kind: 'read', status: 'completed' } });
-    expect(render(runs).querySelector('.dlg-now')!.textContent!.trim()).toBe('› Đọc a.json');
+    // Running: the last lines of its terminal (board `Chat`).
+    const tail = () => Array.from(render(runs).querySelectorAll('.dlg-tail > div')).map((d) => d.textContent!.trim());
+    expect(tail().at(-1)).toMatch(/Đọc a\.json$/);
     send({ runId: 'p~1', kind: 'message', data: { text: 'Thấy ở a.json\nchi tiết' } });
+    expect(tail().at(-1)).toBe('› Thấy ở a.json');
+    // Done: one line of what it did last.
+    send({ runId: 'p~1', kind: 'exit', code: 0, data: { status: 'done' } });
     expect(render(runs).querySelector('.dlg-now')!.textContent!.trim()).toBe('› Thấy ở a.json');
   });
 

@@ -74,11 +74,18 @@ describe('Side panel', () => {
     ws.diffs.set({ r: DIFFS });
     await render();
     const t = tabs(el);
-    expect(t.map((b) => [b.firstElementChild!.textContent!.trim(), b.querySelector('.sp-n')?.textContent ?? null])).toEqual([['Agent', '1'], ['Thay đổi', '2'], ['Tệp', null]]);
-    expect(ui.panelTab()).toBe('agents');
+    expect(t.map((b) => [b.querySelector('span')!.textContent!.trim(), b.querySelector('.sp-n')?.textContent ?? null])).toEqual([['Tiến độ', null], ['Thay đổi', '2'], ['Tệp', null]]);
+    expect(ui.panelTab()).toBe('progress');
     expect(t[0].getAttribute('aria-selected')).toBe('true');
-    // The Agent pane: one row per run of the conversation.
-    expect(el.querySelector('.sp-pane[data-pane="agents"]')!.textContent).toContain('Sửa thanh tiến độ');
+    // The Progress pane: the conversation's agents and the card that opens its changes.
+    const pane = el.querySelector('.sp-pane[data-pane="progress"]')!;
+    expect(pane.querySelector('.pg-agent')!.textContent).toContain('chính');
+    expect(pane.querySelector('.pg-changes')!.textContent).toContain('2 tệp');
+    pane.querySelector<HTMLButtonElement>('.pg-changes')!.click();
+    await render();
+    expect(ui.panelTab()).toBe('changes');
+    t[0].click();
+    await render();
     t[1].click();
     await render();
     expect(ui.panelTab()).toBe('changes');
@@ -108,7 +115,7 @@ describe('Side panel', () => {
 
   it('moves to Tệp when ⌘P opens a file, even from the Agent tab', async () => {
     const { ui } = await setup();
-    expect(ui.panelTab()).toBe('agents');
+    expect(ui.panelTab()).toBe('progress');
     const qo = TestBed.createComponent(QuickOpen);
     qo.detectChanges();
     qo.componentInstance['choose']({ kind: 'file', key: 'f:src/a.ts', path: 'src/a.ts' });

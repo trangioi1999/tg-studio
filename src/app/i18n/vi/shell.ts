@@ -54,7 +54,7 @@ export const shell = {
   'shell.minimize': 'Thu nhỏ',
   'shell.maximize': 'Phóng to',
   'shell.dismissNotice': 'Đóng thông báo',
-  'shell.tabAgents': 'Agent',
+  'shell.tabProgress': 'Tiến độ',
   'shell.tabChanges': 'Thay đổi',
   'shell.tabFiles': 'Tệp',
   'shell.thisVersionChanges': 'Thay đổi của bản này',

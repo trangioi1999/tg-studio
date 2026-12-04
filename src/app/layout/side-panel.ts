@@ -1,12 +1,11 @@
 import { EmptyState } from '../shared/ui/empty-state';
 import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
-import { AgentLanes } from '../features/agents/agent-lanes';
+import { ProgressPanel } from '../features/chat/progress/progress-panel';
 import { Compare } from '../features/compare/compare';
 import { DiffViewer } from '../features/changes/diff-viewer';
 import { Explorer } from '../features/files/explorer';
 import { FileIcon } from '../shared/ui/file-icon';
 import { tabKey } from '../services/workspace.service';
-import { logSections } from '../features/workbench/log-sections';
 import { Terminal } from '../features/workbench/terminal';
 import { Workbench } from '../features/workbench/workbench';
 import { Splitter } from '../shared/ui/splitter';
@@ -16,13 +15,13 @@ import { WorkspaceService } from '../services/workspace.service';
 import { I18nKey, t } from '../i18n/translate';
 
 /**
- * Beside the chat: three tabs (the conversation's agents, its changes, the files) over a
+ * Beside the chat: three tabs (the conversation's progress, its changes, the files) over a
  * Terminal | Log drawer. Panes are hidden, not removed, so the tree keeps its folds, the editor
  * its tabs, and the Workbench keeps the selected run's files and diffs fresh.
  */
 @Component({
   selector: 'tg-side-panel',
-  imports: [AgentLanes, Compare, DiffViewer, EmptyState, Explorer, FileIcon, Splitter, Terminal, Workbench],
+  imports: [Compare, DiffViewer, EmptyState, Explorer, FileIcon, ProgressPanel, Splitter, Terminal, Workbench],
   host: { '[class.compact]': 'ui.sideCompact()', '(keydown.escape)': 'escape($event)' },
   template: `
     <tg-splitter class="split-edge" pane="side" target="parent" [grow]="-1" />
@@ -31,13 +30,14 @@ import { I18nKey, t } from '../i18n/translate';
         <button class="sp-tab" role="tab" [id]="'sp-tab-' + tab.id" [attr.aria-controls]="'sp-pane-' + tab.id"
           [attr.aria-selected]="ui.panelTab() === tab.id" [attr.tabindex]="ui.panelTab() === tab.id ? 0 : -1"
           (click)="ui.panelTab.set(tab.id)" (keydown.arrowRight)="step(1)" (keydown.arrowLeft)="step(-1)">
+          <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path [attr.d]="tab.icon"/></svg>
           <span>{{ t(tab.label) }}</span>
-          @if (count(tab.id); as n) { @for (c of [n]; track c) { <span class="sp-n mo-bump">{{ c }}</span> } }
+          @if (count(tab.id); as n) { @for (c of [n]; track c) { <span class="sp-n badge mo-bump">{{ c }}</span> } }
         </button>
       }
     </div>
-    <div class="sp-pane" id="sp-pane-agents" data-pane="agents" role="tabpanel" aria-labelledby="sp-tab-agents" [hidden]="ui.panelTab() !== 'agents'">
-      <tg-agent-lanes />
+    <div class="sp-pane" id="sp-pane-progress" data-pane="progress" role="tabpanel" aria-labelledby="sp-tab-progress" [hidden]="ui.panelTab() !== 'progress'">
+      <tg-progress-panel />
     </div>
     <div class="sp-pane" id="sp-pane-changes" data-pane="changes" role="tabpanel" aria-labelledby="sp-tab-changes" [hidden]="ui.panelTab() !== 'changes'">
       @if (selectedTask(); as r) {
@@ -96,10 +96,10 @@ export class SidePanel {
   protected readonly workspace = inject(WorkspaceService);
   private readonly runs = inject(RunsService);
   protected readonly t = t;
-  protected readonly tabs: { id: PanelTab; label: I18nKey }[] = [
-    { id: 'agents', label: 'shell.tabAgents' },
-    { id: 'changes', label: 'shell.tabChanges' },
-    { id: 'files', label: 'shell.tabFiles' },
+  protected readonly tabs: { id: PanelTab; label: I18nKey; icon: string }[] = [
+    { id: 'progress', label: 'shell.tabProgress', icon: 'M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01' },
+    { id: 'changes', label: 'shell.tabChanges', icon: 'M12 3v12M6 9h12M6 21h12' },
+    { id: 'files', label: 'shell.tabFiles', icon: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5' },
   ];
 
   protected readonly selectedTask = computed(() => {
@@ -136,10 +136,7 @@ export class SidePanel {
     this.workspace.open({ kind: 'file', runId, path }, { preview: true });
   }
 
-  private readonly agents = computed(() => logSections(this.runs.runs(), this.runs.selected()?.thread).length);
-
   protected count(tab: PanelTab): number {
-    if (tab === 'agents') return this.agents();
     if (tab === 'changes') {
       const r = this.selectedTask();
       return r ? (this.workspace.diffs()[r.id]?.length ?? 0) : 0;

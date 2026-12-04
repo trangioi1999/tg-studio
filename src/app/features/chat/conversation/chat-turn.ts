@@ -17,11 +17,12 @@ import { middleTruncate } from './tool-step';
 import { TURN_STATUS_LABEL, turnStatus, waitingFirstToken } from './turn-status';
 import { Mascot } from '../../../shared/ui/mascot';
 import { ChatState } from '../chat.state';
+import { PlanCard } from '../plan/plan-card';
 
 /** One run of the conversation: the user's message, then what the agent said and did. */
 @Component({
   selector: 'tg-chat-turn',
-  imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, Mascot, UserMessage],
+  imports: [NgTemplateOutlet, AgentAvatar, Delegations, Markdown, Mascot, PlanCard, UserMessage],
   template: `
 
     <ng-template #step let-st>
@@ -76,6 +77,7 @@ import { ChatState } from '../chat.state';
           }
         </div>
       }
+      @if (planAt() < 0 && tr.plan.length) { <tg-plan-card [run]="tr" /> }
       @for (seg of segments(); track $index; let last = $last) {
         @switch (seg.kind) {
           @case ('user') { <tg-user-message [text]="seg.text" /> }
@@ -110,6 +112,7 @@ import { ChatState } from '../chat.state';
           }
           @case ('delegate') { <tg-delegations [parent]="tr" [only]="seg.refs" [subagents]="$index === lastDelegate() ? true : null" /> }
         }
+        @if ($index === planAt() && tr.plan.length) { <tg-plan-card [run]="tr" /> }
         @if (answers()[$index]; as answer) {
           <div class="answer-actions">
             <button class="act-btn" [class.done]="copied() === tr.id + ':' + $index + ':plain'" (click)="copyAnswer(tr.id, $index, answer, false)">
@@ -144,6 +147,8 @@ export class ChatTurn {
   protected readonly turnStatus = turnStatus;
   /** A live progress report already shows as the bar above; the Log keeps its line. */
   protected readonly segments = computed(() => segmentsOf(this.run().lines.filter((l) => l.key !== PROGRESS_KEY), this.run().status === 'running'));
+  /** The plan card goes after the agent's first words, as on board `Chat`; before everything when it said nothing yet. */
+  protected readonly planAt = computed(() => this.segments().findIndex((s) => s.kind === 'text'));
   /** Delegations shown where they were made, so the block at the end of the run skips them. */
   protected readonly placed = computed(() => this.segments().flatMap((s) => (s.kind === 'delegate' ? s.refs : [])));
   /** The run's last delegation block: the agent's own subagents join it, having no marker of their own. */

@@ -181,6 +181,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Tin của agent: logo 24 · tên ngắn 600 13 px · dòng meta mono 11.5 px `--faint` `<model> · <thời lượng> · <chi phí>`.
 - Lệch board, giữ hành vi thật: không có hàng tiêu đề riêng trong chat (tiêu đề, thư mục, nhánh đã ở thanh tiêu đề; chỗ đó là tab Chat | Plan & notes), pill trạng thái nằm ở từng lượt; nút **+** (tệp, lệnh) thay cho kẹp giấy và "@ Add context", chưa có nút Delegate trong composer (agent tự gọi `delegate`); quyền và nơi làm việc của lượt nằm trong tooltip của dòng meta; thẻ duyệt vẫn gắn trên composer, phím tắt hiện theo hệ điều hành (`⌘↵` / `Ctrl+↵`), meta bên phải là tiêu đề tool (app chưa biết "Step N of the plan"); board `Chat` vẽ icon terminal ở đầu thẻ và meta "Step 5 of the plan", app theo `ChatDark` (Tegi) vì `06` §7 đặt Tegi ở thẻ duyệt.
 
+- Thẻ Plan trong tin của agent (`tg-plan-card`, CSS `pc-`): sau đoạn chữ đầu của lượt (chưa có chữ thì ở đầu), bo 12, đầu thẻ icon danh sách + **Plan** + `N of M done` + thanh 120×4 `--done`; mỗi bước vòng 18 px (xong: nền `--done` có ✓; đang làm: viền `--wait` và meta mono `running` / `needs you`; chưa làm: viền `--line-strong`, chữ `--faint`).
+- Agent con trong tin (`tg-delegations`): đầu hàng có nút ⤢ mở cửa sổ agent con; khi đang chạy pill là `● thời gian` và ngay dưới là khung terminal tối (`tg-terminal-scope`) với 3 dòng cuối (bước đang làm `--wait`, ✓ `--done`, lỗi `--fail`, lời agent `--muted`); xong thì về một dòng tóm tắt.
+- Panel phải: tab **Progress** | **Changes N** (huy hiệu tối) | **Files**. Progress (CSS `pg-`): nhãn CAPS `Plan · d / t` với vòng 14 px và dòng phụ cho bước đang làm; `Agents in this chat` (logo 18, tên ngắn đậm, `vai trò · trạng thái`, chấm màu trạng thái; bấm mở cửa sổ agent); `Context` (chip tệp, đính kèm, MCP, tệp ghi nhớ); thẻ `N files changed · +a −r · ready to commit` + **Review →** mở tab Changes.
+- Lệch board, giữ hành vi thật: còn tab **Files** (view Code dùng nó); bước của kế hoạch không có meta `3 files`/`+18` và dòng phụ cho bước đã xong (ACP `plan` chỉ có nội dung và trạng thái); chip Context chỉ có trong phiên đang mở (tool call không lưu đường dẫn vào lịch sử); làn thời gian của tab Agent cũ đã bỏ, xem agent ở màn Agents (⌘2).
+
 ### 6.5 Chỉ hỏi (board `AskOnly`)
 
 - Chip quyền khi Chỉ hỏi: màu `--run`, viền `--run-line`, nền `--run-tint`.

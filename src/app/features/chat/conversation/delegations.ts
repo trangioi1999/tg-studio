@@ -60,18 +60,27 @@ const LABEL: Record<Delegation['status'], [State, I18nKey]> = {
                   <span class="ellipsis dlg-task" [title]="it.task">{{ it.task }}</span>
                 </button>
                 <span class="pill" [attr.data-status]="it.state">
-                  @if (it.state === 'running') { <span class="spin" aria-hidden="true"></span> }
-                  {{ it.label }}
+                  @if (it.state === 'running' && it.run) { <span class="pill-dot" aria-hidden="true"></span><span class="mono">{{ duration(it.run) }}</span><span class="sr-only">{{ it.label }}</span> }
+                  @else { {{ it.label }} }
                 </span>
-                @if (it.run) { <span class="mono dim dlg-meta">{{ duration(it.run) }}@if (cost(it.run) !== null) { · {{ usd(cost(it.run)) }} }</span> }
+                @if (it.run) { <span class="mono dim dlg-meta">@if (it.state !== 'running') { {{ duration(it.run) }} }@if (cost(it.run) !== null) { @if (it.state !== 'running') { · }{{ usd(cost(it.run)) }} }</span> }
                 @if (it.run?.status === 'running' && !subagent(it.run)) {
                   <button class="btn ghost sm" (click)="runs.stop(it.run!.id)">{{ t('common.stop') }}</button>
                 }
                 @if (it.delegation?.worktree && it.run) {
                   <button class="btn ghost sm" (click)="review(it.run!.id)">{{ t('conversation.reviewChanges') }}</button>
                 }
+                @if (it.run) {
+                  <button class="btn sm dlg-expand" (click)="expand(it.run!.id, $event)" [attr.aria-label]="t('conversation.expand')" [title]="t('conversation.expand')">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 3h6v6M21 3l-7 7M9 21H3v-6M3 21l7-7"/></svg>
+                  </button>
+                }
               </div>
-              @if (it.now) { <div class="dlg-now dim ellipsis" [title]="it.now">{{ it.now }}</div> }
+              @if (it.run?.status === 'running' && tail(it.run!); as lines) {
+                <div class="dlg-tail tg-terminal-scope mono" aria-live="off">
+                  @for (l of lines; track $index; let last = $last) { <div [attr.data-tone]="l.tone" [class.now]="last">{{ l.text }}</div> }
+                </div>
+              } @else if (it.now) { <div class="dlg-now dim ellipsis" [title]="it.now">{{ it.now }}</div> }
             }
           </div>
         }
@@ -162,6 +171,21 @@ export class Delegations {
       const { [parent]: _, ...rest } = all;
       return key ? { ...rest, [parent]: key } : rest;
     });
+  }
+
+  protected expand(runId: string, e: Event): void {
+    this.ui.openAgentWindow(runId, e.currentTarget as HTMLElement);
+  }
+
+  /** The last three things a running agent did, as its terminal shows them (board `Chat`). */
+  protected tail(run: Run): { text: string; tone: 'ok' | 'fail' | 'step' | 'say' }[] | null {
+    const lines = run.lines.filter((l) => l.tone === 'tool' || l.tone === 'error' || l.tone === 'text').slice(-3).map((l) => {
+      const said = l.tone === 'text';
+      const text = (said ? plainText(l.text) : l.text).split('\n')[0].replace(/^›\s*/, '').trim();
+      const tone: 'ok' | 'fail' | 'step' | 'say' = said ? 'say' : l.tone === 'error' || /\s✕$/.test(text) ? 'fail' : /\s✓$/.test(text) ? 'ok' : 'step';
+      return { text: `${tone === 'ok' ? '✓' : '›'} ${text.replace(/\s[✓✕]$/, '')}`, tone };
+    });
+    return lines.length ? lines : null;
   }
 
   protected review(runId: string): void {

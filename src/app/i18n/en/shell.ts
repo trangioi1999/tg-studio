@@ -55,7 +55,7 @@ export const shell: Record<keyof typeof vi, string> = {
   'shell.minimize': 'Minimize',
   'shell.maximize': 'Maximize',
   'shell.dismissNotice': 'Dismiss notice',
-  'shell.tabAgents': 'Agents',
+  'shell.tabProgress': 'Progress',
   'shell.tabChanges': 'Changes',
   'shell.tabFiles': 'Files',
   'shell.thisVersionChanges': 'Changes in this version',
