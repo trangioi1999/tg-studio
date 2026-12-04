@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" role="img" aria-label="TG Studio">
+  <defs>
+    <linearGradient id="tile" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#17134A"/><stop offset="0.55" stop-color="#0B0A24"/><stop offset="1" stop-color="#070A1F"/></linearGradient>
+    <linearGradient id="rim" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#A855F7"/><stop offset="1" stop-color="#2563EB"/></linearGradient>
+    <linearGradient id="ink" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#FFFFFF"/><stop offset="0.6" stop-color="#E4E0FF"/><stop offset="1" stop-color="#8FB2FF"/></linearGradient>
+    <linearGradient id="swoosh" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#C04BF2"/><stop offset="0.5" stop-color="#6D6BF5"/><stop offset="1" stop-color="#38D3F5"/></linearGradient>
+    <filter id="glow" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="3"/></filter>
+    <filter id="soft" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="6"/></filter>
+  </defs>
+  <!-- tile -->
+  <rect x="18" y="18" width="220" height="220" rx="52" fill="#4F46E5" opacity="0.45" filter="url(#soft)"/>
+  <rect x="18" y="18" width="220" height="220" rx="52" fill="url(#tile)" stroke="url(#rim)" stroke-width="3"/>
+  <g transform="translate(4 8)">
+  <!-- back arc of the orbit -->
+  <path d="M176 84 Q222 76 222 104" stroke="#38D3F5" stroke-width="4" fill="none" stroke-linecap="round"/>
+  <!-- cat: ears, head -->
+  <g stroke-linejoin="round">
+    <path d="M78 92 Q74 64 82 50 Q98 56 108 70 Z" fill="#F0892E" stroke="#F0892E" stroke-width="4"/>
+    <path d="M146 92 Q150 64 142 50 Q126 56 116 70 Z" fill="#F0892E" stroke="#F0892E" stroke-width="4"/>
+    <path d="M85 80 Q84 66 87 59 Q96 63 101 70 Z" fill="#F6B0A6"/>
+    <path d="M139 80 Q140 66 137 59 Q128 63 123 70 Z" fill="#F6B0A6"/>
+    <path d="M112 64 C142 64 158 82 156 106 L152 124 H72 L68 106 C66 82 82 64 112 64 Z" fill="#F0892E" stroke="#F0892E" stroke-width="2"/>
+  </g>
+  <g stroke="#C95A1C" stroke-width="3.5" stroke-linecap="round" fill="none">
+    <path d="M106 68 Q107 74 108 78"/><path d="M114 67 Q114 73 114 78"/><path d="M122 68 Q121 74 120 78"/>
+  </g>
+  <path d="M96 110 C96 102 104 100 112 103 C120 100 128 102 128 110 Q128 118 112 118 Q96 118 96 110 Z" fill="#FDE8CF"/>
+  <path d="M107 113 Q112 117 117 113" stroke="#7A2A22" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+  <g stroke="#3B200E" stroke-width="3.2" stroke-linecap="round" fill="none">
+    <path d="M90 99 Q96 92 102 99"/><path d="M122 99 Q128 92 134 99"/>
+  </g>
+  <path d="M108.5 106 H115.5 Q114.8 109.5 112 110.5 Q109.2 109.5 108.5 106 Z" fill="#F08A93"/>
+  <!-- tail, behind the G -->
+  <path d="M184 186 C222 184 230 140 206 116" stroke="#F0892E" stroke-width="17" fill="none" stroke-linecap="round"/>
+  <path d="M184 186 C222 184 230 140 206 116" stroke="#C95A1C" stroke-width="17" fill="none" stroke-dasharray="4 10" stroke-dashoffset="-8" opacity="0.85"/>
+  <!-- letters -->
+  <g stroke="url(#ink)" stroke-width="20" fill="none" stroke-linejoin="miter">
+    <path d="M42 134 H122 M82 134 V190" stroke-linecap="butt"/>
+    <path d="M194 134 H162 Q138 134 138 160 Q138 186 162 186 H180 Q194 186 194 172 V160 H180"/>
+  </g>
+  <g stroke="#38D3F5" stroke-width="4" fill="none" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M156 153 L150 160 L156 167"/><path d="M164 150 L160 170"/><path d="M168 153 L174 160 L168 167"/>
+  </g>
+  <!-- paws on the letters -->
+  <g fill="#FFF6EC" stroke="#E7CDB4" stroke-width="1.5">
+    <rect x="70" y="114" width="24" height="16" rx="8"/><rect x="130" y="114" width="24" height="16" rx="8"/>
+  </g>
+  <g stroke="#D8B898" stroke-width="1.6" stroke-linecap="round"><path d="M78 123 V129 M86 123 V129 M138 123 V129 M146 123 V129"/></g>
+  <!-- front orbit -->
+  <path d="M30 196 Q118 230 228 144 Q136 212 30 196 Z" fill="url(#swoosh)" opacity="0.6" filter="url(#glow)"/>
+  <path d="M30 196 Q118 230 228 144 Q136 212 30 196 Z" fill="url(#swoosh)"/>
+  </g>
+</svg>
