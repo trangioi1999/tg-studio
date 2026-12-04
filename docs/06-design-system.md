@@ -148,6 +148,11 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 | Trạng thái trống / tải / lỗi | `States` |
 | Toast và thông báo hệ điều hành | `Notices` |
 
+### 6.0 Icon app và đầu cột trái
+
+- Icon app: Tegi pixel vắt trên cửa sổ terminal (`src-tauri/app-icon.png`, nguồn ở `docs/design/logo/`). Đầu cột trái có hàng `icon 26 px + TG Studio` (700, 14 px) trên nút Trò chuyện mới; khi thu gọn, rail có icon 28 px ở trên cùng. Trang tải dùng cùng icon cho logo và favicon.
+- Lệch board, giữ hành vi thật: board `Sidebar` không có hàng thương hiệu; app thêm theo yêu cầu của chủ repo.
+
 ### 6.1 Terminal (khung dưới của Code)
 
 - Luôn tối, kể cả theme sáng: `--t-bg #1B1916`, `--t-bar #211F1C`, `--t-line #2E2A25`, `--t-ink #E9E3D9`, `--t-dim #9A9286`, `--t-mut #6F685E`.

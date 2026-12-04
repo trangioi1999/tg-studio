@@ -60,6 +60,7 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'agents', '3': 'code
     @if (isMac) { <div class="sb-drag" data-tauri-drag-region></div> }
     @if (ui.sidebarCollapsed()) {
       <div class="rail-nav" role="navigation" [attr.aria-label]="t('shell.sidebarCollapsed')">
+        <img class="rail-brand" src="brand/app-icon-64.png" alt="TG Studio" width="28" height="28" />
         <button class="rail-btn" [disabled]="!workspace.folder()" [attr.aria-label]="t('shell.newChat')"
           [title]="workspace.folder() ? t('shell.newChatKey', { key: keys.newChat }) : t('shell.openFolderFirst')" (click)="startNew()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
@@ -81,6 +82,7 @@ const VIEW_KEYS: Record<string, View> = { '1': 'chat', '2': 'agents', '3': 'code
       </div>
     } @else {
     <div class="sb-top">
+      <div class="sb-brand"><img src="brand/app-icon-64.png" alt="" width="26" height="26" /><span>TG Studio</span></div>
       <button class="tl-new" [disabled]="!workspace.folder()" [title]="workspace.folder() ? '' : t('shell.openFolderFirst')" (click)="startNew()">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         {{ t('shell.newChat') }}<span class="spacer"></span><span class="kbd">{{ keys.newChat }}</span>

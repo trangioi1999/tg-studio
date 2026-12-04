@@ -16,7 +16,8 @@
 <meta property="og:image:width" content="2880">
 <meta property="og:image:height" content="1800">
 <meta name="twitter:card" content="summary_large_image">
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%23ececee'/%3E%3Ctext x='16' y='21' font-family='Arial' font-weight='700' font-size='13' text-anchor='middle' fill='%230b0b0d'%3ETG%3C/text%3E%3C/svg%3E">
+<link rel="icon" type="image/png" href="media/app-icon-64.png">
+<link rel="apple-touch-icon" href="media/app-icon-128.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
@@ -40,7 +41,7 @@ a { color: var(--run); }
 .wrap { max-width: 1160px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
 
 header.nav .wrap { display: flex; align-items: center; gap: 10px; padding-block: 16px; white-space: nowrap; }
-.mark { width: 30px; height: 30px; border-radius: 8px; background: var(--fg); color: var(--bg); display: grid; place-items: center; font: 700 12px var(--body); flex: none; }
+.mark { width: 34px; height: 34px; flex: none; display: block; }
 .nav strong { font-weight: 600; }
 .nav .tag { padding: 2px 9px; border-radius: 99px; background: rgba(232,182,114,.14); color: var(--wait); font: 500 12px var(--body); }
 .nav .spacer { flex: 1; }
@@ -152,7 +153,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
 <body>
 <header class="nav">
   <div class="wrap">
-    <span class="mark" aria-hidden="true">TG</span>
+    <img class="mark" src="media/app-icon-128.png" alt="" width="34" height="34">
     <strong>TG Studio</strong><span class="tag">bản thử nghiệm</span>
     <span class="spacer"></span>
     <a class="link" href="#cai-dat">Cài đặt</a>

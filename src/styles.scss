@@ -765,6 +765,9 @@ tg-integrations { display: block; }
 .tl-dot[data-status='needs_you'] { background: var(--wait); }
 .tl-dot[data-status='failed'] { background: var(--fail); }
 .tl-dot[data-status='waiting'] { background: var(--done); }
+.sb-brand { display: flex; align-items: center; gap: 8px; padding: 2px 4px 8px; color: var(--text); font-size: 14px; font-weight: 700; letter-spacing: -0.01em; }
+.sb-brand img, .rail-brand { flex: none; display: block; }
+.rail-brand { margin: 2px auto 6px; }
 .tl-new { width: 100%; height: 36px; display: flex; align-items: center; gap: 8px; padding: 0 12px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); color: var(--text); font-weight: 500; cursor: pointer; }
 .tl-new:hover { background: var(--hover); border-color: var(--line-strong); }
 .tl-tree { flex: 1; min-height: 0; overflow: auto; padding: 0 8px 8px; }
