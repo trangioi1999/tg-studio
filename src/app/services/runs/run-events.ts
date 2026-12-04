@@ -1,9 +1,10 @@
 import { toolHead, miniDiff, resultLine } from '../../features/chat/conversation/tool-step';
 import { addLine, ConsoleLine, coreNoteMsg, describeLine, MESSAGE_KEY, PROGRESS_KEY } from '../../features/chat/conversation/describe-line';
 import { planProposal, toolProposal } from '../../features/chat/dock/proposal';
-import { AgentCommand, AgentEvent, AgentId, ContextUsage, Delegation, PermissionRequest, PlanEntry, RunStatus, StoredRun, Usage } from '../../core/protocol';
+import { AccountLimits, AgentCommand, LimitWindow, AgentEvent, AgentId, ContextUsage, Delegation, PermissionRequest, PlanEntry, RunStatus, StoredRun, Usage } from '../../core/protocol';
 import { AGENT_IDS, AGENT_META } from '../agents/agent-meta';
 import { Handoff, MAX_LINES, Run, TurnStat, turnIndex, turnStart, usageSince } from './run';
+import { quotaReading, quotaStart } from './quota';
 
 /** What applying an event asks the service to do besides changing the run. */
 export type RunEffect =
@@ -18,15 +19,16 @@ export type RunEffect =
 
 /**
  * One event applied to its run. `parent`: the run that delegated this one, for a `started`
- * event that names it; `stopping`: the user asked this run to stop.
+ * event that names it; `stopping`: the user asked this run to stop; `limits`: the account's
+ * latest plan limits for the run's agent, where a question's quota starts.
  */
-export function applyEvent(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean }): { run: Run; effects: RunEffect[] } {
+export function applyEvent(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean; limits?: AccountLimits }): { run: Run; effects: RunEffect[] } {
   const effects: RunEffect[] = [];
   const next = reduce(run, e, ctx, effects);
   return { run: next, effects };
 }
 
-function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean }, effects: RunEffect[]): Run {
+function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean; limits?: AccountLimits }, effects: RunEffect[]): Run {
   switch (e.kind) {
     case 'message': {
       const text = dataOf(e)['text'];
@@ -76,6 +78,7 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
         run = { ...run, parent: parentId, task: !sub, thread: parent?.thread ?? run.thread, project: parent?.project ?? run.project, scope: parent?.scope ?? run.scope,
           perm: parent?.perm, place: sub ? parent?.place : 'draft', prompt: run.prompt || (typeof title === 'string' ? title : '') };
       }
+      if (e.kind === 'started') run = withQuota(run, ctx.limits);
       const raw = toConsoleLine(run.agent, e.kind, e.line);
       const msg = raw && e.kind === 'stderr' ? coreNoteMsg(e.data) : undefined;
       const line = raw && msg ? { ...raw, msg } : raw;
@@ -94,7 +97,8 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
     case 'progress': {
       const d = dataOf(e);
       if (run.status !== 'running' || typeof d['outputTokens'] !== 'number') return run;
-      return { ...run, live: { inputTokens: typeof d['inputTokens'] === 'number' ? d['inputTokens'] : null, outputTokens: d['outputTokens'], estimated: d['estimated'] === true } };
+      const cached = typeof d['cachedInputTokens'] === 'number' ? { cachedInputTokens: d['cachedInputTokens'] } : {};
+      return { ...run, live: { inputTokens: typeof d['inputTokens'] === 'number' ? d['inputTokens'] : null, ...cached, outputTokens: d['outputTokens'], estimated: d['estimated'] === true } };
     }
     case 'context': {
       const d = dataOf(e);
@@ -145,7 +149,7 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
       return { ...run, lines };
     }
     case 'user':
-      return { ...run, status: 'running', turnAt: e.atMs, turnBase: run.usage, endedAt: null, exitCode: null, proposal: null, lastTurn: null, live: null, lines: e.line ? [...run.lines, { text: e.line, tone: 'user' as const }].slice(-MAX_LINES) : run.lines };
+      return withQuota({ ...run, status: 'running', turnAt: e.atMs, turnBase: run.usage, endedAt: null, exitCode: null, proposal: null, lastTurn: null, live: null, lines: e.line ? [...run.lines, { text: e.line, tone: 'user' as const }].slice(-MAX_LINES) : run.lines }, ctx.limits);
     case 'turn_end': {
       const reported = dataOf(e)['status'];
       const lastTurn = reported === 'failed' || reported === 'stopped' ? reported : ctx.stopping ? 'stopped' : 'done';
@@ -170,6 +174,21 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
 function withStat(run: Run, patch: TurnStat): Record<number, TurnStat> {
   const k = turnIndex(run);
   return { ...run.turnStats, [k]: { ...run.turnStats?.[k], ...patch } };
+}
+
+/** A `limits` event of the run's own: the running question's quota moves (limits belong to the
+ * account, so `RunsService.apply` handles them before `upsert`). */
+export function applyLimits(run: Run, windows: LimitWindow[]): Run {
+  const quota = run.status === 'running' ? run.turnStats?.[turnIndex(run)]?.quota : null;
+  return quota ? { ...run, turnStats: withStat(run, { quota: quotaReading(quota, windows) }) } : run;
+}
+
+/** The current question's quota starts from the account's reading: Claude only, which reports
+ * the plan's limits on each model call; once per question. */
+function withQuota(run: Run, limits: AccountLimits | undefined): Run {
+  if (run.agent !== 'claude' || run.turnStats?.[turnIndex(run)]?.quota) return run;
+  const quota = quotaStart(limits);
+  return quota ? { ...run, turnStats: withStat(run, { quota }) } : run;
 }
 
 /** The current question ended at `at`: its time, and the last live count for agents that send no usage. */

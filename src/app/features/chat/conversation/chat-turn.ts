@@ -1,11 +1,11 @@
 import { Component, computed, inject, input, signal } from '@angular/core';
 import { NgTemplateOutlet } from '@angular/common';
 import { Run, TurnStat } from '../../../services/runs/run';
-import { liveTokens } from '../dock/live-status';
+import { liveTokens, quotaText, tokenLine } from '../dock/live-status';
 import { AgentAvatar } from '../../../shared/ui/agent-avatar';
 import { AGENT_META } from '../../../services/agents/agent-meta';
 import { copyText } from '../../../shared/utils/clipboard';
-import { fmtDuration, fmtNumber, fmtTokens, fmtUsd } from '../../../shared/utils/format';
+import { fmtDuration, fmtNumber, fmtUsd } from '../../../shared/utils/format';
 import { Markdown, plainText } from '../../../shared/ui/markdown';
 import { costOf } from '../../../services/usage/pricing';
 import { turnStart } from '../../../services/runs/run';
@@ -33,22 +33,21 @@ export function workSummary(steps: WorkStep[]): { steps: number; files: number }
   return { steps: steps.filter((st) => st.state !== 'note').length, files: files.size };
 }
 
-export interface AnswerStat { time: string | null; tokens: string | null; cost: string | null; title: string }
+export interface AnswerStat { time: string | null; tokens: string | null; quota: string | null; title: string }
 
-/** "1m 12s · ↑ 359k · ↓ 3.2k token · $0.42" under an answer; null when the question left no numbers. */
+/** "1m 12s · ↑ 165k · ↓ 41k · 8.3M token · 3%" under an answer; null when the question left no numbers. */
 export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
   if (!s) return null;
   const time = s.ms !== undefined ? fmtDuration(s.ms) : null;
   const u = s.usage;
   const hasUsage = !!u && u.inputTokens + u.cachedInputTokens + u.outputTokens > 0;
-  const tokens = hasUsage ? `↑ ${fmtTokens(u.inputTokens + u.cachedInputTokens)} · ↓ ${fmtTokens(u.outputTokens)} token` : s.live ? liveTokens(s.live) : null;
-  const usd = hasUsage ? costOf(r.agent, u, r.startedAt, r.model).usd : null;
-  const cost = usd !== null && usd > 0 ? fmtUsd(usd) : null;
+  const tokens = hasUsage ? tokenLine(u.inputTokens, u.cachedInputTokens, u.outputTokens) : s.live ? liveTokens(s.live) : null;
+  const quota = quotaText(s.quota);
   if (!time && !tokens) return null;
   const title = hasUsage
     ? t('conversation.turnStatTitle', { input: fmtNumber(u.inputTokens), cached: fmtNumber(u.cachedInputTokens), output: fmtNumber(u.outputTokens) })
     : t('conversation.turnStatTime');
-  return { time, tokens, cost, title };
+  return { time, tokens, quota, title };
 }
 
 @Component({
@@ -199,7 +198,7 @@ export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
               <span class="ans-stat mono" [title]="s.title">
                 @if (s.time) { <span class="ans-stat-item"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 8v4l2.5 2.5"/></svg>{{ s.time }}</span> }
                 @if (s.tokens) { <span class="ans-stat-item">{{ s.tokens }}</span> }
-                @if (s.cost) { <span class="ans-stat-item">{{ s.cost }}</span> }
+                @if (s.quota) { <span class="ans-stat-item" [title]="t('conversation.turnQuotaTitle')">{{ s.quota }}</span> }
               </span>
             }
           </div>

@@ -1,6 +1,6 @@
 import { AgentEvent } from '../../core/protocol';
 import { Run } from './run';
-import { applyEvent } from './run-events';
+import { applyEvent, applyLimits } from './run-events';
 import { lineText } from '../../features/chat/conversation/describe-line';
 import { setLang } from '../../i18n/translate';
 
@@ -57,6 +57,31 @@ describe('applyEvent', () => {
     expect(applyEvent(next, ev({ kind: 'turn_end', data: { status: 'done' } }), { stopping: false }).run.live).toBeNull();
     expect(applyEvent(next, ev({ kind: 'exit', code: 0 }), { stopping: false }).run.live).toBeNull();
     expect(applyEvent(next, ev({ kind: 'user', line: 'tiếp' }), { stopping: false }).run.live).toBeNull();
+  });
+
+  it('keeps cache reads apart in the live count', () => {
+    const live = { inputTokens: 1200, cachedInputTokens: 2000, outputTokens: 40, estimated: false };
+    expect(applyEvent(run(), ev({ kind: 'progress', data: { ...live } }), { stopping: false }).run.live).toEqual(live);
+  });
+
+  it('starts each Claude question from the account\'s 5-hour reading', () => {
+    const limits = { agent: 'claude' as const, windows: [{ id: 'five_hour', utilization: 0.5, resetsAt: 1000, status: null }], at: 1 };
+    const quota = { start: 0.5, reset: 1000, carried: 0, last: null };
+    const started = applyEvent(run({ status: 'idle' }), ev({ kind: 'started' }), { stopping: false, limits }).run;
+    expect(started.turnStats?.[0].quota).toEqual(quota);
+    const next = applyEvent(started, ev({ kind: 'user', line: 'tiếp' }), { stopping: false, limits }).run;
+    expect(next.turnStats?.[1].quota).toEqual(quota);
+    expect(applyEvent(run(), ev({ kind: 'user', line: 'tiếp' }), { stopping: false }).run.turnStats?.[1]).toBeUndefined();
+    const codex = applyEvent(run({ agent: 'codex' }), ev({ agent: 'codex', kind: 'user', line: 'x' }), { stopping: false, limits: { ...limits, agent: 'codex' } }).run;
+    expect(codex.turnStats?.[1]).toBeUndefined();
+  });
+
+  it('moves the running question\'s quota on its own run\'s limits, not after it ended', () => {
+    const w = (u: number) => [{ id: 'five_hour', utilization: u, resetsAt: 1000, status: null }];
+    const r = run({ turnStats: { 0: { quota: { start: 0.4, reset: 1000, carried: 0, last: null } } } });
+    expect(applyLimits(r, w(0.43)).turnStats?.[0].quota?.last).toBe(0.43);
+    expect(applyLimits({ ...r, status: 'idle' }, w(0.43))).toEqual({ ...r, status: 'idle' });
+    expect(applyLimits(run(), w(0.43))).toEqual(run());
   });
 
   it('late_progress_does_not_revive_status', () => {

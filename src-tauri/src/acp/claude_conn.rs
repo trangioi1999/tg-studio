@@ -168,10 +168,11 @@ pub fn preset_session(args: &[String]) -> Option<String> {
     args.windows(2).find(|w| w[0] == "--session-id").map(|w| w[1].clone())
 }
 
-/// Live counts of a turn: input adds up over its messages, output of the message being
-/// written is cumulative (`message_delta`), so earlier messages' output is folded into `done`.
+/// Live counts of a turn: input (cache writes in) and cache reads add up over its messages,
+/// output of the message being written is cumulative (`message_delta`), so earlier messages'
+/// output is folded into `done`.
 #[derive(Default)]
-struct Progress { input: u64, done: u64, current: u64 }
+struct Progress { input: u64, cached: u64, done: u64, current: u64 }
 
 /// `refresh_context` is a no-op when the last request was this recent.
 const CONTEXT_EVERY: Duration = Duration::from_secs(5);
@@ -289,7 +290,8 @@ impl ClaudeConn {
     }
 
     /// `_tg/progress` from the stream events of the main agent: `message_start` carries the
-    /// input of one model call (cache counted in), `message_delta` its output so far.
+    /// input of one model call, `message_delta` its output so far. `inputTokens` follows the
+    /// usage convention (cache writes in, cache reads apart in `cachedInputTokens`).
     fn count_tokens(&self, event: &Value) {
         let report = {
             let mut p = self.progress.lock().unwrap();
@@ -299,7 +301,8 @@ impl ClaudeConn {
                     let n = |k: &str| u[k].as_u64().unwrap_or(0);
                     p.done += p.current;
                     p.current = 0;
-                    p.input += n("input_tokens") + n("cache_creation_input_tokens") + n("cache_read_input_tokens");
+                    p.input += n("input_tokens") + n("cache_creation_input_tokens");
+                    p.cached += n("cache_read_input_tokens");
                 }
                 Some("message_delta") => match event["usage"]["output_tokens"].as_u64() {
                     Some(out) => p.current = out,
@@ -307,7 +310,7 @@ impl ClaudeConn {
                 },
                 _ => return,
             }
-            json!({ "inputTokens": p.input, "outputTokens": p.done + p.current })
+            json!({ "inputTokens": p.input, "cachedInputTokens": p.cached, "outputTokens": p.done + p.current })
         };
         self.handler.on_notification("_tg/progress", report);
     }
@@ -1210,14 +1213,15 @@ mod tests {
     #[tokio::test]
     async fn claude_conn_reports_live_tokens() {
         let (conn, recorder, id) = open(vec![
-            stream(json!({"type":"message_start","message":{"usage":{"input_tokens":100,"cache_read_input_tokens":20}}})),
+            stream(json!({"type":"message_start","message":{"usage":{"input_tokens":100,"cache_creation_input_tokens":7,"cache_read_input_tokens":20}}})),
             stream(json!({"type":"message_delta","usage":{"output_tokens":5}})),
             stream(json!({"type":"message_delta","usage":{"output_tokens":12}})),
             result("success"),
         ]).await;
         conn.prompt_turn(&id, "x").await.unwrap();
         let last = recorder.notes("_tg/progress").pop().unwrap();
-        assert_eq!((last["inputTokens"].as_u64(), last["outputTokens"].as_u64()), (Some(120), Some(12)));
+        // Input as the usage convention has it (cache writes in, cache reads apart).
+        assert_eq!((last["inputTokens"].as_u64(), last["cachedInputTokens"].as_u64(), last["outputTokens"].as_u64()), (Some(107), Some(20), Some(12)));
         conn.close();
     }
 

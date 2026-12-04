@@ -1,6 +1,7 @@
 import { ConsoleLine } from '../../features/chat/conversation/describe-line';
 import { I18nKey, t } from '../../i18n/translate';
 import { Approval, ContextUsage, LiveTokens, Delegation, PermissionRequest, Place, PlanEntry, AgentId, RunStatus, Usage } from '../../core/protocol';
+import { TurnQuota } from './quota';
 
 export type { RunStatus };
 export { lineText, type LineMsg } from '../../features/chat/conversation/describe-line';
@@ -87,7 +88,8 @@ export interface Run {
 }
 
 /** One question's cost: wall time once it ended, tokens from usage (or the last live count). */
-export interface TurnStat { ms?: number; usage?: Usage | null; live?: LiveTokens | null }
+/** One question's numbers; `quota`: what it used of the plan's 5-hour window (Claude). */
+export interface TurnStat { ms?: number; usage?: Usage | null; live?: LiveTokens | null; quota?: TurnQuota | null }
 
 /** Which question of the session is running: the first prompt is 0, each later user message adds one. */
 export function turnIndex(r: Run): number {

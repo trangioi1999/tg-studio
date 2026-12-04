@@ -1,16 +1,33 @@
 import { Component, inject } from '@angular/core';
 import { computed } from '@angular/core';
 import { LiveTokens } from '../../../core/protocol';
-import { turnStart, Run } from '../../../services/runs/run';
+import { turnIndex, turnStart, Run } from '../../../services/runs/run';
+import { TurnQuota, quotaPercent } from '../../../services/runs/quota';
 import { fmtDuration, fmtTokens } from '../../../shared/utils/format';
 import { segmentsOf } from '../conversation/timeline';
 import { ChatState } from '../chat.state';
 import { t } from '../../../i18n/translate';
 
-/** `~` marks a count the core estimated from the text; the input side is unknown for ACP agents. */
-export function liveTokens(n: LiveTokens): string {
+/** "↑ new · ↓ out · total token": `~` marks a count the core estimated from the text; the input
+ * side is unknown for ACP agents. The total adds the cache reads (Claude). */
+export function liveTokens(n: LiveTokens, quota?: TurnQuota | null): string {
   const mark = n.estimated ? '~' : '';
-  return `${n.inputTokens === null ? '' : `↑ ${mark}${fmtTokens(n.inputTokens)} · `}↓ ${mark}${fmtTokens(n.outputTokens)} token`;
+  const tokens = n.inputTokens === null
+    ? `↓ ${mark}${fmtTokens(n.outputTokens)} token`
+    : tokenLine(n.inputTokens, n.cachedInputTokens ?? 0, n.outputTokens, mark);
+  const pct = quotaText(quota);
+  return pct ? `${tokens} · ${pct}` : tokens;
+}
+
+/** "↑ 165k · ↓ 41k · 8.3M token": new input (cache writes in), output, then everything with cache reads. */
+export function tokenLine(input: number, cached: number, output: number, mark = ''): string {
+  return `↑ ${mark}${fmtTokens(input)} · ↓ ${mark}${fmtTokens(output)} · ${mark}${fmtTokens(input + cached + output)} token`;
+}
+
+/** "3%" of the plan a question used; "<1%" below one percent; null without a reading. */
+export function quotaText(quota: TurnQuota | null | undefined): string | null {
+  const pct = quotaPercent(quota);
+  return pct === null ? null : pct < 1 ? '<1%' : `${pct}%`;
 }
 
 /** What the selected run is doing right now, as the strip on top of the composer block. */
@@ -22,7 +39,7 @@ export function liveTokens(n: LiveTokens): string {
   <div class="cx-tray mono" role="status">
     <span class="cx-mark" aria-hidden="true">✻</span>
     <span class="ellipsis step" [title]="l.step">{{ l.step }}</span>
-    <span class="dim clock">{{ duration(l.run) }}@if (l.run.live; as lt) { · {{ tokens(lt) }} }</span>
+    <span class="dim clock" [title]="t('conversation.turnQuotaTitle')">{{ duration(l.run) }}@if (l.run.live; as lt) { · {{ tokens(l.run, lt) }} }</span>
     <span class="grow"></span>
     <kbd class="cx-key esc" [title]="t('chat.dock.escTip')">esc</kbd>
   </div>
@@ -44,8 +61,8 @@ export class LiveStatus {
     return { run: r, step };
   });
 
-  protected tokens(n: LiveTokens): string {
-    return liveTokens(n);
+  protected tokens(r: Run, n: LiveTokens): string {
+    return liveTokens(n, r.turnStats?.[turnIndex(r)]?.quota);
   }
 
   protected duration(r: Run): string {

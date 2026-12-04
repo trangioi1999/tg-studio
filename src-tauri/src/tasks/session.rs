@@ -479,7 +479,9 @@ impl ClientHandler for TaskSession {
         if method.trim_start_matches('_') == "kiro.dev/metadata" { self.kiro_metering(&params); self.flush_events(); return; }
         if method == "_tg/progress" || method == "tg/progress" {
             self.real_progress.store(true,Ordering::SeqCst);
-            self.queue_data("progress", json!({"inputTokens": params["inputTokens"], "outputTokens": params["outputTokens"], "estimated": false}));
+            let mut data = json!({"inputTokens": params["inputTokens"], "outputTokens": params["outputTokens"], "estimated": false});
+            if params["cachedInputTokens"].is_u64() { data["cachedInputTokens"] = params["cachedInputTokens"].clone(); }
+            self.queue_data("progress", data);
             self.flush_events();
             return;
         }

@@ -34,11 +34,18 @@ describe('Dòng công cụ CLI', () => {
       .toEqual(['run', 'read', 'edit', 'search', 'web', 'agent', 'other']);
   });
 
-  it('dòng dưới câu trả lời: thời gian, token vào gồm cache, token ra', () => {
+  it('dòng dưới câu trả lời: thời gian, token mới, token ra, tổng, % hạn mức, không có $', () => {
     const r = base();
-    const usage = { inputTokens: 1200, cachedInputTokens: 358000, outputTokens: 3200, costUsd: 0.42, source: 'reported' as const, cumulative: true };
-    expect(answerStat(r, { ms: 52000, usage })).toMatchObject({ time: '52s', tokens: '↑ 359k · ↓ 3.2k token', cost: '$0.42' });
+    const usage = { inputTokens: 165000, cachedInputTokens: 8100000, outputTokens: 41200, costUsd: 0.42, source: 'reported' as const, cumulative: true };
+    const quota = (last: number | null) => ({ start: 0.41, reset: 1000, carried: 0, last });
+    const stat = answerStat(r, { ms: 52000, usage, quota: quota(0.44) });
+    expect(stat).toMatchObject({ time: '52s', tokens: '↑ 165k · ↓ 41.2k · 8.3M token', quota: '3%' });
+    expect(stat).not.toHaveProperty('cost');
+    expect(answerStat(r, { usage, quota: quota(0.41) })?.quota).toBe('<1%');
+    expect(answerStat(r, { usage, quota: quota(null) })?.quota).toBeNull();
+    expect(answerStat(r, { usage })?.quota).toBeNull();
     expect(answerStat(r, { ms: 3000, live: { inputTokens: null, outputTokens: 40, estimated: true } })?.tokens).toBe('↓ ~40 token');
+    expect(answerStat(r, { ms: 3000, live: { inputTokens: 1200, cachedInputTokens: 2000, outputTokens: 40, estimated: false } })?.tokens).toBe('↑ 1.2k · ↓ 40 · 3.2k token');
     expect(answerStat(r, undefined)).toBeNull();
   });
 

@@ -139,7 +139,8 @@ export interface BridgeNote {
 }
 
 /** Tokens of the turn in progress (`progress` event). Keep in sync with the core. */
-export interface LiveTokens { inputTokens: number | null; outputTokens: number; estimated: boolean }
+/** `inputTokens` leaves out cache reads (`cachedInputTokens`, from Claude only). */
+export interface LiveTokens { inputTokens: number | null; cachedInputTokens?: number | null; outputTokens: number; estimated: boolean }
 
 export interface ContextCategory { id?: string; name: string; tokens: number; kind?: 'used' | 'free' | 'buffer' | 'deferred' }
 

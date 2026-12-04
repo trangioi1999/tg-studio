@@ -8,7 +8,7 @@ import { errorCode, errorText } from '../../shared/utils/errors';
 import { AgentActivity, AgentUsage, GroupChoice, Handoff, LineMsg, Run } from './run';
 import { msgLine } from '../../features/chat/conversation/describe-line';
 import { t } from '../../i18n/translate';
-import { RunEffect, applyEvent, dataOf, reattach, restoreRun } from './run-events';
+import { RunEffect, applyEvent, applyLimits, dataOf, reattach, restoreRun } from './run-events';
 
 const CLAUDE_LIMITS_EVERY = 5 * 60_000;
 
@@ -411,7 +411,9 @@ export class RunsService {
     if (e.kind === 'limits') {
       const windows = dataOf(e)['windows'];
       if (Array.isArray(windows)) {
-        this.limits.update((l) => ({ ...l, [e.agent]: { agent: e.agent, windows: windows as unknown as AccountLimits['windows'], at: e.atMs } }));
+        const list = windows as unknown as AccountLimits['windows'];
+        this.limits.update((l) => ({ ...l, [e.agent]: { agent: e.agent, windows: list, at: e.atMs } }));
+        this.runs.update((all) => all.map((r) => (r.id === e.runId ? applyLimits(r, list) : r)));
       }
       return;
     }
@@ -423,7 +425,7 @@ export class RunsService {
     }
     // A started child names its parent; stopping is known only here.
     const parentId = e.kind === 'started' ? dataOf(e)['parent'] : undefined;
-    const ctx = { parent: typeof parentId === 'string' ? this.runs().find((r) => r.id === parentId) : undefined, stopping: this.stopping.has(e.runId) };
+    const ctx = { parent: typeof parentId === 'string' ? this.runs().find((r) => r.id === parentId) : undefined, stopping: this.stopping.has(e.runId), limits: this.limits()[e.agent] };
     let effects: RunEffect[] = [];
     this.upsert(e.runId, e.agent, (run) => {
       const applied = applyEvent(run, e, ctx);

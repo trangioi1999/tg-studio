@@ -1639,7 +1639,7 @@ fn claude_context_maps_to_event() {
         "memoryFiles": [{"path": "CLAUDE.md", "tokens": 700}],
         "mcpTools": [{"name": "mcp__a__x", "serverName": "a", "tokens": 10}, {"name": "mcp__a__y", "serverName": "a", "tokens": 5}],
     }));
-    session.on_notification("_tg/progress", json!({"inputTokens": 120, "outputTokens": 12}));
+    session.on_notification("_tg/progress", json!({"inputTokens": 120, "cachedInputTokens": 30, "outputTokens": 12}));
     let events = sink.0.lock().unwrap().clone();
     let data = events.iter().find(|e| e.kind == "context").unwrap().data.clone().unwrap();
     assert_eq!((data["used"].as_u64(), data["size"].as_u64(), data["percent"].as_f64()), (Some(184000), Some(1000000), Some(18.4)));
@@ -1648,7 +1648,7 @@ fn claude_context_maps_to_event() {
     assert_eq!(data["memoryFiles"][0]["path"], "CLAUDE.md");
     assert_eq!(data["mcpTools"], json!([{"server": "a", "count": 2, "tokens": 15}]));
     let progress = events.iter().find(|e| e.kind == "progress").unwrap().data.clone().unwrap();
-    assert_eq!(progress, json!({"inputTokens": 120, "outputTokens": 12, "estimated": false}));
+    assert_eq!(progress, json!({"inputTokens": 120, "cachedInputTokens": 30, "outputTokens": 12, "estimated": false}));
 }
 
 #[tokio::test]
