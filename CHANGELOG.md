@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [1.0.0] - 2026-12-04
+
 ### Thêm
 - Làm việc trong thư mục không có Git, như Claude Code CLI: agent sửa thẳng trong thư mục, tab Thay đổi vẫn xem và hoàn tác được (app giữ một bản theo dõi ẩn trong dữ liệu của app, không tạo `.git`). Không có bản nháp, chạy song song hay commit ở thư mục này.
 - Tab Thay đổi: ô nội dung commit nằm trên cùng, nút **Viết bằng agent** viết nội dung commit từ diff các tệp đã chọn (chỉ đọc, không tự commit).
