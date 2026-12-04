@@ -4,6 +4,15 @@
 
 ## [Chưa phát hành]
 
+## [1.0.2] - 2026-12-04
+
+### Sửa
+- Viết commit bằng Kiro/Gemini không còn lỗi RPC -32603; lỗi kèm log của adapter.
+- Mở cuộc trò chuyện cũ thì thấy ngay tin mới nhất, không nhảy lên đầu.
+- Thẻ "phiên đã kết thúc" chỉ hỏi với cuộc trò chuyện dài; cuộc ngắn tự nối lại.
+- Bảng agent: cột Xong và Lỗi gọn lại, có nút Xem thêm.
+- Trang tải: bộ cài nén .7z, ảnh giao diện mới.
+
 ## [1.0.1] - 2026-12-04
 
 ### Thêm
