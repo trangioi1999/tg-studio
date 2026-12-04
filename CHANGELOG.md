@@ -4,6 +4,15 @@
 
 ## [Chưa phát hành]
 
+## [1.0.1] - 2026-12-04
+
+### Thêm
+- Mỗi agent một đường mạng: ở Cài đặt › Mạng và bảng Tài khoản và mạng, chọn riêng cho Claude, Codex, Gemini, Kiro: kết nối thẳng, một proxy đã lưu, hoặc gateway (riêng Claude).
+- Viết commit message bằng agent của cuộc trò chuyện (Gemini, Kiro viết qua phiên mọi quyền tool bị từ chối); menu nhỏ cạnh nút để đổi agent viết.
+
+### Sửa
+- Tab Thay đổi: thẻ chọn và ô commit luôn ghim trên cùng, tệp nhóm theo loại (sửa, thêm, xoá, đổi tên) và thu gọn được; số tệp ở view Code tính cả thay đổi của bạn; trang không còn cuộn lệch.
+
 ## [1.0.0] - 2026-12-04
 
 ### Thêm
