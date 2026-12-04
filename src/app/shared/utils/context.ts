@@ -35,4 +35,4 @@ export function categoryName(c: ContextCategory): string {
 }
 
 /** Bar colours for the used categories, in order; the buffer and free space have their own. */
-export const CATEGORY_COLORS = ['#6e9bf5', '#ff8a3d', '#3fbfa0', '#e8b672', '#b48cf0', '#9a9aa5', '#7c7c87', '#d98bb4'];
+export const CATEGORY_COLORS = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => `var(--ctx-${n})`);

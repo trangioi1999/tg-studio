@@ -148,6 +148,13 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Biểu đồ cột chồng theo ngày, màu `chart` của agent, khe 2 px, bo đỉnh 4 px, lưới đô la có nhãn; hôm nay có viền và nhãn số. Hover hiện tooltip. Chú giải kèm tổng.
 - "Theo agent": thanh xếp hạng. Hạn mức gói theo tài khoản (ngưỡng mục 2.5). Bảng "Cuộc trò chuyện tốn nhất": logo, In / Out / Cache, thanh chi phí.
 
+### 6.3 Bảng context (vòng % cạnh ô chat)
+
+- Bố cục theo bảng context của Claude Code, không theo board `ContextPerf`: đầu bảng là logo + tên agent + model. Tiếp theo là **Môi trường** (tài khoản kèm nút mở Cài đặt › Tài khoản, dự án, nhánh), rồi **Context** (`N% đã dùng`, `dùng / sức chứa` mono), thanh chồng cao 8 px với khe 2 px.
+- Thứ tự dòng: nhóm đang dùng, **Từ lần cập nhật trước** (`--ctx-since`, cắt ra từ Tin nhắn nên không đếm hai lần), vùng đệm tự thu gọn (sọc), còn trống, tool deferred (cột % là "—", không vào thanh). Tên nhóm có danh sách (tool MCP, tệp ghi nhớ) gạch chân chấm, bấm vào mở mục gập tương ứng. Cuối là **Đã thu gọn …**, hạn mức và nút /compact.
+- Agent nào báo gì thì hiện nấy: Claude đủ nhóm; agent chỉ báo tổng (Codex, Gemini) có một dòng "Đang dùng" + "Còn trống"; Kiro chỉ có phần trăm và câu ghi chú. "Đã thu gọn" là suy ra ở UI (mức dùng tụt dưới 60 % lần đo trước), không phải tín hiệu từ CLI.
+- Màu nhóm là token `--ctx-1`…`--ctx-8` và `--ctx-since` (giống nhau ở hai theme).
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

@@ -19,4 +19,7 @@ export const common: Record<keyof typeof vi, string> = {
   'common.files': '{n, plural, one {# file} other {# files}}',
   'common.adapterLog': 'Adapter log:',
   'common.claudeExeHint': 'The Claude adapter cannot find claude.exe. Install Claude Code (https://claude.ai/install.ps1 or npm i -g @anthropic-ai/claude-code), run `claude` once to sign in, then reopen TG Studio.',
+  'common.justNow': 'just now',
+  'common.minAgo': '{n} min ago',
+  'common.hAgo': '{n} h ago',
 };

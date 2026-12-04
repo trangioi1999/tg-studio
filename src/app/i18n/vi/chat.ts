@@ -141,7 +141,13 @@ export const chat = {
 
   // Context panel
   'chat.ctx.of': 'Context của {agent}',
-  'chat.ctx.used': 'đã dùng',
+  'chat.ctx.env': 'Môi trường',
+  'chat.ctx.accounts': 'Tài khoản',
+  'chat.ctx.title': 'Context',
+  'chat.ctx.usedPct': 'Đã dùng {n}%',
+  'chat.ctx.inUse': 'Đang dùng',
+  'chat.ctx.since': 'Từ lần cập nhật trước',
+  'chat.ctx.compacted': 'Đã thu gọn {ago}',
   'chat.ctx.memory': 'Tệp ghi nhớ',
   'chat.ctx.mcpTools': 'Tool MCP',
   'chat.ctx.tools': '{n} tool',

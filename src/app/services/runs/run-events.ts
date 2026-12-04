@@ -98,7 +98,14 @@ function reduce(run: Run, e: AgentEvent, ctx: { parent?: Run; stopping: boolean 
       const d = dataOf(e);
       if (typeof d['source'] !== 'string') return run;
       const num = (v: unknown) => (typeof v === 'number' && Number.isFinite(v) ? v : null);
-      return { ...run, context: { ...d, used: num(d['used']), size: num(d['size']), percent: num(d['percent']) } as unknown as ContextUsage };
+      const used = num(d['used']);
+      const prev = run.context;
+      const before = prev?.used ?? null;
+      // A reading well below the last one means the agent compacted (by /compact or by itself).
+      const compacted = used !== null && before !== null && used < before * 0.6;
+      const since = used !== null && before !== null && used > before ? used - before : 0;
+      return { ...run, context: { ...d, used, size: num(d['size']), percent: num(d['percent']), since, at: e.atMs,
+        compactedAt: compacted ? e.atMs : prev?.compactedAt } as unknown as ContextUsage };
     }
     case 'limits':
       return run; // handled above: limits belong to the account, not the run

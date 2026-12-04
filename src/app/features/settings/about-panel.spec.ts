@@ -1,5 +1,5 @@
 import { setLang } from '../../i18n/translate';
-import { agoText } from './about-panel';
+import { agoText } from '../../shared/utils/format';
 
 describe('About panel', () => {
   afterEach(() => setLang('vi'));

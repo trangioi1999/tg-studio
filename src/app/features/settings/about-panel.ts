@@ -7,20 +7,13 @@ import { VersionService } from '../../services/app/version.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { errorText } from '../../shared/utils/errors';
-import { fmtBytes, fmtCpu, fmtDate } from '../../shared/utils/format';
+import { agoText, fmtBytes, fmtCpu, fmtDate } from '../../shared/utils/format';
 
 const REPO = 'https://github.com/trangioi1999/tg-studio';
 const VISIBLE_MS = 5_000;
 const HIDDEN_MS = 15_000;
 
 /** "3 h ago" for the last update check. */
-export function agoText(ms: number, now = Date.now()): string {
-  const min = Math.max(0, Math.round((now - ms) / 60_000));
-  if (min < 1) return t('about.justNow');
-  if (min < 60) return t('about.minAgo', { n: min });
-  return t('about.hAgo', { n: Math.round(min / 60) });
-}
-
 /** Cài đặt › Giới thiệu (board `SettingsAbout`): version and updates, links, resources per run. */
 @Component({
   selector: 'tg-about-panel',

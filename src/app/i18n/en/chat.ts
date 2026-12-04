@@ -142,7 +142,13 @@ export const chat: Record<keyof typeof vi, string> = {
 
   // Context panel
   'chat.ctx.of': '{agent} context',
-  'chat.ctx.used': 'used',
+  'chat.ctx.env': 'Environment',
+  'chat.ctx.accounts': 'Accounts',
+  'chat.ctx.title': 'Context',
+  'chat.ctx.usedPct': '{n}% used',
+  'chat.ctx.inUse': 'In use',
+  'chat.ctx.since': 'Since last update',
+  'chat.ctx.compacted': 'Compacted {ago}',
   'chat.ctx.memory': 'Memory files',
   'chat.ctx.mcpTools': 'MCP tools',
   'chat.ctx.tools': '{n, plural, one {# tool} other {# tools}}',

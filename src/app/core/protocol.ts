@@ -150,6 +150,8 @@ export interface ContextUsage {
   mcpTools?: { server: string; count: number; tokens: number }[];
   /** Token count at which Claude compacts by itself (not a percent); the UI divides by `size`. */
   autoCompactAt?: number; source: 'claude' | 'acp' | 'kiro';
+  /** UI only, set by `applyEvent`: tokens added since the previous reading, when it was taken, and the last time the window shrank (compaction). */
+  since?: number; at?: number; compactedAt?: number;
 }
 
 export interface AgentEvent {

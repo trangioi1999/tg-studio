@@ -1,4 +1,4 @@
-import { locale } from '../../i18n/translate';
+import { locale, t } from '../../i18n/translate';
 
 // Usage redraws call these many times per frame, so each locale + options pair builds its formatter once.
 const numberFormats = new Map<string, Intl.NumberFormat>();
@@ -58,4 +58,12 @@ export function fmtBytes(n: number): string {
 export function fmtCpu(pct: number): string {
   if (pct < 0.05) return '0%';
   return pct < 10 ? `${pct.toFixed(1).replace(/\.0$/, '')}%` : `${Math.round(pct)}%`;
+}
+
+/** "vừa xong", "5 phút trước", "3 giờ trước". */
+export function agoText(ms: number, now = Date.now()): string {
+  const min = Math.max(0, Math.round((now - ms) / 60_000));
+  if (min < 1) return t('common.justNow');
+  if (min < 60) return t('common.minAgo', { n: min });
+  return t('common.hAgo', { n: Math.round(min / 60) });
 }

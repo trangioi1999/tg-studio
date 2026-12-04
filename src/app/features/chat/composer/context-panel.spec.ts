@@ -7,7 +7,7 @@ import { RunsService } from '../../../services/runs/runs.service';
 import { AgentsService } from '../../../services/agents/agents.service';
 import { WorkspaceService } from '../../../services/workspace.service';
 import { AgentPanel } from '../agent-panel';
-import { resetText } from './context-panel';
+import { contextRows, resetText } from './context-panel';
 import { setLang } from '../../../i18n/translate';
 
 const NOW = new Date(2026, 10, 30, 10, 0).getTime();
@@ -84,5 +84,40 @@ describe('resetText', () => {
   });
   it('says when the window already reset', () => {
     expect(resetText(NOW - 1, NOW)).toBe('Đã đặt lại, chờ số mới');
+  });
+});
+
+describe('contextRows', () => {
+  const claude: ContextUsage = {
+    used: 40_000, size: 200_000, percent: 20, source: 'claude', since: 3_000,
+    categories: [
+      { id: 'messages', name: 'Messages', tokens: 20_000, kind: 'used' },
+      { id: 'mcp_tools', name: 'MCP tools', tokens: 2_000, kind: 'used' },
+      { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 1_300, kind: 'deferred' },
+      { id: 'free_space', name: 'Free space', tokens: 140_000, kind: 'free' },
+      { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: 20_000, kind: 'buffer' },
+    ],
+    mcpTools: [{ server: 'tg-bridge', count: 3, tokens: 2_000 }],
+  };
+
+  it('keeps Claude Code\'s order and carves "since last update" out of the messages', () => {
+    const rows = contextRows(claude);
+    expect(rows.map((r) => r.kind)).toEqual(['used', 'used', 'since', 'buffer', 'free', 'deferred']);
+    expect(rows[0].tokens).toBe(17_000);
+    expect(rows[2].tokens).toBe(3_000);
+    expect(rows.reduce((n, r) => n + (r.kind === 'deferred' ? 0 : r.tokens), 0)).toBe(182_000);
+  });
+
+  it('gives deferred tools no share and links rows that have a list', () => {
+    const rows = contextRows(claude);
+    expect(rows.at(-1)!.pct).toBeNull();
+    expect(rows[1].part).toBe('mcp');
+    expect(rows[0].part).toBeNull();
+  });
+
+  it('shows what a total-only agent reports, and nothing for an agent that reports none', () => {
+    const rows = contextRows({ used: 50_000, size: 200_000, percent: 25, source: 'acp', since: 5_000 });
+    expect(rows.map((r) => [r.kind, r.tokens])).toEqual([['used', 45_000], ['since', 5_000], ['free', 150_000]]);
+    expect(contextRows({ used: null, size: null, percent: 7, source: 'kiro' })).toEqual([]);
   });
 });

@@ -51,6 +51,17 @@ describe('applyEvent', () => {
     expect(applyEvent(run(), ev({ kind: 'context', data }), { stopping: false }).run.context?.percent).toBe(18.4);
   });
 
+  it('context_event_counts_growth_and_notices_compaction', () => {
+    const at = (used: number, atMs: number) => ev({ kind: 'context', atMs, data: { used, size: 200000, percent: used / 2000, source: 'claude' } });
+    const first = applyEvent(run(), at(40000, 1), { stopping: false }).run;
+    const grown = applyEvent(first, at(43000, 2), { stopping: false }).run;
+    expect(grown.context?.since).toBe(3000);
+    expect(grown.context?.compactedAt).toBeUndefined();
+    const compacted = applyEvent(grown, at(12000, 3), { stopping: false }).run;
+    expect([compacted.context?.since, compacted.context?.compactedAt]).toEqual([0, 3]);
+    expect(applyEvent(compacted, at(14000, 4), { stopping: false }).run.context?.compactedAt).toBe(3);
+  });
+
   it('keeps the credits Kiro reported next to its usage', () => {
     const usage = { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costUsd: 0.04, source: 'reported' as const, cumulative: true };
     const first = applyEvent(run({ agent: 'kiro' }), ev({ agent: 'kiro', kind: 'usage', usage, data: { credits: 1, turnCredits: 0.32 } }), { stopping: false }).run;

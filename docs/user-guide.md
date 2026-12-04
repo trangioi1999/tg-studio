@@ -66,7 +66,7 @@ Dưới ô chat có hai nút:
 
 **Đổi chế độ giữa phiên:** chọn Chỉ hỏi / Hỏi trước / Tự làm ở chip quyền; lựa chọn được áp khi gửi tin tiếp. Phiên đang mở và hỗ trợ đổi quyền sẽ tiếp tục trên cùng phiên, kể cả Claude chuyển từ Chỉ hỏi sang sửa code. Nếu phiên Chỉ hỏi nằm trong bản nháp tạm hoặc không thể đổi tại chỗ, app mở phiên mới trong cùng cuộc trò chuyện, kèm tóm tắt và ghi chú. Đổi agent cũng giữ cuộc trò chuyện và chuyển tóm tắt cho agent mới.
 
-**Bảng context (ngữ cảnh):** bấm chip phần trăm cạnh ô chat để xem mức đã dùng và sức chứa. Khi CLI cung cấp, bảng có phân bổ token, tệp ghi nhớ, công cụ MCP và ngưỡng tự thu gọn. Agent chỉ báo tổng hoặc phần trăm thì bảng chỉ hiện số liệu đó; không có dữ liệu thì chip không hiện. Khi phiên hỗ trợ và đang rảnh, dùng **Thu gọn ngay (/compact)**. Mở bảng sẽ yêu cầu cập nhật số liệu.
+**Bảng context (ngữ cảnh):** bấm chip phần trăm cạnh ô chat để xem mức đã dùng và sức chứa. Đầu bảng là **Môi trường**: tài khoản đang chạy (nút bánh răng mở Cài đặt › Tài khoản), dự án và nhánh. Khi CLI cung cấp (hiện là Claude), bảng có phân bổ token theo nhóm, phần **Từ lần cập nhật trước** (token lượt vừa rồi thêm vào), các tool **deferred** (chỉ liệt kê, chưa nạp nên không tính phần trăm), danh sách tệp ghi nhớ và tool MCP (bấm tên nhóm để mở) và ngưỡng tự thu gọn. Khi mức dùng tụt mạnh so với lần đo trước, bảng ghi **Đã thu gọn …**. Agent chỉ báo tổng hoặc phần trăm thì bảng chỉ hiện số liệu đó; không có dữ liệu thì chip không hiện. Khi phiên hỗ trợ và đang rảnh, dùng **Thu gọn ngay (/compact)**. Mở bảng sẽ yêu cầu cập nhật số liệu.
 
 ![Danh sách skill khi gõ /](images/skills.png)
 

@@ -821,19 +821,29 @@ export class MockBackend extends AgentBackend {
     if (run) this.emit(this.contextEvent(runId, run.agent));
   }
 
+  private readonly contextReads = new Map<string, number>();
+
+  /** Each reading of a run adds a little (one turn's worth), so "since last update" has something to show. */
   private contextEvent(runId: string, agent: AgentId): AgentEvent {
-    const used = 36_800;
-    const base = { used, size: 200_000, percent: 18.4, source: agent === 'claude' ? 'claude' : 'acp' };
+    const n = this.contextReads.get(runId) ?? 0;
+    this.contextReads.set(runId, n + 1);
+    const grown = n * 3_100;
+    const used = 36_800 + grown;
+    const base = { used, size: 200_000, percent: Math.round((used / 200_000) * 1000) / 10, source: agent === 'claude' ? 'claude' : 'acp' };
     const data = agent !== 'claude' ? base : {
       ...base,
       categories: [
-        { id: 'messages', name: 'Messages', tokens: 18_200, kind: 'used' },
-        { id: 'system_prompt', name: 'System prompt', tokens: 6_300, kind: 'used' },
-        { id: 'system_tools', name: 'System tools', tokens: 8_900, kind: 'used' },
+        { id: 'messages', name: 'Messages', tokens: 15_100 + grown, kind: 'used' },
         { id: 'mcp_tools', name: 'MCP tools', tokens: 2_100, kind: 'used' },
         { id: 'memory_files', name: 'Memory files', tokens: 1_300, kind: 'used' },
+        { id: 'system_tools', name: 'System tools', tokens: 8_900, kind: 'used' },
+        { id: 'skills', name: 'Skills', tokens: 2_400, kind: 'used' },
+        { id: 'system_prompt', name: 'System prompt', tokens: 6_300, kind: 'used' },
+        { id: 'mcp_instructions', name: 'MCP server instructions', tokens: 700, kind: 'used' },
         { id: 'autocompact_buffer', name: 'Autocompact buffer', tokens: 20_000, kind: 'buffer' },
-        { id: 'free_space', name: 'Free space', tokens: 143_200, kind: 'free' },
+        { id: 'free_space', name: 'Free space', tokens: 200_000 - used - 20_000, kind: 'free' },
+        { id: 'system_tools_deferred', name: 'System tools (deferred)', tokens: 25_000, kind: 'deferred' },
+        { id: 'mcp_tools_deferred', name: 'MCP tools (deferred)', tokens: 1_300, kind: 'deferred' },
       ],
       memoryFiles: [{ path: 'CLAUDE.md', tokens: 900 }, { path: '~/.claude/CLAUDE.md', tokens: 400 }],
       mcpTools: [{ server: 'tg-bridge', count: 3, tokens: 2_100 }],

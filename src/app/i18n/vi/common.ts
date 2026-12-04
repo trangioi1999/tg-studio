@@ -18,4 +18,7 @@ export const common = {
   'common.files': '{n, plural, other {# tệp}}',
   'common.adapterLog': 'Log của adapter:',
   'common.claudeExeHint': 'Adapter Claude không tìm thấy claude.exe. Cài Claude Code (https://claude.ai/install.ps1 hoặc npm i -g @anthropic-ai/claude-code), chạy `claude` một lần để đăng nhập, rồi mở lại TG Studio.',
+  'common.justNow': 'vừa xong',
+  'common.minAgo': '{n} phút trước',
+  'common.hAgo': '{n} giờ trước',
 } as const;
