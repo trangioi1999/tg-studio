@@ -15,10 +15,10 @@ Quy tắc đầy đủ: `docs/06-design-system.md`. Board tham chiếu: `docs/de
 
 ## Luật không được phá
 
-- **Màu:** chỉ dùng biến CSS. Mọi giá trị màu nằm ở `src/theme/_palette.scss` (một map cho sáng, một cho tối, một cho terminal); không viết hex ở `src/styles.scss` hay component. Token dẫn xuất (`-bg`, `-line`, `-tint`) do `src/theme/_build.scss` sinh, đừng khai báo tay. Màu rực chỉ cho trạng thái (`--run`, `--wait`, `--done`, `--fail`) và agent. Accent hổ phách cho nút chính, focus, chọn; không dùng để báo trạng thái.
+- **Màu:** chỉ dùng biến CSS. Mọi giá trị màu nằm ở `src/theme/_palette.scss` (một map cho sáng, một cho tối, terminal một map cho mỗi theme); không viết hex ở `src/styles.scss` hay component. Token dẫn xuất (`-bg`, `-line`, `-tint`) do `src/theme/_build.scss` sinh, đừng khai báo tay. Màu rực chỉ cho trạng thái (`--run`, `--wait`, `--done`, `--fail`) và agent. Accent hổ phách cho nút chính, focus, chọn; không dùng để báo trạng thái.
 - **Trạng thái** luôn có chữ hoặc biểu tượng kèm màu.
 - **Agent** nhận diện bằng logo (`tg-agent-avatar`). Biểu đồ dùng `AGENT_META[a].chart`: Claude `#D97757`, Codex `#1F9E89`, Gemini `#4B7BEC`, Kiro `#B75CC2`. Màu mới phải qua bộ kiểm của skill `dataviz`.
-- **Hai theme:** mọi thay đổi phải đúng ở cả `bisque` (sáng, mặc định) và `kiln` (tối). Terminal luôn tối.
+- **Hai theme:** mọi thay đổi phải đúng ở cả `bisque` (sáng, mặc định) và `kiln` (tối). Terminal, log và editor theo theme (`docs/06` §6.1).
 - **Chữ:** Figtree cho UI, JetBrains Mono cho code và số (`tabular-nums`). Font đóng gói cục bộ; không tải từ mạng (CSP).
 - **Khoảng cách** theo lưới 4 px; bo góc 6/8/10/14/18; vùng bấm ≥ 32 px; icon 16 px nét 1.7.
 - **Chuyển động:** dùng `--t-instant/quick/base/slow` và `--ease-standard/decel/accel/spring`. Chỉ animate `transform`/`opacity`. Luôn dừng được bởi `prefers-reduced-motion` và `[data-motion]`.

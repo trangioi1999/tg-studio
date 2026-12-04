@@ -346,6 +346,9 @@ export class RunsService {
   commitFiles(runId: string, paths: string[], message: string): Promise<string> {
     return this.backend.commitFiles(runId, paths, message);
   }
+  suggestCommitMessage(runId: string, paths: string[], agent: AgentId): Promise<string> {
+    return this.backend.suggestCommitMessage(runId, paths, agent);
+  }
 
   async discardWorktree(runId: string): Promise<void> {
     await this.backend.discardWorktree(runId);

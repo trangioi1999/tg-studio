@@ -9,9 +9,8 @@
 @forward 'tokens';
 @forward 'motion';
 
-[data-theme='bisque'] { @include build.emit(palette.$light); }
-[data-theme='kiln'] { @include build.emit(palette.$dark); }
-:root { @include build.emit-flat(palette.$terminal); }
+[data-theme='bisque'] { @include build.emit(palette.$light); @include build.emit-flat(palette.$terminal-light); }
+[data-theme='kiln'] { @include build.emit(palette.$dark); @include build.emit-flat(palette.$terminal-dark); }
 // Theme pickers draw both themes whatever is active (Cài đặt › Agent, board Settings).
 :root {
   --preview-light-bg: #{map.get(palette.$light, bg)};
@@ -32,10 +31,9 @@
 [data-accent='tide'] { --accent: var(--accent-tide); }
 [data-accent='plum'] { --accent: var(--accent-plum); }
 
-// The bottom terminal/log drawer is dark in both themes (docs/06 §6.1): the dark palette,
-// with the terminal's own surfaces. xterm reads its colours from this scope too.
+// The bottom terminal/log drawer follows the theme (docs/06 §6.1): the theme's palette with
+// the terminal's own surfaces. xterm reads its colours from this scope too.
 .tg-terminal-scope {
-  @include build.emit(palette.$dark);
   --bg: var(--t-bg);
   --panel: var(--t-bar);
   --raised: var(--t-bar);

@@ -487,6 +487,14 @@ export class MockBackend extends AgentBackend {
     return 'abc1234def5678';
   }
 
+  async suggestCommitMessage(runId: string, paths: string[], _agent: AgentId, _account: string | null = null): Promise<string> {
+    if (!paths.length) throw appError('workspace.noFilesToCommit', 'Chưa chọn tệp nào để commit.');
+    this.task(runId);
+    await new Promise((r) => setTimeout(r, 600));
+    const names = paths.map((p) => p.slice(p.lastIndexOf('/') + 1)).join(', ');
+    return `feat(ui): update ${names}\n\n- ${paths.length} file(s) changed by the agent`;
+  }
+
   async discardWorktree(runId: string): Promise<void> {
     this.task(runId);
     await this.stop(runId);

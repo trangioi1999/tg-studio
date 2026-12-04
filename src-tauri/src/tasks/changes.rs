@@ -58,6 +58,90 @@ pub fn commit_files(store: State<'_, Store>, tasks: State<'_, TaskRuns>, run_id:
         Ok(hash)
     })
 }
+/// A commit message for the chosen files, written by the run's agent (Claude for an agent
+/// without a verified read-only flag), read-only in the user's folder. Nothing is committed.
+#[tauri::command]
+pub async fn suggest_commit_message(app: AppHandle, run_id: String, paths: Vec<String>, agent: AgentKind, account: Option<String>) -> Result<String, AppError> {
+    let (repo, _) = stored_worktree(&app.state::<Store>(), &run_id)?;
+    let (preview, recent) = {
+        let (repo, paths) = (repo.clone(), paths.clone());
+        tauri::async_runtime::spawn_blocking(move || -> Result<_, AppError> { Ok((diff::commit_preview(&repo, &paths, 24_000)?, diff::recent_subjects(&repo, 8))) })
+            .await.map_err(|e| e.to_string())??
+    };
+    let agent = if agent == AgentKind::Codex { AgentKind::Codex } else { AgentKind::Claude };
+    let bin = tauri::async_runtime::spawn_blocking(move || env::which(agent.binary()))
+        .await.map_err(|e| e.to_string())?
+        .ok_or_else(|| app_err!("task.binaryMissing", "Không tìm thấy `{binary}` trong PATH.", binary = agent.binary()))?;
+    let private = app.path().app_data_dir().ok().filter(|d| std::fs::create_dir_all(d).is_ok()).unwrap_or_else(std::env::temp_dir);
+    let launch = crate::accounts::launch::launch(&app.state::<Store>(), agent, account.as_deref(), &private)?;
+    let last = private.join(format!("commit-message-{}.txt", uuid::Uuid::new_v4()));
+    let mut args: Vec<String> = match agent {
+        AgentKind::Codex => ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--output-last-message"].into_iter().map(String::from)
+            .chain([last.to_string_lossy().into_owned(), "-".into()]).collect(),
+        _ => ["-p", "--output-format", "text", "--permission-mode", "plan"].into_iter().map(String::from).collect(),
+    };
+    if let Some(settings) = &launch.settings { args.extend(["--settings".to_string(), settings.path().to_string_lossy().into_owned()]); }
+    let mut command = env::command(&bin);
+    for key in &launch.unset { command.env_remove(key); }
+    command.args(&args).current_dir(&repo).env("PATH", env::login_path())
+        .envs(launch.env.iter().map(|(k, v)| (k, v)))
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    env::isolate(&mut command);
+    let mut child = command.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = bin.display(), detail = e))?;
+    if let Some(mut stdin) = child.stdin.take() {
+        use tokio::io::AsyncWriteExt;
+        let _ = stdin.write_all(commit_prompt(&preview, &recent).as_bytes()).await;
+    }
+    let output = tokio::time::timeout(Duration::from_secs(120), child.wait_with_output()).await
+        .map_err(|_| app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = "quá 2 phút"))?
+        .map_err(|e| app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = e))?;
+    let written = std::fs::read_to_string(&last).ok();
+    let _ = std::fs::remove_file(&last);
+    if !output.status.success() {
+        let err = String::from_utf8_lossy(&output.stderr);
+        let tail: String = err.trim().chars().rev().take(400).collect::<Vec<_>>().into_iter().rev().collect();
+        return Err(app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = tail));
+    }
+    clean_message(&written.unwrap_or_else(|| String::from_utf8_lossy(&output.stdout).into_owned()))
+        .ok_or_else(|| app_err!("task.commitMessageFailed", "Không viết được nội dung commit: {detail}", detail = "agent không trả lời"))
+}
+
+/// The question for the agent; it stays Vietnamese like every prompt the app writes.
+fn commit_prompt(preview: &str, recent: &[String]) -> String {
+    let recent = if recent.is_empty() { "(chưa có)".to_string() } else { recent.join("\n") };
+    // i18n: agent
+    format!("Viết commit message cho các thay đổi dưới đây.\n\
+        - Dòng đầu tối đa 72 ký tự, theo Conventional Commits (feat, fix, docs, refactor, test, chore…, kèm scope nếu rõ).\n\
+        - Nếu cần, thêm một dòng trống rồi vài gạch đầu dòng ngắn: thay đổi gì và vì sao.\n\
+        - Viết cùng ngôn ngữ với các commit gần đây của repo; nếu chưa có commit nào thì viết tiếng Anh.\n\
+        - Chỉ trả về commit message: không giải thích, không bọc trong ```, không dùng công cụ.\n\n\
+        Commit gần đây:\n{recent}\n\nDiff:\n{preview}\n")
+}
+
+/// The message without a code fence or blank edges; None when nothing is left.
+fn clean_message(text: &str) -> Option<String> {
+    let mut lines: Vec<&str> = text.trim().lines().collect();
+    if lines.first().is_some_and(|l| l.trim_start().starts_with("```")) { lines.remove(0); }
+    if lines.last().is_some_and(|l| l.trim() == "```") { lines.pop(); }
+    let message = lines.join("\n").trim().to_string();
+    (!message.is_empty()).then_some(message)
+}
+
+#[cfg(test)]
+mod message_tests {
+    use super::*;
+    #[test] fn clean_message_drops_fences_and_blank_edges() {
+        assert_eq!(clean_message("\n```text\nfeat(ui): add x\n\n- why\n```\n").as_deref(), Some("feat(ui): add x\n\n- why"));
+        assert_eq!(clean_message("fix: y").as_deref(), Some("fix: y"));
+        assert_eq!(clean_message("  \n```\n```"), None);
+    }
+    #[test] fn commit_prompt_has_the_diff_and_the_recent_style() {
+        let p = commit_prompt("+a", &["feat: one".into()]);
+        assert!(p.contains("Conventional Commits") && p.contains("feat: one") && p.ends_with("Diff:\n+a\n"));
+        assert!(commit_prompt("+a", &[]).contains("(chưa có)"));
+    }
+}
+
 #[tauri::command(async)]
 pub fn list_worktree_files(store: State<'_, Store>, run_id: String) -> Result<Vec<String>, AppError> {
     let (_, wt) = stored_worktree(&store, &run_id)?;

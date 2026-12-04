@@ -169,6 +169,7 @@ pub fn run() {
             tasks::changes::own_changes,
             tasks::changes::revert_files,
             tasks::changes::commit_files,
+            tasks::changes::suggest_commit_message,
             tasks::changes::list_worktree_files,
             tasks::changes::read_worktree_file,
             tasks::changes::write_worktree_file,

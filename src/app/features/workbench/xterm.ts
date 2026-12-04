@@ -13,7 +13,7 @@ export async function loadXterm(): Promise<XtermLike> {
   const FitAddon = pick<typeof import('@xterm/addon-fit').FitAddon>(fitAddon, 'FitAddon');
   const css = getComputedStyle(document.documentElement);
   const v = (name: string, fallback: string) => css.getPropertyValue(name).trim() || fallback;
-  // The terminal is dark in both themes (docs/06 §6.1): read colours inside the terminal scope.
+  // The terminal follows the theme (docs/06 §6.1): read colours inside the terminal scope.
   const theme = () => {
     const scope = document.createElement('div');
     scope.className = 'tg-terminal-scope';
@@ -21,15 +21,20 @@ export async function loadXterm(): Promise<XtermLike> {
     document.body.append(scope);
     try { return palette(scope); } finally { scope.remove(); }
   };
-  const palette = (root: HTMLElement) => withThemeColors(root, (read) => ({
-    background: read('--term-bg'), foreground: read('--text'), cursor: read('--accent'),
-    selectionBackground: read('--line-strong'),
-    black: read('--bg'), red: read('--fail'), green: read('--done'), yellow: read('--wait'),
-    blue: read('--run'), magenta: read('--syn-keyword'), cyan: read('--syn-fn'), white: read('--text-2'),
-    brightBlack: read('--muted'), brightRed: read('--fail'), brightGreen: read('--done'),
-    brightYellow: read('--wait'), brightBlue: read('--run'), brightMagenta: read('--syn-keyword'),
-    brightCyan: read('--syn-fn'), brightWhite: read('--text-strong'),
-  }));
+  // On a light background ANSI black is ink and white is grey (as in a light VS Code theme);
+  // on a dark one black is the background and white the brightest ink.
+  const palette = (root: HTMLElement) => {
+    const light = document.documentElement.dataset['theme'] === 'bisque';
+    return withThemeColors(root, (read) => ({
+      background: read('--term-bg'), foreground: read('--text'), cursor: read('--accent'),
+      selectionBackground: read('--line-strong'),
+      black: read(light ? '--text-strong' : '--bg'), red: read('--fail'), green: read('--done'), yellow: read('--wait'),
+      blue: read('--run'), magenta: read('--syn-keyword'), cyan: read('--syn-fn'), white: read(light ? '--muted' : '--text-2'),
+      brightBlack: read(light ? '--text-2' : '--muted'), brightRed: read('--fail'), brightGreen: read('--done'),
+      brightYellow: read('--wait'), brightBlue: read('--run'), brightMagenta: read('--syn-keyword'),
+      brightCyan: read('--syn-fn'), brightWhite: read(light ? '--faint' : '--text-strong'),
+    }));
+  };
   const term = new Terminal({
     fontFamily: v('--mono', 'monospace'),
     fontSize: 12.5,

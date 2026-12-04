@@ -56,6 +56,24 @@ import { t } from '../../i18n/translate';
       @if (committed()) { <p class="ok-text" role="status">{{ t('code.chg.committed', { hash: committed()! }) }}</p> }
       @if (applied().length) { <p class="ok-text" role="status">{{ t('code.chg.applied', { n: applied().length }) }}</p> }
 
+      @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
+        <section class="commit-box" aria-label="Commit">
+          <div class="rv-msg-head">
+            <label class="st-lbl" for="rv-msg">{{ t('code.chg.message') }}</label>
+            <button type="button" class="btn ghost sm rv-gen" [disabled]="busy() || running() || generating() || !commitPaths().length" (click)="generate()" [title]="t('code.chg.generateHint', { agent: writerName() })">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5l-4.7 1.8L12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/><path d="M19 15l.8 2.2L22 18l-2.2.8L19 21l-.8-2.2L16 18l2.2-.8z"/></svg>
+              {{ generating() ? t('code.chg.generating') : t('code.chg.generate') }}
+            </button>
+          </div>
+          <textarea id="rv-msg" class="mono" rows="5" [value]="message()" [disabled]="generating()" (input)="edited.set($any($event.target).value)"></textarea>
+          <span class="rv-hint">{{ t('code.chg.onlyPicked') }}</span>
+          <button class="btn primary rv-commit" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>
+            {{ t('code.chg.commitFiles', { n: commitPaths().length }) }}
+          </button>
+        </section>
+      }
+
       @if (files().length) {
         <section class="chg-group" [attr.aria-label]="t('code.chg.agentChanges')">
           <h3 class="st-lbl chg-group-head">{{ direct() === false ? t('code.chg.inDraft') : t('code.chg.ofAgent') }} · {{ files().length }}</h3>
@@ -109,18 +127,6 @@ import { t } from '../../i18n/translate';
         </tg-empty-state>
       }
       <span class="spacer"></span>
-      @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
-        <section class="commit-box" aria-label="Commit">
-          <label class="st-lbl" for="rv-msg">{{ t('code.chg.message') }}</label>
-          <textarea id="rv-msg" class="mono" rows="5" [value]="message()" (input)="edited.set($any($event.target).value)"></textarea>
-          <span class="rv-hint">{{ t('code.chg.onlyPicked') }}</span>
-          <button class="btn primary rv-commit" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
-            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>
-            {{ t('code.chg.commitFiles', { n: commitPaths().length }) }}
-          </button>
-        </section>
-      }
-
       @if (sync(); as s) {
         <section class="sc-sync" [attr.aria-label]="t('code.chg.syncLabel')">
           <div class="sc-line">
@@ -198,6 +204,10 @@ export class DiffViewer {
   /** The file whose revert waits for a second click: it throws the agent's work on that file away. */
   protected readonly confirmingRevert = signal<string | null>(null);
   protected readonly message = computed(() => this.edited() ?? this.suggestion());
+  protected readonly generating = signal(false);
+  /** Who writes the message: Codex for a Codex run, else Claude (the others have no verified read-only mode). */
+  private readonly writer = computed<AgentId>(() => (this.agent() === 'codex' ? 'codex' : 'claude'));
+  protected readonly writerName = computed(() => AGENT_META[this.writer()].name);
   /** Push and PR always work on the project folder, also for a draft (applied there first). */
   private readonly root = computed(() => this.runs.runs().find((r) => r.id === this.runId())?.project || this.workspace.project()?.root || null);
   protected readonly sync = signal<SyncStatus | null>(null);
@@ -379,6 +389,23 @@ export class DiffViewer {
     if (ok) this.setApplied(id, [...new Set([...this.applied(), ...paths])]);
     await this.load();
     void this.workspace.refresh(id);
+  }
+
+  /** Asks the agent for a message from the chosen files' diff; it replaces what is in the box. */
+  protected async generate(): Promise<void> {
+    const id = this.runId();
+    const paths = this.commitPaths();
+    if (!paths.length) return;
+    this.generating.set(true);
+    this.error.set(null);
+    try {
+      const text = await this.runs.suggestCommitMessage(id, paths, this.writer());
+      if (id === this.runId()) this.edited.set(text);
+    } catch (e) {
+      this.error.set(errorText(e));
+    } finally {
+      this.generating.set(false);
+    }
   }
 
   protected async commit(): Promise<void> {

@@ -42,6 +42,10 @@ class FakeBackend extends MockBackend {
     this.sync = { ...this.sync, ahead: 0, prUrl: 'https://github.com/o/r/pull/7' };
     return this.sync.prUrl!;
   }
+  override async suggestCommitMessage(runId: string, paths: string[], agent: string) {
+    this.calls.push(['suggest', paths, agent]);
+    return 'feat(export): add CSV export';
+  }
   override async openUrl(url: string) { this.calls.push(['open', url]); }
   override async acceptAll() {
     this.calls.push(['apply']);
@@ -134,6 +138,19 @@ describe('DiffViewer (changes as git sees them)', () => {
     expect(backend.calls).toEqual([['commit', ['src/a.ts', 'notes.md'], 'Thêm export CSV']]);
     expect(el.textContent).toContain('Đã commit abcdef0');
     expect([...el.querySelectorAll('.chg-name')].map((n) => n.textContent)).toEqual(['new.ts']);
+  });
+
+  it('puts the commit message first and lets the agent write it from the picked files', async () => {
+    const { backend, el, button, settle } = await setup();
+    const box = el.querySelector('.commit-box')!;
+    expect(box.compareDocumentPosition(el.querySelector('.chg-group')!) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    button('Viết bằng agent').click();
+    await settle();
+    expect(backend.calls).toEqual([['suggest', ['src/a.ts', 'src/new.ts'], 'claude']]);
+    expect(el.querySelector<HTMLTextAreaElement>('#rv-msg')!.value).toBe('feat(export): add CSV export');
+    button('Commit').click();
+    await settle();
+    expect(backend.calls[1]).toEqual(['commit', ['src/a.ts', 'src/new.ts'], 'feat(export): add CSV export']);
   });
 
   it('reverts one file, or all after a confirmation', async () => {

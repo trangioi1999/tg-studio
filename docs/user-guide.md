@@ -104,13 +104,14 @@ Thay đổi của agent là thay đổi git bình thường, không phải duy�
 - Tab **Thay đổi** ghi tổng ("12 tệp · +340 −120"), ô nội dung commit (gợi ý từ yêu cầu của bạn) và hai nhóm tệp:
   - **Của agent**: tệp agent sửa trong cuộc trò chuyện, mặc định được chọn để commit.
   - **Bạn tự sửa**: tệp bạn đã đổi trước khi agent bắt đầu, mặc định không chọn.
+- Ô **Nội dung commit** nằm trên cùng. **Viết bằng agent** nhờ agent (Codex với cuộc trò chuyện của Codex, còn lại Claude) đọc diff của các tệp đã chọn và viết nội dung theo kiểu commit gần đây của repo; agent chỉ đọc, không commit. Sửa lại tuỳ ý rồi bấm Commit.
 - **Commit N tệp** chỉ commit các tệp được chọn. Phần bạn đã tự stage ở tệp khác vẫn giữ nguyên.
 - **↶** ở mỗi tệp, hoặc **Hoàn tác tất cả**, trả tệp về đúng như trước khi agent sửa (không về commit cuối), nên phần bạn sửa dở trước đó không mất. Tệp agent tạo mới bị xoá.
 - Bấm một tệp để mở trong editor (panel chuyển sang tab **Tệp**); dòng agent sửa có vạch màu. Giữ hay bỏ là theo cả tệp, không theo từng đoạn.
 - Khi agent đang sửa, tab vẫn xem được nhưng Commit và Hoàn tác bị khoá.
 - Bản nháp: **Áp vào thư mục** đưa toàn bộ thay đổi vào code thật một lần, rồi Commit.
 - **Bỏ bản nháp** khi không cần nữa, hoặc xoá cả cuộc trò chuyện ở cột trái.
-- Dưới ô commit là nhánh hiện tại và số commit chưa đẩy (↑2 ↓0). **Push** đẩy nhánh lên remote (lần đầu tự đặt upstream, không bao giờ force). **Tạo PR** hiện khi máy có GitHub CLI (`gh`) đã đăng nhập và bạn đang ở nhánh khác nhánh chính: sửa tiêu đề, nội dung rồi bấm, app push nếu cần và mở PR trong trình duyệt. Nhánh đã có PR thì hiện **Mở PR**. Push báo chưa đăng nhập thì đăng nhập git/gh trong Terminal rồi thử lại.
+- Dưới cùng là nhánh hiện tại và số commit chưa đẩy (↑2 ↓0). **Push** đẩy nhánh lên remote (lần đầu tự đặt upstream, không bao giờ force). **Tạo PR** hiện khi máy có GitHub CLI (`gh`) đã đăng nhập và bạn đang ở nhánh khác nhánh chính: sửa tiêu đề, nội dung rồi bấm, app push nếu cần và mở PR trong trình duyệt. Nhánh đã có PR thì hiện **Mở PR**. Push báo chưa đăng nhập thì đăng nhập git/gh trong Terminal rồi thử lại.
 
 ### Terminal
 

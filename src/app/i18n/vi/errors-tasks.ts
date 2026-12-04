@@ -16,6 +16,7 @@ export const errorsTasks = {
   'err.task.claudeMissing': 'Không tìm thấy `claude` trong PATH.',
   'err.task.binaryMissing': 'Không tìm thấy `{binary}` trong PATH.',
   'err.task.spawnFailed': 'Không chạy được {program}: {detail}',
+  'err.task.commitMessageFailed': 'Không viết được nội dung commit: {detail}',
   'err.task.outputUnreadable': 'Không đọc được {stream}',
   'err.task.askUnsupported': '{agent} chưa hỗ trợ quyền Chỉ hỏi. Chọn quyền Sửa code để dùng agent này.',
   'err.task.missingDir': 'Thư mục không tồn tại: {path}',

@@ -132,8 +132,16 @@ $dark: (
   scheme: dark,
 );
 
-// The terminal is dark in both themes (docs/06 §6.1).
-$terminal: (
+// Terminal and log surfaces follow the theme (docs/06 §6.1): one map per theme.
+$terminal-light: (
+  t-bg: #f7f5f1,
+  t-bar: #f1ede6,
+  t-line: #e4ded4,
+  t-ink: #24211d,
+  t-dim: #5e584f,
+  t-mut: #736c62,
+);
+$terminal-dark: (
   t-bg: #1b1916,
   t-bar: #211f1c,
   t-line: #2e2a25,

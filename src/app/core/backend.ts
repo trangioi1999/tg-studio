@@ -63,6 +63,8 @@ export abstract class AgentBackend {
   abstract revertFiles(runId: string, paths: string[]): Promise<void>;
   /** Commits exactly these files from the user's folder; returns the commit hash. */
   abstract commitFiles(runId: string, paths: string[], message: string): Promise<string>;
+  /** A commit message for these files, written read-only by the agent (Claude unless Codex). */
+  abstract suggestCommitMessage(runId: string, paths: string[], agent: AgentId, account?: string | null): Promise<string>;
   /** The project's branch against its remote. */
   abstract syncStatus(root: string): Promise<SyncStatus>;
   /** Pushes the project's branch, setting its upstream the first time; never forces. */
@@ -282,6 +284,9 @@ export class TauriBackend extends AgentBackend {
   }
   commitFiles(runId: string, paths: string[], message: string) {
     return invoke<string>('commit_files', { runId, paths, message });
+  }
+  suggestCommitMessage(runId: string, paths: string[], agent: AgentId, account: string | null = null) {
+    return invoke<string>('suggest_commit_message', { runId, paths, agent, account });
   }
   syncStatus(root: string) {
     return invoke<SyncStatus>('git_sync_status', { root });

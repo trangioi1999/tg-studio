@@ -18,6 +18,7 @@ export const errorsTasks: Record<keyof typeof vi, string> = {
   'err.task.claudeMissing': 'Could not find `claude` in PATH.',
   'err.task.binaryMissing': 'Could not find `{binary}` in PATH.',
   'err.task.spawnFailed': 'Could not start {program}: {detail}',
+  'err.task.commitMessageFailed': 'Could not write the commit message: {detail}',
   'err.task.outputUnreadable': 'Could not read {stream}',
   'err.task.askUnsupported': '{agent} does not support Ask only yet. Choose Edit code to use this agent.',
   'err.task.missingDir': 'Folder does not exist: {path}',

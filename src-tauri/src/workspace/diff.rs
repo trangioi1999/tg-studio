@@ -344,6 +344,44 @@ pub fn commit_files(repo: &Path, paths: &[String], message: &str) -> Result<Stri
     Ok(git(repo, &["rev-parse", "HEAD"], None)?.trim().into())
 }
 
+/// What a commit of these files would change, for an agent to describe: `git diff HEAD` of
+/// the tracked ones and the start of each new file, cut to `limit` characters.
+pub fn commit_preview(repo: &Path, paths: &[String], limit: usize) -> Result<String, AppError> {
+    if paths.is_empty() { return Err(app_err!("workspace.noFilesToCommit", "Chưa chọn tệp nào để commit.")); }
+    let has_head = git(repo, &["rev-parse", "--verify", "-q", "HEAD"], None).is_ok();
+    let mut args = vec!["--literal-pathspecs", "ls-files", "-z", "--"];
+    args.extend(paths.iter().map(String::as_str));
+    let listed = if has_head { git(repo, &args, None)? } else { String::new() };
+    let tracked: Vec<&str> = listed.split('\0').filter(|s| !s.is_empty()).collect();
+    let mut out = String::new();
+    if !tracked.is_empty() {
+        let mut args = vec!["--literal-pathspecs", "diff", "--no-color", "--no-ext-diff", "HEAD", "--"];
+        args.extend(tracked.iter().copied());
+        out.push_str(&git(repo, &args, None)?);
+    }
+    for p in paths.iter().filter(|p| !tracked.contains(&p.as_str())) {
+        let Ok(bytes) = std::fs::read(repo.join(p)) else { continue };
+        out.push_str(&format!("new file: {p}\n"));
+        match String::from_utf8(bytes) {
+            Ok(text) => for line in text.lines().take(60) { out.push('+'); out.push_str(line); out.push('\n'); },
+            Err(_) => out.push_str("(binary)\n"),
+        }
+    }
+    Ok(cut(&out, limit))
+}
+
+/// The subjects of the last commits, newest first: the style a new message follows.
+pub fn recent_subjects(repo: &Path, n: usize) -> Vec<String> {
+    git(repo, &["log", &format!("-{n}"), "--format=%s"], None).map(|s| s.lines().map(String::from).collect()).unwrap_or_default()
+}
+
+fn cut(text: &str, limit: usize) -> String {
+    match text.char_indices().nth(limit) {
+        Some((at, _)) => format!("{}\n…", &text[..at]),
+        None => text.to_string(),
+    }
+}
+
 /// After a commit from the app: a direct run counts these files as they now are in HEAD,
 /// so they leave its changes and a later revert goes back to the committed version.
 pub fn mark_committed(wt: &Worktree, paths: &[String]) -> Result<(), AppError> {
@@ -508,6 +546,21 @@ mod tests {
         revert_files(&w, &s(&["file.txt", "new.txt"])).unwrap();
         assert!(pending(&w).unwrap().is_empty());
         assert!(!w.path.join("new.txt").exists());
+    }
+
+    #[test] fn commit_preview_has_the_diff_of_tracked_files_and_the_start_of_new_ones() {
+        let r = Repo::new();
+        r.write("file.txt", "changed\n");
+        r.write("new.txt", "hello\nworld\n");
+        r.write("other.txt", "not chosen\n");
+        let text = commit_preview(&r.0, &s(&["file.txt", "new.txt"]), 10_000).unwrap();
+        assert!(text.contains("+changed"), "{text}");
+        assert!(text.contains("-line 1"), "{text}");
+        assert!(text.contains("new file: new.txt\n+hello\n+world\n"), "{text}");
+        assert!(!text.contains("not chosen"));
+        assert_eq!(commit_preview(&r.0, &s(&["file.txt"]), 5).unwrap().chars().count(), 7, "cut, then an ellipsis line");
+        assert!(commit_preview(&r.0, &[], 100).is_err());
+        assert_eq!(recent_subjects(&r.0, 3), ["base"]);
     }
 
     #[test] fn commit_files_takes_only_the_chosen_files_and_keeps_the_users_staging() {
