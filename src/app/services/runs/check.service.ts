@@ -5,6 +5,7 @@ import { AgentEvent, CheckResult } from '../../core/protocol';
 import { errorText } from '../../shared/utils/errors';
 import { WorkspaceService } from '../workspace.service';
 import { RunsService } from './runs.service';
+import { ProjectStatusService } from './project-status.service';
 
 /** The end of a command's output, where test summaries are. */
 function tail(output: string, lines: number): string {
@@ -28,6 +29,7 @@ export class CheckService {
   private readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
   private readonly notices = inject(NoticesService);
+  private readonly status = inject(ProjectStatusService);
   /** The run's changes when its current turn began. */
   private readonly before = new Map<string, string>();
   /** Fix messages sent in a row; the user's own message starts over. */
@@ -99,7 +101,7 @@ export class CheckService {
       return; // the project is not open in this window
     }
     const command = settings.check.trim();
-    if (!command) return;
+    if (!command || settings.checkOn === false) return;
     const t = this.bump(runId);
     const key = `check:${runId}:${t}`;
     this.runs.note(runId, { key: 'conversation.checkRunning', params: { command } }, key);
@@ -118,6 +120,7 @@ export class CheckService {
     const secs = Math.round(result.durationMs / 1000);
     if (result.code === 0) {
       this.round.set(runId, 0);
+      this.status.record(root, 'check', { ok: true, at: Date.now(), secs });
       return this.runs.note(runId, { key: 'conversation.checkPassed', params: { command, secs } }, key);
     }
     const lastLines = tail(result.output, 3).split('\n').map((l) => l.trim()).filter(Boolean).join(' · ');
@@ -126,6 +129,8 @@ export class CheckService {
       ? { key: 'conversation.checkFailedStopped', params: { command, summary } }
       : { key: 'conversation.checkFailed', params: { command, code: result.code, summary } }, key);
     this.notices.checkFailed(runId, command, lastLines);
+    const failed = { ok: false, at: Date.now(), secs, summary: tail(result.output, 1).trim().slice(0, 80), fixedBy: null };
+    this.status.record(root, 'check', failed);
     if (!canFix || !settings.autoFix) return;
     const n = this.rounds(runId);
     if (n >= settings.maxFixRounds) {
@@ -137,6 +142,7 @@ export class CheckService {
     this.sentFix.set(runId, message);
     try {
       await this.backend.sendMessage(runId, message);
+      this.status.record(root, 'check', { ...failed, fixedBy: run.agent });
     } catch (e) {
       this.sentFix.delete(runId);
       this.runs.note(runId, { key: 'conversation.checkSendFailed', params: { error: errorText(e) } });

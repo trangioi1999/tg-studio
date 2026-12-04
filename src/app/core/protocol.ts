@@ -472,6 +472,8 @@ export interface ProjectSettings {
   autoFix: boolean;
   /** 1–5. */
   maxFixRounds: number;
+  /** The check runs after each turn; off keeps the command. */
+  checkOn: boolean;
 }
 
 /** What a rejected core command carries. Keep in sync with `AppError` in `src-tauri/src/error.rs`. */

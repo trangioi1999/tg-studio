@@ -118,10 +118,11 @@ Ngăn dưới của panel phải có hai tab: **Terminal** và **Log**, dùng đ
 
 ### Thiết lập dự án: script chuẩn bị và lệnh kiểm tra
 
-Mở **Cài đặt › Dự án** (áp cho dự án đang mở):
+Bấm nút `…` cạnh tên dự án ở thanh bên để mở trang của dự án. Đầu trang có đường dẫn, nhánh, nút **Mở trong Finder** (Windows: **Mở thư mục**) và **Gỡ khỏi danh sách** (chỉ bấm được khi dự án không có cuộc trò chuyện và không đang mở). Mọi thay đổi tự lưu.
 
-- **Script chuẩn bị bản nháp** chạy một lần trong mỗi bản nháp mới, trước khi agent bắt đầu. Bản nháp chỉ có tệp đã commit, nên dùng nó để chép `.env` hay cài thư viện, ví dụ `cp "$TG_ROOT_PATH/.env" . && npm install` (Windows: `Copy-Item "$env:TG_ROOT_PATH\.env" . ; npm install`). Script hỏng thì run dừng trước khi agent chạy, kèm phần cuối output.
-- **Lệnh kiểm tra** (ví dụ `npm test`) chạy sau mỗi lượt agent có sửa tệp, kết quả hiện trong Nhật ký làm việc. Nếu bật **gửi lỗi cho agent tự sửa**, lệnh hỏng thì app gửi phần cuối output cho agent sửa, tối đa số lần đã đặt (mặc định 2). Bạn gửi câu mới hoặc bấm Dừng thì vòng này dừng.
+- **Script chuẩn bị** chạy một lần trong mỗi bản nháp mới, trước khi agent bắt đầu. Bản nháp chỉ có tệp đã commit, nên dùng nó để chép `.env` hay cài thư viện, ví dụ `cp "$TG_ROOT_PATH/.env" . && npm install` (Windows: `Copy-Item "$env:TG_ROOT_PATH\.env" . ; npm install`). Script hỏng thì run dừng trước khi agent chạy, kèm phần cuối output. Dưới ô lệnh ghi lần chạy cuối (thời gian, đạt hay lỗi).
+- **Kiểm tra sau mỗi lượt** (ví dụ `npm test`) chạy sau mỗi lượt agent có sửa tệp, kết quả hiện trong Nhật ký làm việc. Công tắc bên cạnh tắt kiểm tra mà vẫn giữ lệnh. Ô **Nhờ agent sửa khi lỗi, tối đa N lần**: lệnh hỏng thì app gửi phần cuối output cho agent sửa (mặc định 2 lần). Bạn gửi câu mới hoặc bấm Dừng thì vòng này dừng. Dưới ô lệnh ghi lần kiểm tra cuối và đã gửi agent nào sửa.
+- **Mặc định cho dự án này**: agent, nơi làm việc (Tại chỗ / Bản nháp) và nhánh gốc của bản nháp cho cuộc trò chuyện mới trong thư mục này, thay cho Cài đặt chung; để "Theo Cài đặt" là dùng cài đặt chung. Dòng MCP server liệt kê các server bật cho dự án; bấm để sửa ở **Cài đặt › Kết nối**.
 - Thiết lập lưu trong app, không ghi tệp nào vào repo.
 
 ## 7. Song song: so sánh và ghép

@@ -154,6 +154,7 @@ pub fn run() {
             workspace::sync::git_push,
             workspace::sync::commands::create_pr,
             workspace::sync::open_url,
+            workspace::sync::reveal_folder,
             tasks::start_task,
             agents::options::agent_options,
             agents::options::agent_commands,

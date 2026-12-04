@@ -75,6 +75,20 @@ async function setup() {
 describe('AgentPanel composer', () => {
   afterEach(() => localStorage.removeItem('tg.repo'));
 
+  it("starts a new chat with the project's own agent, place and draft branch", async () => {
+    TestBed.resetTestingModule();
+    localStorage.setItem('tg.projectDefaults', JSON.stringify({ '/demo': { agent: 'codex', place: 'draft', base: 'main' } }));
+    try {
+      const { backend, panel } = await setup();
+      TestBed.tick();
+      panel.prompt.set('sửa lỗi');
+      await panel.send();
+      expect(backend.lastStart).toMatchObject({ agent: 'codex', place: 'draft', base: 'main' });
+    } finally {
+      localStorage.removeItem('tg.projectDefaults');
+    }
+  });
+
   it('does not start twice while sending', async () => {
     const { backend, panel } = await setup();
     let finish!: (id: string) => void;

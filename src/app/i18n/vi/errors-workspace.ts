@@ -6,6 +6,7 @@ export const errorsWorkspace = {
   'err.workspace.binaryFile': '{path} là tệp nhị phân, không mở trong editor.',
   'err.workspace.binaryHunk': 'Không thể duyệt từng hunk của tệp nhị phân.',
   'err.workspace.browserFailed': 'Không mở được trình duyệt: {detail}',
+  'err.workspace.revealFailed': 'Không mở được thư mục: {detail}',
   'err.workspace.browserOpenFailed': 'Không mở được đường dẫn trong trình duyệt.',
   'err.workspace.commandExitFailed': 'Lệnh {program} thất bại: {detail}',
   'err.workspace.commandFailed': 'Lệnh lỗi khi chạy: {detail}',

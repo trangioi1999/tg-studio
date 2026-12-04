@@ -233,6 +233,22 @@ pub fn open_url(url: String) -> Result<(), AppError> {
     if exit.success() { Ok(()) } else { Err(app_err!("workspace.browserOpenFailed", "Không mở được đường dẫn trong trình duyệt.")) }
 }
 
+/// Shows an opened project's folder in Finder / Explorer / the file manager (board `ProjectSettings`).
+#[tauri::command(async)]
+pub fn reveal_folder(projects: State<OpenedProjects>, root: String) -> Result<(), AppError> {
+    let dir = projects.root(&root)?;
+    #[cfg(target_os = "macos")]
+    let mut cmd = env::std_command("open");
+    #[cfg(all(unix, not(target_os = "macos")))]
+    let mut cmd = env::std_command("xdg-open");
+    #[cfg(windows)]
+    let mut cmd = env::std_command("explorer");
+    let exit = cmd.arg(&dir).env("PATH", env::login_path()).stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::null())
+        .status().map_err(|e| app_err!("workspace.revealFailed", "Không mở được thư mục: {detail}", detail = e))?;
+    // Explorer exits 1 even when it opened the folder.
+    if exit.success() || cfg!(windows) { Ok(()) } else { Err(app_err!("workspace.revealFailed", "Không mở được thư mục: {detail}", detail = exit)) }
+}
+
 #[tauri::command(async)]
 pub fn git_sync_status(projects: State<OpenedProjects>, root: String) -> Result<SyncStatus, AppError> {
     status(&projects.root(&root)?)

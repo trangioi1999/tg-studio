@@ -16,11 +16,13 @@ pub struct ProjectSettings {
     pub check: String,
     pub auto_fix: bool,
     pub max_fix_rounds: u8,
+    /// The check runs after each turn; off keeps the command for later.
+    pub check_on: bool,
 }
 
 impl Default for ProjectSettings {
     fn default() -> Self {
-        Self { setup: String::new(), check: String::new(), auto_fix: true, max_fix_rounds: 2 }
+        Self { setup: String::new(), check: String::new(), auto_fix: true, max_fix_rounds: 2, check_on: true }
     }
 }
 
@@ -173,7 +175,7 @@ async fn check_run(store: &Store, run_id: &str) -> Result<Option<CheckResult>, A
         .map_err(|e| app_err!("workspace.runReadFailed", "Không đọc được lượt chạy: {detail}", detail = e))?
         .ok_or_else(|| app_err!("workspace.runGone", "Lượt chạy không còn hoặc đã bị xóa."))?;
     let settings = load(store, &root);
-    if settings.check.trim().is_empty() { return Ok(None); }
+    if !settings.check_on || settings.check.trim().is_empty() { return Ok(None); }
     let cwd = env::scoped_dir(&wt.path, scope.as_deref())?;
     run_script(&cwd, &settings.check, &[("TG_ROOT_PATH", &root), ("TG_WORKTREE_PATH", &wt.path)], HOOK_TIMEOUT)
         .await.map(Some)
@@ -205,14 +207,14 @@ mod tests {
     fn settings_default_when_missing() {
         let dir = Dir::new();
         let s = load(&Store::open_in_memory().unwrap(), &dir.0);
-        assert_eq!(s, ProjectSettings { setup: "".into(), check: "".into(), auto_fix: true, max_fix_rounds: 2 });
+        assert_eq!(s, ProjectSettings { setup: "".into(), check: "".into(), auto_fix: true, max_fix_rounds: 2, check_on: true });
     }
 
     #[test]
     fn settings_roundtrip() {
         let dir = Dir::new();
         let store = Store::open_in_memory().unwrap();
-        let s = ProjectSettings { setup: "cp x y".into(), check: "npm test".into(), auto_fix: false, max_fix_rounds: 3 };
+        let s = ProjectSettings { setup: "cp x y".into(), check: "npm test".into(), auto_fix: false, max_fix_rounds: 3, check_on: false };
         save(&store, &dir.0.join("."), &s).unwrap();
         assert_eq!(load(&store, &dir.0), s);
         let key = format!("project:{}", dunce::canonicalize(&dir.0).unwrap().display());
@@ -321,6 +323,8 @@ mod tests {
         assert_eq!(result.code, Some(3));
         assert!(result.output.contains(root.0.to_str().unwrap()));
         assert!(result.output.contains(wt.0.join("sub").to_str().unwrap()));
+        save(&store, &root.0, &ProjectSettings { check: "exit 3".into(), check_on: false, ..Default::default() }).unwrap();
+        assert!(check_run(&store, "run").await.unwrap().is_none(), "a check turned off keeps its command but does not run");
         assert_eq!(check_run(&store, "missing").await.unwrap_err().code, "workspace.runDraftMissing");
         store.delete_runs(&["run".into()], 1).unwrap();
         assert_eq!(check_run(&store, "run").await.unwrap_err().code, "workspace.runDraftMissing");

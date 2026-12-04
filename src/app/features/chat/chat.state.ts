@@ -88,6 +88,28 @@ export class ChatState {
     const r = this.run();
     return r ? JSON.stringify([r.id, r.agent, r.task, r.perm ?? null, r.place ?? null]) : null;
   });
+  /** A new chat in a project starts with that project's agent, place and draft branch (board `ProjectSettings`). */
+  private applyProjectDefaults(): void {
+    const root = this.workspace.project()?.root;
+    if (!root) return;
+    const d = this.chatDefaults.forProject(root);
+    if (d.agent) this.chosen.set(d.agent);
+    // Only what the project overrides; leaving such a project goes back to the global place.
+    if (d.place) this.place.set(d.place);
+    else if (this.placeFromProject) this.place.set(this.chatDefaults.value().place);
+    this.placeFromProject = !!d.place;
+    if (this.place() === 'draft' && d.base) this.base.set(d.base);
+    else if (this.place() !== 'draft') this.base.set(null);
+  }
+  private placeFromProject = false;
+  private readonly projectRoot = computed(() => this.workspace.project()?.root ?? null);
+  private readonly followProject = effect(() => {
+    this.projectRoot();
+    this.chatDefaults.projects();
+    untracked(() => {
+      if (!this.run()) this.applyProjectDefaults();
+    });
+  });
   /** A conversation keeps its agent until the user picks another. */
   private readonly followRun = effect(() => {
     if (!this.runSetup()) return;
@@ -629,6 +651,7 @@ export class ChatState {
     this.runs.selectedId.set(null);
     this.threads.draftScope.set(null);
     this.chosen.set('');
+    this.applyProjectDefaults();
     this.prompt.set('');
     this.attachments.set([]);
     this.error.set(null);

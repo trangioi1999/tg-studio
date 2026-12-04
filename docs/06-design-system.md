@@ -255,6 +255,14 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Bốn cột (`COLUMNS`, `columnOf`): Running `--run`, Needs you `--wait`, Done `--done`, Failed `--fail`; đầu cột chấm 8 px + tên + số. Thẻ bo 12, padding 12, nền `--raised`: logo 20 + tên việc, dòng phụ 12.5 px (`detail`), thanh 3 px `--run` theo kế hoạch khi đang chạy, khung mono `--wait-tint` với lệnh xin duyệt + **Allow once** tối / **Deny**, chân mono thời gian · chi phí.
 - Lệch board, giữ hành vi thật: run "ngủ" (nghỉ ≥ 5 phút hoặc nạp lại) nằm ở cột Done, không có cột riêng; thanh chỉ hiện khi agent có kế hoạch (board vẽ cho mọi run đang chạy); Kiro không có chi phí nên chân thẻ ghi "—" thay cho số credit.
 
+### 6.15 Trang dự án (board `ProjectSettings`)
+
+- Đầu trang: ô thư mục 40 px (`--hover`), tên 22/600, dòng mono `đường dẫn · nhánh · Git repo` (nhánh chỉ biết cho thư mục đang mở), nút **Reveal in Finder** (lệnh `reveal_folder`, chỉ thư mục đã mở) và **Remove from list** chữ `--fail` (khoá khi dự án còn cuộc trò chuyện hoặc đang mở, tooltip nói lý do).
+- Lưới 2 cột thẻ bo 14 (CSS `hk-`): **Prepare script** (nhãn CAPS Command, ô mono 3 dòng, câu "If it fails…", dòng mono lần chạy cuối `--done`/`--fail`) và **Check after each turn** (công tắc `checkOn` ở đầu thẻ, ô lệnh, ô chọn "Ask the agent to fix failures, up to [N] times", dòng lần kiểm tra cuối kèm "fix sent to <agent>"). Lần chạy cuối do `ProjectStatusService` nhớ (`tg.projectStatus`): script chuẩn bị đọc từ ghi chú `task.noteSetupDone`/`task.setup*` của lõi, kiểm tra do `CheckService` báo.
+- Thẻ **Defaults for this project**: Agent, Workspace, Draft base branch (ô chọn, mục đầu "Same as Settings"/"Current branch") lưu ở `ChatDefaultsService.projects` (`tg.projectDefaults`) và áp khi mở cuộc trò chuyện mới trong dự án; MCP servers là nút liệt kê server bật cho dự án, mở Cài đặt › Kết nối.
+- Tự lưu (gõ thì sau 0,7 s hoặc khi rời ô), không có nút Save.
+- Lệch board, giữ hành vi thật: dòng Agent không chọn model (model chọn trong composer, nhớ theo agent); MCP sửa ở Kết nối (phạm vi dự án của từng server) thay vì chọn ngay ở đây; ngày giờ theo ngôn ngữ của app.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):

@@ -24,7 +24,7 @@ const PASS: CheckResult = { code: 0, output: 'Tests: 9 passed', truncated: false
 class Backend extends MockBackend {
   handler: (e: AgentEvent) => void = () => {};
   diff: FileDiff[] = [];
-  hooks: ProjectSettings = { setup: '', check: 'npm test', autoFix: true, maxFixRounds: 2 };
+  hooks: ProjectSettings = { setup: '', check: 'npm test', autoFix: true, maxFixRounds: 2, checkOn: true };
   results: CheckResult[] = [];
   checks: string[] = [];
   sent: [string, string][] = [];

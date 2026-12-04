@@ -1463,9 +1463,6 @@ tg-page, tg-agents-panel, tg-price-settings { display: block; }
 @keyframes tg-sheet { from { opacity: 0; transform: translateX(24px); } }
 
 /* Project settings (hooks), under the project row of the conversation list */
-.hk-form { display: flex; flex-direction: column; gap: 8px; margin: 4px 8px 12px; padding: 12px; border: 1px solid var(--line); border-radius: var(--r-md); background: var(--raised); font-size: var(--fs-sm); }
-.hk-form textarea, .hk-form input.mono { font-size: var(--fs-sm); }
-.hk-actions { display: flex; align-items: center; justify-content: flex-end; gap: 6px; }
 .tl-add.active { color: var(--text); background: var(--hover); }
 
 /* Tool calls in the conversation, with the last three steps always visible. */
@@ -1817,7 +1814,6 @@ tg-terminal.sp-drawer { flex: none; display: flex; flex-direction: column; min-h
 .tb-menu { position: absolute; top: calc(100% + 4px); right: 0; z-index: 31; min-width: 220px; display: flex; flex-direction: column; gap: 4px; padding: 4px; border: 1px solid var(--line-strong); border-radius: var(--r-md); background: var(--raised); box-shadow: var(--shadow-pop); }
 .tb-menu-item { height: 32px; display: flex; align-items: center; padding: 0 8px; border: 0; border-radius: var(--r-sm); background: none; color: var(--fail); font-size: var(--fs-sm); text-align: left; cursor: pointer; }
 .tb-menu-item:hover { background: var(--hover); }
-.set-section .hk-form { max-width: 640px; margin: 0; }
 
 /* Đợt 3: làn agent */
 tg-agent-lanes { flex: 1; min-height: 0; display: flex; flex-direction: column; }
@@ -2273,11 +2269,45 @@ button.st-status { cursor: pointer; }
 .gn-key .kbd { margin: 0; opacity: 1; padding: 2px 7px; border: 1px solid var(--line-strong); border-bottom-width: 2px; border-radius: 6px; background: var(--raised); color: var(--text); font: 11.5px var(--mono); }
 @media (max-width: 900px) { .gn-grid { grid-template-columns: 1fr; } }
 .st-note { margin: 0 4px; font-size: var(--fs-sm); color: var(--muted); }
-.hk-form.st-stack { max-width: none; margin: 0; padding: 0; border: 0; border-radius: 0; background: none; font-size: var(--fs-md); gap: 32px; }
-.st-row.hk-stack { grid-template-columns: minmax(0, 1fr); }
-.hk-label { color: var(--text-strong); font-weight: 500; font-size: var(--fs-md); }
 .st-input.hk-area { height: auto; min-height: 56px; padding: 8px 10px; resize: vertical; }
-.hk-form .hk-actions { display: flex; align-items: center; justify-content: flex-end; gap: 12px; }
+/* Project page (board ProjectSettings): header, two script cards, the project's defaults. */
+tg-project-page { display: block; overflow: auto; }
+.hk-page { max-width: 1000px; padding: 28px 32px; gap: 20px; }
+.hk-head { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.hk-folder { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 10px; background: var(--hover); color: var(--text-2); }
+.hk-folder .ic { width: 20px; height: 20px; }
+.hk-head-text { display: flex; flex-direction: column; min-width: 0; }
+.hk-head-text h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.hk-head-text .mono { overflow: hidden; color: var(--text-2); font-size: 12px; text-overflow: ellipsis; white-space: nowrap; }
+.hk-head-actions { margin-left: auto; display: flex; gap: 8px; }
+.hk-remove { color: var(--fail); }
+.hk-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.hk-card { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.hk-card-head { display: flex; align-items: center; gap: 8px; }
+.hk-card-head b { font-size: 14px; font-weight: 600; }
+.hk-card-head span { color: var(--text-2); font-size: 12px; }
+.hk-push { margin-left: auto; }
+.hk-lbl { font-size: 11px; font-weight: 700; letter-spacing: .09em; text-transform: uppercase; color: var(--muted); }
+.hk-card .hk-area { font-size: 12.5px; line-height: 1.6; }
+.hk-help { color: var(--text-2); font-size: 12.5px; }
+.hk-help code { font-size: 11.5px; }
+.hk-last { font-size: 11.5px; color: var(--muted); }
+.hk-last[data-ok='true'] { color: var(--done); }
+.hk-last[data-ok='false'] { color: var(--fail); }
+.hk-fix { display: flex; align-items: center; gap: 8px; font-size: 13px; }
+.hk-fix input { width: 15px; height: 15px; margin: 0; accent-color: var(--accent); }
+.hk-rounds { height: 26px; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: var(--r-sm); background: var(--input); color: var(--text); font: 600 13px var(--font); }
+.hk-defaults { border: 1px solid var(--line); border-radius: 14px; background: var(--raised); }
+.hk-defaults-head, .hk-row { display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-bottom: 1px solid var(--line-soft); flex-wrap: wrap; }
+.hk-row:last-child { border-bottom: 0; }
+.hk-defaults-head b { font-size: 14px; font-weight: 600; }
+.hk-defaults-head span { color: var(--text-2); font-size: 12.5px; }
+.hk-row-text { flex: 1; display: flex; flex-direction: column; min-width: 0; }
+.hk-row-text > span:first-child { font-size: 14px; }
+.hk-row-text > span:last-child { color: var(--text-2); font-size: 12.5px; }
+.hk-row .btn { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.hk-status { min-height: 18px; font-size: var(--fs-sm); text-align: right; }
+@media (max-width: 760px) { .hk-grid { grid-template-columns: minmax(0, 1fr); } }
 .ac-dhead { padding: 16px 20px 12px; border-bottom: 0; }
 /* Thêm proxy (board AddAccountScreen): Gateway (env) | HTTP | SOCKS5. */
 .ac-dialog.gw-dialog { width: min(620px, 100%); border-radius: 16px; background: var(--raised); overflow: hidden; }

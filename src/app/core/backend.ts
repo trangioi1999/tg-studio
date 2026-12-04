@@ -71,6 +71,8 @@ export abstract class AgentBackend {
   abstract createPr(root: string, title: string, body: string): Promise<string>;
   /** Opens an http(s) link in the system browser. */
   abstract openUrl(url: string): Promise<void>;
+  /** Shows an opened project's folder in Finder / Explorer. */
+  abstract revealFolder(root: string): Promise<void>;
   abstract discardWorktree(runId: string): Promise<void>;
   /** Hides a conversation's runs from history and removes their drafts; usage stays counted. */
   abstract deleteRuns(runIds: string[]): Promise<void>;
@@ -292,6 +294,9 @@ export class TauriBackend extends AgentBackend {
   }
   openUrl(url: string) {
     return invoke<void>('open_url', { url });
+  }
+  revealFolder(root: string) {
+    return invoke<void>('reveal_folder', { root });
   }
   discardWorktree(runId: string) {
     return invoke<void>('discard_worktree', { runId });

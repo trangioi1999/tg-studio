@@ -8,6 +8,7 @@ export const errorsWorkspace: Record<keyof typeof vi, string> = {
   'err.workspace.binaryFile': '{path} is a binary file and cannot be opened in the editor.',
   'err.workspace.binaryHunk': 'Hunks of a binary file cannot be reviewed one by one.',
   'err.workspace.browserFailed': 'Could not open the browser: {detail}',
+  'err.workspace.revealFailed': 'Could not open the folder: {detail}',
   'err.workspace.browserOpenFailed': 'Could not open the link in the browser.',
   'err.workspace.commandExitFailed': '{program} failed: {detail}',
   'err.workspace.commandFailed': 'The command failed while running: {detail}',

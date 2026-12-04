@@ -472,6 +472,9 @@ export class MockBackend extends AgentBackend {
     window.open(url, '_blank', 'noopener');
   }
 
+  /** The browser has no file manager: nothing to show. */
+  async revealFolder(_root: string): Promise<void> {}
+
   async commitFiles(runId: string, paths: string[], message: string): Promise<string> {
     if (this.runs.get(runId)?.active) throw appError('task.busyCommit', 'Agent đang sửa. Hãy dừng hoặc chờ agent xong rồi mới commit.');
     if (!paths.length) throw appError('workspace.noFilesToCommit', 'Chưa chọn tệp nào để commit.');
@@ -1073,7 +1076,7 @@ export class MockBackend extends AgentBackend {
   private checkCounts = new Map<string, number>();
 
   async projectSettings(root: string): Promise<ProjectSettings> {
-    return this.projectHooks.get(root) ?? { setup: '', check: '', autoFix: true, maxFixRounds: 2 };
+    return this.projectHooks.get(root) ?? { setup: '', check: '', autoFix: true, maxFixRounds: 2, checkOn: true };
   }
 
   async setProjectSettings(root: string, s: ProjectSettings): Promise<void> {
