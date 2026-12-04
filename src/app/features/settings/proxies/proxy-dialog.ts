@@ -171,7 +171,7 @@ export class ProxyDialog implements OnInit {
       this.kind.set('gateway');
       this.name.set(a.name);
       this.rows.set(a.items.map((i) => ({ key: i.key, value: i.value ?? '', target: i.target, secret: i.secret, saved: i.secret && i.value === null })));
-      this.useNow.set(this.accounts.active('claude') === a.id);
+      this.useNow.set(this.accounts.gateway() === a.id);
       return;
     }
     const e = this.entry();

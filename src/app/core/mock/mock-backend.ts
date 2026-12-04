@@ -699,12 +699,19 @@ export class MockBackend extends AgentBackend {
     if (!this.accounts.accounts.some((a) => a.id === id)) throw appError('accounts.notFound', 'Không tìm thấy tài khoản.');
     this.accounts.accounts = this.accounts.accounts.filter((a) => a.id !== id);
     for (const [agent, active] of Object.entries(this.accounts.active)) if (active === id) delete this.accounts.active[agent as AgentId];
+    if (this.accounts.gateway === id) this.accounts.gateway = null;
   }
 
   async setActiveAccount(agent: AgentId, id: string): Promise<AccountsState> {
     if (id === 'default') delete this.accounts.active[agent];
     else if (this.accounts.accounts.some((a) => a.id === id && a.agent === agent)) this.accounts.active[agent] = id;
     else throw appError('accounts.notFound', 'Không tìm thấy tài khoản.');
+    return this.listAccounts();
+  }
+
+  async setGatewayRoute(id: string | null): Promise<AccountsState> {
+    if (id && !this.accounts.accounts.some((a) => a.id === id && a.agent === 'claude' && a.kind === 'gateway')) throw appError('accounts.notFound', 'Không tìm thấy tài khoản.');
+    this.accounts.gateway = id;
     return this.listAccounts();
   }
 

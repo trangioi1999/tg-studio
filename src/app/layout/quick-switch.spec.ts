@@ -40,6 +40,13 @@ function setup() {
 }
 
 describe('QuickSwitch', () => {
+  it('keeps the account in the summary when Claude goes through a gateway', () => {
+    const { fixture, root, proxies } = setup();
+    proxies.current.set(proxies.routes()[0]);
+    fixture.detectChanges();
+    expect(root.querySelector('.qs-trigger small')!.textContent).toBe('Personal · cc-gateway');
+  });
+
   it('names the row after the signed-in account and the route', () => {
     const { root } = setup();
     const trigger = root.querySelector('.qs-trigger')!;

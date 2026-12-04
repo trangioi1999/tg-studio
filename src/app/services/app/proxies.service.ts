@@ -1,16 +1,17 @@
 import { Injectable, computed, inject, signal } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { Account, ConnTest, ProxyEntry, ProxySettings } from '../../core/protocol';
-import { AccountsService, DEFAULT_ACCOUNT } from '../agents/accounts.service';
+import { AccountsService } from '../agents/accounts.service';
 import { errorText } from '../../shared/utils/errors';
 
 /** What the Proxy and Mạng tabs show as one choice: a Claude gateway account or a saved proxy. */
 export type Route = { kind: 'gateway'; id: string; account: Account } | { kind: 'proxy'; id: string; entry: ProxyEntry };
 
 /**
- * Saved proxies and the route in use (boards `SettingsProxies`, `SettingsNetwork`). A gateway
- * is a Claude account of kind `gateway`: picking it changes Claude only; a proxy applies to
- * every agent. The two are one radio group, so picking one clears the other.
+ * Saved routes and the one in use (boards `SettingsProxies`, `SettingsNetwork`): where requests
+ * go instead of straight to the provider. A gateway takes Claude's requests (its URL, token and
+ * models go on top of whichever Claude account is chosen, `AccountsState.gateway`); an HTTP/SOCKS
+ * proxy takes every agent's. One radio group: picking one clears the other. Accounts stay as they are.
  */
 @Injectable({ providedIn: 'root' })
 export class ProxiesService {
@@ -28,9 +29,9 @@ export class ProxiesService {
   ]);
   /** The route in use; null when agents go direct. */
   readonly current = computed<Route | null>(() => {
-    const claude = this.accounts.active('claude');
-    const gw = this.routes().find((r) => r.kind === 'gateway' && r.id === claude);
-    if (gw) return gw;
+    const gw = this.accounts.gateway();
+    const viaGateway = this.routes().find((r) => r.kind === 'gateway' && r.id === gw);
+    if (viaGateway) return viaGateway;
     const s = this.settings();
     if (s?.mode !== 'manual' || !s.active) return null;
     return this.routes().find((r) => r.kind === 'proxy' && r.id === s.active) ?? null;
@@ -56,16 +57,13 @@ export class ProxiesService {
     }
   }
 
-  /** Picks a route, or direct with null; a gateway and a proxy never apply together. */
+  /** Picks a route, or direct with null; a gateway and a proxy never apply together. Accounts stay. */
   async use(route: Route | null): Promise<void> {
-    const claudeOnGateway = this.gateways().some((g) => g.id === this.accounts.active('claude'));
-    if (route?.kind === 'gateway') {
-      this.settings.set(await this.backend.useProxy(null));
-      await this.accounts.use('claude', route.id);
-      return;
-    }
-    this.settings.set(await this.backend.useProxy(route?.id ?? null));
-    if (claudeOnGateway) await this.accounts.use('claude', DEFAULT_ACCOUNT);
+    const proxy = route?.kind === 'proxy' ? route.id : null;
+    const gateway = route?.kind === 'gateway' ? route.id : null;
+    const s = this.settings();
+    if (proxy || (s?.mode === 'manual' && s.active)) this.settings.set(await this.backend.useProxy(proxy));
+    if (gateway !== this.accounts.gateway()) await this.accounts.useGateway(gateway);
   }
 
   async test(route: Route): Promise<void> {

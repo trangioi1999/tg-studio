@@ -393,7 +393,11 @@ fn endpoint(store: &Store, agent: AgentKind, account: &str) -> Result<(String, V
         AgentKind::Gemini => "https://generativelanguage.googleapis.com",
         AgentKind::Claude => "https://api.anthropic.com/v1/models",
     };
-    let Some(acc) = state.find(account).filter(|a| a.agent == agent) else { return Ok((default.into(), vec![])) };
+    // Claude's gateway route, unless the account is a gateway or has its own.
+    let own = state.find(account).filter(|a| a.agent == agent);
+    let own_way = own.is_some_and(|a| a.kind == AccountKind::Gateway || a.via_gateway.as_ref().is_some_and(|v| v.enabled));
+    let route = if agent == AgentKind::Claude && !own_way { state.gateway_route() } else { None };
+    let Some(acc) = route.or(own) else { return Ok((default.into(), vec![])) };
     let item = |key: &str| -> Result<Option<String>, AppError> {
         match acc.items.iter().find(|i| i.key == key) {
             Some(i) if i.secret => secrets::get(&acc.id, key),

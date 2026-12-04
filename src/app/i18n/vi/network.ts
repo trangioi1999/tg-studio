@@ -59,7 +59,7 @@ export const network = {
   'network.notRouted': 'không đi qua',
   'network.ms': '{ms} ms',
   'network.noAnswerShort': 'không phản hồi',
-  'network.appliesLead': 'Gateway chỉ đổi Claude, các agent khác vẫn kết nối thẳng. Proxy HTTP hoặc SOCKS áp cho mọi agent và MCP server.',
+  'network.appliesLead': 'Gateway nhận request của Claude thay cho Anthropic, với tài khoản Claude bạn đang chọn (gateway có token riêng thì dùng token đó); các agent khác vẫn kết nối thẳng. Proxy HTTP hoặc SOCKS áp cho mọi agent và MCP server.',
   'network.quickHint': 'Đổi nhanh: bấm tên của bạn ở cuối thanh bên.',
   'proxies.leadBefore': 'Thiết lập gateway và proxy mạng ở đây. Chọn cái nào được dùng ở ',
   'proxies.leadAfter': '.',

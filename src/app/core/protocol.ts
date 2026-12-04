@@ -516,6 +516,8 @@ export interface AccountsState {
   accounts: Account[];
   /** The account each agent uses for new sessions; missing means `default`. */
   active: Partial<Record<AgentId, string>>;
+  /** Claude's route: a gateway account whose settings go on top of whichever Claude account is used. */
+  gateway?: string | null;
 }
 
 export interface AccountInfo {

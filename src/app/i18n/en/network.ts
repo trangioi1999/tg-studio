@@ -61,7 +61,7 @@ export const network: Record<keyof typeof vi, string> = {
   'network.notRouted': 'not routed',
   'network.ms': '{ms} ms',
   'network.noAnswerShort': 'no answer',
-  'network.appliesLead': 'A gateway only changes Claude. Other agents stay direct. An HTTP or SOCKS proxy applies to every agent and MCP server.',
+  'network.appliesLead': 'A gateway takes Claude’s requests instead of Anthropic, with the Claude account you picked (a gateway with its own token uses that token). Other agents stay direct. An HTTP or SOCKS proxy applies to every agent and MCP server.',
   'network.quickHint': 'Quick switch: click your name at the bottom of the sidebar.',
   'proxies.leadBefore': 'Set up gateways and network proxies here. Choose which one to use in ',
   'proxies.leadAfter': '.',

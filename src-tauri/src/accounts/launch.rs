@@ -86,7 +86,25 @@ fn launch_with(store: &crate::store::Store, agent: AgentKind, account: Option<&s
 /// `private`: where the `--settings` file goes; None: environment only, no file.
 pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, account: &str, proxy: &ProxyEnv, private: Option<&Path>) -> Result<Launch, AppError> {
     let mut launch = Launch { account: DEFAULT.into(), env: proxy.for_agent(agent), ..Default::default() };
-    if account == DEFAULT { return Ok(launch.sealed(None)); }
+    // Claude's gateway route goes under the account's own settings (an account that is itself a
+    // gateway, or has its own, wins). Only a launch that sends prompts gets it.
+    let route = match (agent, private) {
+        (AgentKind::Claude, Some(_)) => state.gateway_route().filter(|g| g.id != account),
+        _ => None,
+    };
+    let (route_values, route_missing) = match route { Some(g) => values_of(g)?, None => (Vec::new(), Vec::new()) };
+    if account == DEFAULT {
+        launch.missing = route_missing;
+        let written = match private.filter(|_| !route_values.is_empty()) {
+            Some(private) => {
+                let value = settings_value(route_values, Vec::new(), None);
+                launch.settings = Some(SettingsFile::write(&value, private)?);
+                Some(value.to_string())
+            }
+            None => None,
+        };
+        return Ok(launch.sealed(written.as_deref()));
+    }
     let (Some(found), Some(dir)) = (state.find(account).filter(|a| a.agent == agent), super::dir_in(root, account)) else {
         launch.fallback = true;
         return Ok(launch.sealed(None));
@@ -102,28 +120,20 @@ pub(crate) fn launch_in(state: &AccountsState, root: &Path, agent: AgentKind, ac
     }
     let (values, missing) = values_of(found)?;
     launch.missing = missing;
+    launch.missing.extend(route_missing);
     let own: Vec<&str> = values.iter().filter(|((_, t), _)| *t == Target::Env).map(|((k, _), _)| k.as_str()).collect();
     // Claude reads the account's own in `--settings`, which wins anyway; Codex keeps what the account sets.
     launch.unset = credential_vars(agent).iter().filter(|k| agent == AgentKind::Claude || !own.contains(k)).map(|k| k.to_string()).collect();
     let mut written = None;
     if let (AgentKind::Claude, Some(private)) = (agent, private) {
-        let mut env = Map::new();
-        let mut settings = Map::new();
-        for (item, value) in values {
-            match item {
-                (key, Target::Env) => { env.insert(key, json!(value)); }
-                (key, Target::Settings) => { insert_path(&mut settings, &key, parse_setting(&value)); }
-            }
-        }
-        if let Some(via) = found.via_gateway.as_ref().filter(|v| v.enabled && found.kind == AccountKind::Subscription) {
-            env.insert("ANTHROPIC_BASE_URL".into(), json!(via.url));
-            if let Some(token) = secrets::get(&found.id, super::CC_TOKEN)? {
-                env.insert("ANTHROPIC_CUSTOM_HEADERS".into(), json!(format!("X-Proxy-Token: {token}")));
-            }
-        }
-        if !env.is_empty() || !settings.is_empty() {
-            if !env.is_empty() { settings.insert("env".into(), Value::Object(env)); }
-            let value = Value::Object(settings);
+        let via = match found.via_gateway.as_ref().filter(|v| v.enabled && found.kind == AccountKind::Subscription) {
+            Some(via) => Some((via.url.clone(), secrets::get(&found.id, super::CC_TOKEN)?)),
+            None => None,
+        };
+        // A gateway account, or an account with its own gateway, keeps its own way out.
+        let route_values = if found.kind == AccountKind::Gateway || via.is_some() { Vec::new() } else { route_values };
+        let value = settings_value(route_values, values, via);
+        if value.as_object().is_some_and(|m| !m.is_empty()) {
             launch.settings = Some(SettingsFile::write(&value, private)?);
             written = Some(value.to_string());
         }
@@ -143,6 +153,26 @@ impl Launch {
         self.fingerprint = hasher.finish();
         self
     }
+}
+
+/// Claude's `--settings`: the route's items, then the account's (which win), then the account's
+/// own gateway (`via`: URL and proxy token).
+#[allow(clippy::type_complexity)]
+fn settings_value(route: Vec<((String, Target), String)>, own: Vec<((String, Target), String)>, via: Option<(String, Option<String>)>) -> Value {
+    let mut env = Map::new();
+    let mut settings = Map::new();
+    for (item, value) in route.into_iter().chain(own) {
+        match item {
+            (key, Target::Env) => { env.insert(key, json!(value)); }
+            (key, Target::Settings) => { insert_path(&mut settings, &key, parse_setting(&value)); }
+        }
+    }
+    if let Some((url, token)) = via {
+        env.insert("ANTHROPIC_BASE_URL".into(), json!(url));
+        if let Some(token) = token { env.insert("ANTHROPIC_CUSTOM_HEADERS".into(), json!(format!("X-Proxy-Token: {token}"))); }
+    }
+    if !env.is_empty() { settings.insert("env".into(), Value::Object(env)); }
+    Value::Object(settings)
 }
 
 /// Each item with its value, secrets read from the keychain; a secret that is gone is left
@@ -330,6 +360,41 @@ mod tests {
         let file = read(&l);
         assert_eq!(file["env"]["ANTHROPIC_BASE_URL"], "https://gw");
         assert!(file["env"].get("BASH_ENV").is_none() && file["env"].get("NODE_OPTIONS").is_none(), "{file}");
+    }
+
+    /// A gateway route goes on top of any Claude account, the signed-in default included;
+    /// the account's own settings win, and a probe (no settings file) never gets it.
+    #[test]
+    fn gateway_route_applies_to_every_claude_account() {
+        let gw = "abcdefabcdefabcdefabcdefabcdef07";
+        let plan = "abcdefabcdefabcdefabcdefabcdef08";
+        let items = vec![env_item("ANTHROPIC_BASE_URL", "https://route.example"), env_item("ANTHROPIC_MODEL", "route-model")];
+        let mut state = AccountsState { accounts: vec![acc(gw, AccountKind::Gateway, items, None),
+            acc(plan, AccountKind::Subscription, vec![env_item("ANTHROPIC_MODEL", "own-model")], None)], ..Default::default() };
+        state.gateway = Some(gw.into());
+        let root = tmp();
+        let l = launch_in(&state, &root, AgentKind::Claude, DEFAULT, &ProxyEnv::off(), Some(&tmp())).unwrap();
+        assert_eq!(l.account, DEFAULT);
+        assert_eq!(read(&l)["env"]["ANTHROPIC_BASE_URL"], "https://route.example");
+        let l = launch_in(&state, &root, AgentKind::Claude, plan, &ProxyEnv::off(), Some(&tmp())).unwrap();
+        let file = read(&l);
+        assert_eq!(file["env"]["ANTHROPIC_BASE_URL"], "https://route.example");
+        assert_eq!(file["env"]["ANTHROPIC_MODEL"], "own-model", "the account's own setting wins");
+        assert!(launch_in(&state, &root, AgentKind::Claude, DEFAULT, &ProxyEnv::off(), None).unwrap().settings.is_none());
+        assert!(launch_in(&state, &root, AgentKind::Codex, DEFAULT, &ProxyEnv::off(), Some(&tmp())).unwrap().settings.is_none());
+        state.gateway = None;
+        assert!(launch_in(&state, &root, AgentKind::Claude, DEFAULT, &ProxyEnv::off(), Some(&tmp())).unwrap().settings.is_none());
+    }
+
+    #[test]
+    fn a_gateway_picked_as_account_becomes_the_route() {
+        let gw = "abcdefabcdefabcdefabcdefabcdef09";
+        let mut state = AccountsState { accounts: vec![acc(gw, AccountKind::Gateway, vec![], None)], ..Default::default() };
+        state.active.insert(AgentKind::Claude, gw.into());
+        let state = state.migrated();
+        assert_eq!(state.gateway.as_deref(), Some(gw));
+        assert_eq!(state.active_of(AgentKind::Claude), DEFAULT);
+        assert_eq!(state.gateway_route().map(|a| a.id.as_str()), Some(gw));
     }
 
     #[test]

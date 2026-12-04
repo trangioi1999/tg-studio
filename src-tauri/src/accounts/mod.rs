@@ -65,11 +65,30 @@ pub struct AccountsState {
     pub accounts: Vec<Account>,
     /// The account each agent uses for new sessions; missing means `default`.
     pub active: BTreeMap<AgentKind, String>,
+    /// Claude's route: a gateway whose variables (`ANTHROPIC_BASE_URL`, token, models) go on top
+    /// of whichever Claude account is used, so a signed-in plan reaches the gateway instead of
+    /// Anthropic. None: Claude goes direct (or through the HTTP/SOCKS proxy).
+    #[serde(default)]
+    pub gateway: Option<String>,
 }
 
 impl AccountsState {
     pub fn find(&self, id: &str) -> Option<&Account> { self.accounts.iter().find(|a| a.id == id) }
     pub fn active_of(&self, agent: AgentKind) -> &str { self.active.get(&agent).map(String::as_str).unwrap_or(DEFAULT) }
+    /// The gateway Claude goes through, when it still exists.
+    pub fn gateway_route(&self) -> Option<&Account> {
+        self.gateway.as_deref().and_then(|id| self.find(id)).filter(|a| a.agent == AgentKind::Claude && a.kind == AccountKind::Gateway)
+    }
+    /// Before routes, a gateway was picked as Claude's account: it becomes the route, and Claude
+    /// goes back to its own sign-in.
+    fn migrated(mut self) -> Self {
+        let active = self.active_of(AgentKind::Claude).to_string();
+        if self.gateway.is_none() && self.find(&active).is_some_and(|a| a.kind == AccountKind::Gateway) {
+            self.gateway = Some(active);
+            self.active.remove(&AgentKind::Claude);
+        }
+        self
+    }
 }
 
 static ROOT: OnceLock<PathBuf> = OnceLock::new();
@@ -113,7 +132,7 @@ fn now_ms() -> u64 { std::time::SystemTime::now().duration_since(std::time::UNIX
 fn unreadable(e: impl std::fmt::Display) -> AppError { app_err!("accounts.storeFailed", "Không lưu được danh sách tài khoản: {detail}", detail = e) }
 
 pub fn load(store: &Store) -> AccountsState {
-    store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str(&raw).ok()).unwrap_or_default()
+    store.setting(KEY).ok().flatten().and_then(|raw| serde_json::from_str::<AccountsState>(&raw).ok()).unwrap_or_default().migrated()
 }
 
 pub fn save_state(store: &Store, state: &AccountsState) -> Result<(), AppError> {
@@ -223,6 +242,20 @@ pub fn set_active_account(store: tauri::State<'_, Store>, agent: AgentKind, id: 
         return Err(app_err!("accounts.notFound", "Không tìm thấy tài khoản."));
     }
     if id == DEFAULT { state.active.remove(&agent); } else { state.active.insert(agent, id); }
+    save_state(&store, &state)?;
+    Ok(state)
+}
+
+/// Claude's route through a gateway, or None for none. The account stays as it is.
+#[tauri::command(async)]
+pub fn set_gateway_route(store: tauri::State<'_, Store>, id: Option<String>) -> Result<AccountsState, AppError> {
+    let mut state = load(&store);
+    if let Some(id) = &id {
+        if state.find(id).is_none_or(|a| a.agent != AgentKind::Claude || a.kind != AccountKind::Gateway) {
+            return Err(app_err!("accounts.notFound", "Không tìm thấy tài khoản."));
+        }
+    }
+    state.gateway = id;
     save_state(&store, &state)?;
     Ok(state)
 }

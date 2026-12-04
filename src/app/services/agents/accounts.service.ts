@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, inject, signal, computed } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { Account, AccountInfo, AccountsState, AgentId, LimitWindow } from '../../core/protocol';
 import { t } from '../../i18n/translate';
@@ -72,6 +72,16 @@ export class AccountsService {
   label(agent: AgentId, id: string | null | undefined): string {
     if (this.deleted(agent, id)) return t('accounts.deleted');
     return this.state().accounts.find((a) => a.id === id && a.agent === agent)?.name ?? t('accounts.default');
+  }
+
+  /** The gateway Claude goes through (on top of its account), when it still exists. */
+  readonly gateway = computed(() => {
+    const id = this.state().gateway ?? null;
+    return id && this.state().accounts.some((a) => a.id === id && a.kind === 'gateway') ? id : null;
+  });
+
+  async useGateway(id: string | null): Promise<void> {
+    this.state.set(await this.backend.setGatewayRoute(id));
   }
 
   async use(agent: AgentId, id: string): Promise<void> {

@@ -114,6 +114,7 @@ export abstract class AgentBackend {
   abstract saveAccount(account: Account, secrets: Record<string, string>): Promise<Account>;
   abstract deleteAccount(id: string): Promise<void>;
   abstract setActiveAccount(agent: AgentId, id: string): Promise<AccountsState>;
+  abstract setGatewayRoute(id: string | null): Promise<AccountsState>;
   abstract revealAccountSecret(id: string, key: string): Promise<string>;
   /** `id`, or `default:<agent>` for the agent's own configuration. */
   abstract accountInfo(id: string): Promise<AccountInfo>;
@@ -371,6 +372,7 @@ export class TauriBackend extends AgentBackend {
   saveAccount(account: Account, secrets: Record<string, string>) { return invoke<Account>('save_account', { account, secrets }); }
   deleteAccount(id: string) { return invoke<void>('delete_account', { id }); }
   setActiveAccount(agent: AgentId, id: string) { return invoke<AccountsState>('set_active_account', { agent, id }); }
+  setGatewayRoute(id: string | null) { return invoke<AccountsState>('set_gateway_route', { id }); }
   revealAccountSecret(id: string, key: string) { return invoke<string>('reveal_account_secret', { id, key }); }
   accountInfo(id: string) { return invoke<AccountInfo>('account_info', { id }); }
   accountUsage(id: string) { return invoke<LimitWindow[] | null>('account_usage', { id }); }

@@ -89,11 +89,10 @@ export class QuickSwitch {
     return { name, initial: name.charAt(0).toUpperCase() };
   });
 
-  /** "Personal · cc-gateway": Claude's account, then the route. */
+  /** "Personal · cc-gateway": Claude's account, then the route (a gateway keeps the account). */
   protected readonly summary = computed(() => {
     const route = this.proxies.current();
-    const claude = this.accounts.active('claude');
-    const account = route?.kind === 'gateway' ? null : this.accounts.label('claude', claude);
+    const account = this.accounts.label('claude', this.accounts.active('claude'));
     return [account, route ? this.routeName(route) : t('quick.direct')].filter(Boolean).join(' · ');
   });
 

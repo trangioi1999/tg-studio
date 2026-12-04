@@ -33,8 +33,10 @@ describe('NetworkSettings', () => {
     expect(el.querySelector('.nw-tests b')?.textContent).toBe('Kiểm tra kết nối');
   });
 
-  it('a proxy routes every agent and a gateway only Claude, never both', async () => {
+  it('a proxy routes every agent and a gateway only Claude, never both, and the account stays', async () => {
     const { fixture, el } = await setup();
+    const accounts = TestBed.inject(AccountsService);
+    const before = accounts.active('claude');
     const use = vi.spyOn(backend, 'useProxy');
     route(el, 'Office proxy').click();
     await settle();
@@ -48,14 +50,17 @@ describe('NetworkSettings', () => {
     await settle();
     fixture.detectChanges();
     expect(use).toHaveBeenLastCalledWith(null);
-    expect(TestBed.inject(AccountsService).active('claude')).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
+    expect(accounts.gateway()).toBe('c0ffee00c0ffee00c0ffee00c0ffee02');
+    expect(accounts.active('claude')).toBe(before);
+    expect(route(el, 'tg-gateway').getAttribute('aria-checked')).toBe('true');
     const results = [...el.querySelectorAll('.nw-test')].map((r) => r.textContent);
     expect(results.filter((r) => r?.includes('không đi qua')).length).toBe(3);
 
     (el.querySelector('.nw-opt') as HTMLElement).click();
     await settle();
     fixture.detectChanges();
-    expect(TestBed.inject(AccountsService).active('claude')).toBe('default');
+    expect(accounts.gateway()).toBeNull();
+    expect(accounts.active('claude')).toBe(before);
     expect(el.querySelector('.nw-opt')?.getAttribute('aria-checked')).toBe('true');
   });
 });

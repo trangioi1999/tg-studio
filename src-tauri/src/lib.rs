@@ -92,6 +92,7 @@ pub fn run() {
             accounts::save_account,
             accounts::delete_account,
             accounts::set_active_account,
+            accounts::set_gateway_route,
             accounts::reveal_account_secret,
             accounts::login::account_info,
             accounts::login::account_usage,
