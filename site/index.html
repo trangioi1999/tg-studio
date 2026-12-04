@@ -47,6 +47,7 @@ header.nav .wrap { display: flex; align-items: center; gap: 10px; padding-block:
 .nav .spacer { flex: 1; }
 .nav a.link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--fg-2); text-decoration: none; font-size: 14.5px; }
 .nav a.link:hover { color: var(--fg); }
+@media (max-width: 520px) { .nav .tag, .nav a.link[href="ui-review/"] { display: none; } }
 
 .hero { padding-block: 48px 64px; display: grid; gap: 40px; }
 .hero-copy { max-width: 900px; }
@@ -156,6 +157,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
     <img class="mark" src="media/app-icon-128.png" alt="" width="34" height="34">
     <strong>TG Studio</strong><span class="tag">bản thử nghiệm</span>
     <span class="spacer"></span>
+    <a class="link" href="ui-review/">Xem mọi màn hình</a>
     <a class="link" href="#cai-dat">Cài đặt</a>
   </div>
 </header>
@@ -243,6 +245,7 @@ footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
   <section>
     <div class="wrap">
       <h2>Các phần còn lại của app</h2>
+      <p class="sub">Xem đủ 24 màn hình của app, theo từng luồng: <a href="ui-review/">mở bộ sưu tập màn hình →</a></p>
       <ul class="more">
         <li><h3>Trạng thái ở cột trái</h3><p><span class="pill p-run">Đang làm</span><span class="pill p-wait">Chờ duyệt</span><span class="pill p-ok">✓ Xong</span> cho từng cuộc trò chuyện, và một dòng trạng thái trên ô chat.</p></li>
         <li><h3>Chỉ hỏi nhanh như CLI</h3><p>Claude giữ một phiên cho cả cuộc trò chuyện nên câu sau trả lời ngay, chữ hiện ra trong lúc agent đang viết.</p></li>
