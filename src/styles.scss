@@ -8,7 +8,8 @@
 ::-webkit-scrollbar-thumb { background: var(--active); border: 2px solid transparent; border-radius: var(--r-md); background-clip: padding-box; }
 ::-webkit-scrollbar-thumb:hover { background-color: var(--line-strong); }
 ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
-html, body { height: 100%; margin: 0; background: var(--surface-bg); color: var(--text); font: var(--fs-md)/1.5 var(--font); font-weight: 450; text-rendering: optimizeLegibility; }
+/* The window never scrolls as a whole: each pane scrolls itself (a scrollIntoView used to drag the page up). */
+html, body { height: 100%; margin: 0; overflow: hidden; overscroll-behavior: none; background: var(--surface-bg); color: var(--text); font: var(--fs-md)/1.5 var(--font); font-weight: 450; text-rendering: optimizeLegibility; }
 button, input, select, textarea { font: inherit; color: inherit; }
 :focus-visible { outline: 2px solid var(--focus); outline-offset: 1px; }
 code, .mono { font-family: var(--mono); font-size: var(--fs-sm); font-feature-settings: 'calt' 0; }
@@ -198,7 +199,13 @@ tg-diff-viewer, tg-code-editor, tg-source-viewer, tg-compare { flex: 1; min-heig
 .chg-commit-row { display: flex; align-items: center; gap: 12px; }
 .chg-commit-row .dim { flex: 1; min-width: 0; font-size: var(--fs-xs); }
 .chg-group { display: flex; flex-direction: column; gap: 1px; }
-.chg-group-head { margin: 0 0 4px; padding: 2px 4px; }
+.chg-group-head { display: flex; align-items: center; gap: 4px; margin: 0 0 2px; padding: 4px; border: 0; border-radius: var(--r-xs); background: transparent; color: inherit; cursor: pointer; text-align: left; }
+.chg-group-head:hover { background: var(--hover); }
+.chg-caret { width: 14px; height: 14px; color: var(--muted); transition: transform var(--t-quick) var(--ease-standard); }
+.chg-group-head[aria-expanded='true'] .chg-caret { transform: rotate(90deg); }
+.chg-own { flex: none; padding: 0 6px; border-radius: var(--r-full); background: var(--hover); color: var(--muted); font-size: 11px; }
+/* Selection, notes and the commit card stay on top while the file list scrolls. */
+.rv-top { position: sticky; top: -10px; z-index: 2; display: flex; flex-direction: column; gap: 10px; margin: -10px -10px 0; padding: 10px 10px 8px; background: var(--bg); border-bottom: 1px solid var(--line-soft); }
 .chg-row { display: flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 4px 4px 8px; border-radius: var(--r-sm); font-size: 13px; }
 .chg-row:hover { background: var(--hover); }
 .chg-path { display: flex; flex: 1; flex-direction: column; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); font: 13px var(--font); text-align: left; cursor: pointer; }

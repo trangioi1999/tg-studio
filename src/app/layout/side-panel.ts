@@ -1,5 +1,5 @@
 import { EmptyState } from '../shared/ui/empty-state';
-import { Component, DestroyRef, ElementRef, afterNextRender, computed, inject, signal } from '@angular/core';
+import { Component, DestroyRef, ElementRef, afterNextRender, computed, effect, inject, signal, untracked } from '@angular/core';
 import { ProgressPanel } from '../features/chat/progress/progress-panel';
 import { Compare } from '../features/compare/compare';
 import { DiffViewer } from '../features/changes/diff-viewer';
@@ -71,7 +71,7 @@ import { I18nKey, t } from '../i18n/translate';
           <div class="cv-changed">
             @if (selectedTask(); as r) {
               @for (f of changed(); track f.path) {
-                <button class="cv-file" [class.on]="isOpen(r.id, f.path)" [disabled]="f.status === 'D' || f.binary" [title]="f.path" (click)="openFile(r.id, f.path)">
+                <button class="cv-file" [class.on]="isOpen(r.id, f.path)" [disabled]="f.status === 'D' || f.binary" [title]="f.path" (click)="f.own ? workspace.openSource(f.path) : openFile(r.id, f.path)">
                   <tg-file-icon [name]="f.path" />
                   <span class="ellipsis">{{ base(f.path) }}</span>
                   <span class="mono cv-st" [attr.data-st]="f.status">{{ f.status }}</span>
@@ -119,9 +119,14 @@ export class SidePanel {
   protected readonly code = computed(() => this.ui.view() === 'code');
   /** Its file column: the project's tree, or the files the selected run changed. */
   protected readonly nav = signal<'files' | 'changes'>('files');
+  /** The agent's changes, then the user's own uncommitted files (the same list as Thay đổi). */
   protected readonly changed = computed(() => {
     const r = this.selectedTask();
-    return r ? (this.workspace.diffs()[r.id] ?? []) : [];
+    if (!r) return [];
+    const agent = (this.workspace.diffs()[r.id] ?? []).map((f) => ({ path: f.path, status: f.status, binary: f.binary, own: false }));
+    const seen = new Set(agent.map((f) => f.path));
+    const own = (this.workspace.own()[r.id] ?? []).filter((f) => !seen.has(f.path)).map((f) => ({ path: f.path, status: f.status, binary: false, own: true }));
+    return [...agent, ...own];
   });
 
   protected base(path: string): string {
@@ -138,8 +143,7 @@ export class SidePanel {
 
   protected count(tab: PanelTab): number {
     if (tab === 'changes') {
-      const r = this.selectedTask();
-      return r ? (this.workspace.diffs()[r.id]?.length ?? 0) : 0;
+      return this.changed().length;
     }
     return 0;
   }
@@ -159,6 +163,12 @@ export class SidePanel {
   }
 
   constructor() {
+    // Opening the Code view's change list reads the run's changes again (a question run is not
+    // refreshed as it works, and the user may have edited files elsewhere).
+    effect(() => {
+      const r = this.selectedTask();
+      if (r && this.code() && this.nav() === 'changes') untracked(() => void this.workspace.refresh(r.id));
+    });
     const el = inject<ElementRef<HTMLElement>>(ElementRef).nativeElement;
     const destroy = inject(DestroyRef);
     afterNextRender(() => {

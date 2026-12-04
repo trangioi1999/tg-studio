@@ -9,18 +9,31 @@ import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { errorText } from '../../shared/utils/errors';
-import { t } from '../../i18n/translate';
+import { I18nKey, t } from '../../i18n/translate';
 
 /**
  * A run's changes as git sees them, like an editor's Source Control view: commit or revert
  * whole files, no step per hunk. A direct run's changes are already in the user's folder;
  * a draft's are applied to the folder in one go first.
  */
+type Kind = 'modified' | 'added' | 'deleted' | 'renamed';
+interface Row { path: string; status: string; own: boolean; file: FileDiff | null }
+const KINDS: { kind: Kind; label: I18nKey }[] = [
+  { kind: 'modified', label: 'code.chg.groupModified' }, { kind: 'added', label: 'code.chg.groupAdded' },
+  { kind: 'deleted', label: 'code.chg.groupDeleted' }, { kind: 'renamed', label: 'code.chg.groupRenamed' },
+];
+/** Git's letter (`?` untracked) as a kind of change. */
+function kindOf(status: string): Kind {
+  const s = status.trim().charAt(0);
+  return s === 'A' || s === '?' ? 'added' : s === 'D' ? 'deleted' : s === 'R' || s === 'C' ? 'renamed' : 'modified';
+}
+
 @Component({
   selector: 'tg-diff-viewer',
   imports: [AgentAvatar, EmptyState],
   template: `
     <div class="review" [style.--agent]="color()">
+      <div class="rv-top">
       <div class="review-bar">
         @if (direct() === true && files().length + own().length) {
           <span class="rv-sel">
@@ -67,7 +80,7 @@ import { t } from '../../i18n/translate';
               {{ generating() ? t('code.chg.generating') : t('code.chg.generate') }}
             </button>
           </div>
-          <textarea id="rv-msg" class="mono" rows="5" [value]="message()" [disabled]="generating()" (input)="edited.set($any($event.target).value)"></textarea>
+          <textarea id="rv-msg" class="mono" rows="3" [value]="message()" [disabled]="generating()" (input)="edited.set($any($event.target).value)"></textarea>
           <span class="rv-hint">{{ t('code.chg.onlyPicked') }}</span>
           <button class="btn primary rv-commit" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>
@@ -76,49 +89,43 @@ import { t } from '../../i18n/translate';
         </section>
       }
 
-      @if (files().length) {
-        <section class="chg-group" [attr.aria-label]="t('code.chg.agentChanges')">
-          <h3 class="st-lbl chg-group-head">{{ direct() === false ? t('code.chg.inDraft') : t('code.chg.ofAgent') }} · {{ files().length }}</h3>
-          @for (f of files(); track f.path) {
-            <div class="chg-row" [class.on]="picked().has(f.path)">
-              @if (direct() === true) {
-                <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
+      </div>
+      @for (g of groups(); track g.kind) {
+        <section class="chg-group" [attr.aria-label]="t(g.label)">
+          <button type="button" class="chg-group-head" [attr.aria-expanded]="!collapsed().has(g.kind)" (click)="fold(g.kind)">
+            <svg class="ic chg-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 6l6 6-6 6"/></svg>
+            <span class="st-lbl">{{ t(g.label) }} · {{ g.rows.length }}</span>
+          </button>
+          @if (!collapsed().has(g.kind)) {
+          @for (row of g.rows; track row.path) {
+            <div class="chg-row" [class.on]="picked().has(row.path)">
+              @if (direct() === true || row.own) {
+                <input type="checkbox" [checked]="picked().has(row.path)" (change)="toggle(row.path)" [attr.aria-label]="t('code.chg.pick', { path: row.path })" />
               }
-              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
-              <button class="chg-path" (click)="openFile(f.path)" [title]="f.path">
-                <span class="chg-name">{{ base(f.path) }}</span>
-                @if (dir(f.path)) { <span class="chg-dir dim">{{ dir(f.path) }}</span> }
+              <span class="file-status" [attr.data-status]="row.status" [attr.title]="statusLabel(row.status)">{{ row.status }}</span>
+              <button class="chg-path" (click)="row.own ? workspace.openSource(row.path) : openFile(row.path)" [title]="row.path">
+                <span class="chg-name">{{ base(row.path) }}</span>
+                @if (dir(row.path)) { <span class="chg-dir dim">{{ dir(row.path) }}</span> }
               </button>
-              <tg-agent-avatar [agent]="agent()" [size]="14" />
-              @if (f.binary) { <span class="hunk-count dim">{{ t('code.chg.binary') }}</span> }
-              @else { <span class="hunk-count"><span class="plus">+{{ count(f, '+') }}</span>@if (count(f, '-')) { <span class="minus">−{{ count(f, '-') }}</span>}</span> }
-              @if (confirmingRevert() === f.path) {
-                <button class="btn danger sm" [disabled]="busy() || running()" (click)="revert([f.path])" (blur)="confirmingRevert.set(null)"
-                  [attr.aria-label]="t('code.chg.confirmRevertFile', { path: f.path })">{{ t('code.chg.revertAsk') }}</button>
+              @if (row.file; as f) {
+                <tg-agent-avatar [agent]="agent()" [size]="14" />
+                @if (f.binary) { <span class="hunk-count dim">{{ t('code.chg.binary') }}</span> }
+                @else { <span class="hunk-count"><span class="plus">+{{ count(f, '+') }}</span>@if (count(f, '-')) { <span class="minus">−{{ count(f, '-') }}</span>}</span> }
+                @if (confirmingRevert() === f.path) {
+                  <button class="btn danger sm" [disabled]="busy() || running()" (click)="revert([f.path])" (blur)="confirmingRevert.set(null)"
+                    [attr.aria-label]="t('code.chg.confirmRevertFile', { path: f.path })">{{ t('code.chg.revertAsk') }}</button>
+                } @else {
+                  <button class="rv-ib sm" [disabled]="busy() || running()" (click)="confirmingRevert.set(f.path)"
+                    [title]="direct() === false ? t('code.chg.dropDraftFile') : t('code.chg.revertFileHint')"
+                    [attr.aria-label]="t('code.chg.revertFile', { path: f.path })">
+                    <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                  </button>
+                }
               } @else {
-                <button class="rv-ib sm" [disabled]="busy() || running()" (click)="confirmingRevert.set(f.path)"
-                  [title]="direct() === false ? t('code.chg.dropDraftFile') : t('code.chg.revertFileHint')"
-                  [attr.aria-label]="t('code.chg.revertFile', { path: f.path })">
-                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
-                </button>
+                <span class="chg-own" [title]="t('code.chg.ownEdits')">{{ t('code.chg.youTag') }}</span>
               }
             </div>
           }
-        </section>
-      }
-
-      @if (own().length) {
-        <section class="chg-group" [attr.aria-label]="t('code.chg.ownEdits')">
-          <h3 class="st-lbl chg-group-head">{{ t('code.chg.ownEdits') }} · {{ own().length }}</h3>
-          @for (f of own(); track f.path) {
-            <div class="chg-row" [class.on]="picked().has(f.path)">
-              <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
-              <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
-              <button class="chg-path" (click)="workspace.openSource(f.path)" [title]="f.path">
-                <span class="chg-name">{{ base(f.path) }}</span>
-                @if (dir(f.path)) { <span class="chg-dir dim">{{ dir(f.path) }}</span> }
-              </button>
-            </div>
           }
         </section>
       }
@@ -229,6 +236,19 @@ export class DiffViewer {
     return status === 'M' ? t('code.chg.statusM') : status === 'A' ? t('code.chg.statusA') : status === 'D' ? t('code.chg.statusD') : status;
   }
   protected readonly paths = computed(() => this.files().map((f) => f.path));
+  /** Files by kind of change (board `Review`), the agent's and the user's together. */
+  protected readonly groups = computed(() => {
+    const rows: Row[] = [
+      ...this.files().map((f) => ({ path: f.path, status: f.status, own: false, file: f })),
+      ...this.own().map((f) => ({ path: f.path, status: f.status, own: true, file: null })),
+    ];
+    return KINDS.map((k) => ({ kind: k.kind, label: k.label, rows: rows.filter((r) => kindOf(r.status) === k.kind) })).filter((g) => g.rows.length);
+  });
+  /** Groups the user folded. */
+  protected readonly collapsed = signal<Set<string>>(new Set());
+  protected fold(kind: string): void {
+    this.collapsed.update((s) => { const next = new Set(s); if (next.has(kind)) next.delete(kind); else next.add(kind); return next; });
+  }
   protected readonly commitPaths = computed(() => {
     if (this.direct() === false) return this.applied();
     const picked = this.picked();

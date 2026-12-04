@@ -97,7 +97,8 @@ describe('DiffViewer (changes as git sees them)', () => {
     setLang('en');
     fixture.detectChanges();
     expect(el.querySelector('.review-bar')!.textContent).toContain('2 files · +7 −1');
-    expect(el.textContent).toContain('Your edits');
+    expect(el.textContent).toContain('Modified · 2');
+    expect(el.textContent).toContain('Added · 1');
     expect(button('Commit').textContent).toContain('Commit 2 selected');
     expect(el.querySelector('.file-status')!.getAttribute('title')).toBe('Modified');
   });
@@ -106,10 +107,25 @@ describe('DiffViewer (changes as git sees them)', () => {
     const { el, button } = await setup();
     expect(el.querySelector('.review-bar')!.textContent).toContain('2 tệp · +7 −1');
     const boxes = [...el.querySelectorAll<HTMLInputElement>('.chg-row input[type=checkbox]')];
-    expect(boxes.map((b) => b.checked)).toEqual([true, true, false]);
-    expect(el.textContent).toContain('Bạn tự sửa');
+    // By kind of change, the agent's and the user's together: Đã sửa (a.ts, notes.md), Tệp mới (new.ts).
+    expect([...el.querySelectorAll('.chg-group-head')].map((h) => h.textContent!.trim())).toEqual(['Đã sửa · 2', 'Tệp mới · 1']);
+    expect([...el.querySelectorAll('.chg-name')].map((n) => n.textContent)).toEqual(['a.ts', 'notes.md', 'new.ts']);
+    expect(boxes.map((b) => b.checked)).toEqual([true, false, true]);
+    expect(el.querySelector('.chg-own')?.textContent).toBe('bạn');
     expect(button('Commit').textContent).toContain('Commit 2 tệp đã chọn');
     expect(el.querySelector('textarea')!.value).toBe('Thêm export CSV');
+  });
+
+  it('folds a group and keeps the selection and the commit card on top', async () => {
+    const { el, fixture } = await setup();
+    expect(el.querySelector('.rv-top .review-bar')).not.toBeNull();
+    expect(el.querySelector('.rv-top .commit-box')).not.toBeNull();
+    const head = el.querySelector<HTMLButtonElement>('.chg-group-head')!;
+    head.click(); fixture.detectChanges();
+    expect(head.getAttribute('aria-expanded')).toBe('false');
+    expect([...el.querySelectorAll('.chg-name')].map((n) => n.textContent)).toEqual(['new.ts']);
+    head.click(); fixture.detectChanges();
+    expect(el.querySelectorAll('.chg-name').length).toBe(3);
   });
 
   it('counts the selection and picks all or none, like the Review board', async () => {
@@ -130,8 +146,8 @@ describe('DiffViewer (changes as git sees them)', () => {
   it('commits exactly the picked files, the user\'s own only when ticked', async () => {
     const { backend, el, button, settle } = await setup();
     const boxes = [...el.querySelectorAll<HTMLInputElement>('.chg-row input[type=checkbox]')];
-    boxes[1].click(); // untick src/new.ts
-    boxes[2].click(); // tick notes.md
+    boxes[1].click(); // tick notes.md
+    boxes[2].click(); // untick src/new.ts
     await settle();
     button('Commit').click();
     await settle();

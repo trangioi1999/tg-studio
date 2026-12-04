@@ -1,6 +1,6 @@
 import { Injectable, WritableSignal, computed, inject, linkedSignal, signal, untracked } from '@angular/core';
 import { AgentBackend } from '../core/backend';
-import { FileDiff, Project, RepoInfo } from '../core/protocol';
+import { FileDiff, OwnChange, Project, RepoInfo } from '../core/protocol';
 import { RunsService } from './runs/runs.service';
 import { errorText } from '../shared/utils/errors';
 
@@ -57,6 +57,8 @@ export class WorkspaceService {
   /** Worktree files and pending changes per task run, shared by explorer, editor and tabs. */
   readonly files = signal<Record<string, string[]>>({});
   readonly diffs = signal<Record<string, FileDiff[]>>({});
+  /** Uncommitted files of a direct run's folder the agent did not change, by run. */
+  readonly own = signal<Record<string, OwnChange[]>>({});
   /** Unsaved edits, kept while the editor is closed by moving to another kind of tab. */
   readonly unsaved = new Map<string, string>();
   /** A draft's files once applied to the folder, by run: what its commit takes. Kept here,
@@ -222,10 +224,11 @@ export class WorkspaceService {
   async refresh(runId: string): Promise<void> {
     const ticket = (this.loads[runId] = (this.loads[runId] ?? 0) + 1);
     try {
-      const [files, diffs] = await Promise.all([this.runs.listFiles(runId), this.runs.getDiff(runId)]);
+      const [files, diffs, own] = await Promise.all([this.runs.listFiles(runId), this.runs.getDiff(runId), this.runs.ownChanges(runId).catch(() => null)]);
       if (ticket !== this.loads[runId]) return;
       this.files.update((f) => ({ ...f, [runId]: files }));
       this.diffs.update((d) => ({ ...d, [runId]: diffs }));
+      this.own.update((o) => ({ ...o, [runId]: own?.files ?? [] }));
       this.refreshErrors.update(({ [runId]: _, ...rest }) => rest);
     } catch (e) {
       if (ticket !== this.loads[runId]) return;
