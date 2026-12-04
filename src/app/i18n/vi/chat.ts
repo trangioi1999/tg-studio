@@ -140,6 +140,8 @@ export const chat = {
 
   // Command menu
   'chat.cmd.label': 'Skill và lệnh của agent',
+  'chat.cmd.head': 'Lệnh và skill của {agent}',
+  'chat.cmd.insert': 'chèn',
   'chat.cmd.loading': 'Đang đọc skill của {agent}…',
   'chat.cmd.none': '{agent} không có skill hay lệnh nào khớp "{query}".',
   'chat.cmd.group.project': 'Skill của dự án',

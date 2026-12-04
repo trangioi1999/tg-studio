@@ -24,6 +24,29 @@ const run = (over: Partial<Run>): Run => ({
 }) as Run;
 
 describe('Bottom panel log', () => {
+  it('opens in the Code view, folds back in Chat, and remembers a fold made in Code', async () => {
+    try { localStorage.removeItem('tg.codeTermFolded'); } catch { /* none */ }
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });
+    const ui = TestBed.inject(UiService);
+    await flush();
+    const fixture = TestBed.createComponent(Terminal);
+    fixture.detectChanges();
+    const el = fixture.nativeElement as HTMLElement;
+    const open = () => el.querySelector('.sp-drawer-toggle')!.getAttribute('aria-expanded');
+    expect(open()).toBe('false');
+    ui.setView('code');
+    fixture.detectChanges();
+    expect(open()).toBe('true');
+    el.querySelector<HTMLButtonElement>('.sp-drawer-toggle')!.click();
+    fixture.detectChanges();
+    ui.setView('chat');
+    fixture.detectChanges();
+    ui.setView('code');
+    fixture.detectChanges();
+    expect(open()).toBe('false');
+    try { localStorage.removeItem('tg.codeTermFolded'); } catch { /* none */ }
+  });
+
   it('counts errors on the Log tab and stops following when turned off', async () => {
     try { localStorage.removeItem('tg.bottom'); } catch { /* none */ }
     TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new FakeBackend() }] });

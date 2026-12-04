@@ -9,6 +9,10 @@ import { t } from '../../../i18n/translate';
   template: `
     @if (chat.cmdMenu(); as cm) {
       <div class="pop cmd-pop" role="listbox" id="cmd-list" [attr.aria-label]="t('chat.cmd.label')">
+        <div class="cmd-head" aria-hidden="true">
+          <span>{{ t('chat.cmd.head', { agent: short(cm.agent) }) }}</span>
+          <span class="cmd-tip"><span class="kbd">tab</span>{{ t('chat.cmd.insert') }}</span>
+        </div>
         @if (cm.loading) {
           <span class="mo-skels" role="status" [attr.aria-label]="t('chat.cmd.loading', { agent: cm.agent })"><span class="mo-skel"></span><span class="mo-skel"></span><span class="mo-skel"></span></span>
         } @else {
@@ -33,4 +37,5 @@ import { t } from '../../../i18n/translate';
 export class CommandMenu {
   protected readonly t = t;
   protected readonly chat = inject(ChatState);
+  protected short(name: string): string { return name.replace(/ (Code|CLI)$/, ''); }
 }

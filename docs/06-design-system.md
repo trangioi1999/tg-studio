@@ -158,6 +158,9 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Phím: ⌘J bật/tắt panel phải (đã có từ trước, thay cho bật/tắt khung), ⌘K trong terminal xoá màn hình (chỉ macOS; Windows/Linux Ctrl+K là phím của shell; ngoài terminal ⌘K vẫn là Tìm kiếm), ⌃C dừng (xterm gửi thẳng), ⌘⇧L sang Log, ⌘T mở và focus tab Terminal. Phím nằm trong tooltip của tab và nút Xoá.
 - Lệch board, giữ hành vi thật: xterm vẽ output nên khối không được vẽ trong dòng chữ; thanh khối (`.tk`, trên xterm) hiện lệnh **mới nhất** với vạch, trạng thái, thời gian và nút, output vẫn ở xterm ngay dưới. Không có prompt `~/dự án main*` trong khối (shell tự vẽ prompt). Mỗi cuộc trò chuyện một shell nên không có `+` shell mới; ⌘T mở terminal của cuộc trò chuyện. **Nhờ <agent> sửa** gửi lệnh, mã thoát và 60 dòng output cuối qua `RunsService.sendMessage` cho run đang chọn, chỉ khi phiên đang rảnh; không có cho mã 130 (⌃C). **Phóng to** cho khung dưới chiếm cả panel phải (các pane chỉ ẩn).
 
+- View Code (board `Code`): khung dưới mở sẵn khi vào view Code (thu gọn ở đó thì lần sau vẫn thu gọn, `tg.codeTermFolded`); về Chat thì khung gập lại. Thanh trạng thái của editor ghi `<Agent> is editing this file` (chấm sống, chữ `--accent-text`) ở đầu phải khi agent đang ở tệp đó; tab có chấm cho tệp đã đổi, breadcrumb có `<Agent> edited N lines · Review diff`, cây tệp có chữ A/M.
+- Lệch board, giữ hành vi thật: board vẽ ba khối lệnh mẫu (git status, test hỏng, npm run dev); app mở shell thật của cuộc trò chuyện nên lúc đầu chỉ có prompt.
+
 ### 6.2 Usage & cost
 
 - Đầu trang: khoảng thời gian (Hôm nay / 7 ngày / 14 ngày / Tháng), tài khoản, Xuất CSV.
@@ -189,6 +192,8 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Nền vùng chat: vệt `radial-gradient(600px 420px at 70% 100%, var(--glow), transparent)` (`--glow` hai theme), tắt khi có ảnh nền.
 - Panel phải: tab **Progress** | **Changes N** (huy hiệu tối) | **Files**. Progress (CSS `pg-`): nhãn CAPS `Plan · d / t` với vòng 14 px và dòng phụ cho bước đang làm; `Agents in this chat` (logo 18, tên ngắn đậm, `vai trò · trạng thái`, chấm màu trạng thái; bấm mở cửa sổ agent); `Context` (chip tệp, đính kèm, MCP, tệp ghi nhớ); thẻ `N files changed · +a −r · ready to commit` + **Review →** mở tab Changes.
 - Lệch board, giữ hành vi thật: còn tab **Files** (view Code dùng nó); bước của kế hoạch không có meta `3 files`/`+18` và dòng phụ cho bước đã xong (ACP `plan` chỉ có nội dung và trạng thái); chip Context chỉ có trong phiên đang mở (tool call không lưu đường dẫn vào lịch sử); làn thời gian của tab Agent cũ đã bỏ, xem agent ở màn Agents (⌘2).
+
+- Menu `/` (board `SlashCommands`): hàng đầu `<Agent> commands and skills` + `tab insert` (Tab hoặc ⏎ chèn lệnh đang chọn), nhãn nhóm CAPS, tên lệnh mono cột ≥ 152 px rồi mô tả `--muted` một dòng. Lệch board, giữ hành vi thật: nhóm theo nơi agent báo (Project skills, Skills on this machine, Plugins, Commands), không có "Built in" riêng; lệnh có tham số hiện gợi ý mono giữa tên và mô tả.
 
 ### 6.5 Chỉ hỏi (board `AskOnly`)
 

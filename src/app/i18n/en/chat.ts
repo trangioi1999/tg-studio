@@ -141,6 +141,8 @@ export const chat: Record<keyof typeof vi, string> = {
 
   // Command menu
   'chat.cmd.label': 'Agent skills and commands',
+  'chat.cmd.head': '{agent} commands and skills',
+  'chat.cmd.insert': 'insert',
   'chat.cmd.loading': 'Reading {agent} skills…',
   'chat.cmd.none': '{agent} has no skill or command matching "{query}".',
   'chat.cmd.group.project': 'Project skills',

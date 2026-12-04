@@ -1010,10 +1010,13 @@ tg-user-message { font-size: calc(var(--fs-lg) * var(--chat-scale)); }
 .pop { position: absolute; left: 0; bottom: calc(100% + 8px); z-index: 21; border: 1px solid var(--line-strong); border-radius: var(--r-lg); background: var(--raised); box-shadow: var(--shadow-pop); padding: 6px; }
 .cx.big .pop { bottom: auto; top: calc(100% + 8px); }
 .cmd-pop { right: 0; width: auto; max-height: 340px; overflow-y: auto; display: flex; flex-direction: column; gap: 1px; }
-.cmd-group { padding: 8px 8px 4px; color: var(--muted); font-size: var(--fs-sm); font-weight: 500; }
+.cmd-head { position: sticky; top: -6px; z-index: 1; display: flex; align-items: center; gap: 8px; margin: -6px -6px 2px; padding: 8px 14px; border-bottom: 1px solid var(--line-soft); background: inherit; color: var(--muted); font-size: var(--fs-sm); }
+.cmd-tip { margin-left: auto; display: inline-flex; align-items: center; gap: 4px; color: var(--muted); }
+.cmd-tip .kbd { margin: 0; opacity: 1; }
+.cmd-group { padding: 8px 8px 4px; color: var(--muted); font-size: var(--fs-xs); font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; }
 .cmd-opt { width: 100%; min-height: 32px; display: flex; align-items: center; gap: 8px; padding: 0 8px; border: 0; border-radius: var(--r-md); background: transparent; color: var(--text-2); font-size: var(--fs-md); text-align: left; cursor: pointer; }
 .cmd-opt:hover, .cmd-opt.on { background: var(--active); color: var(--text); }
-.cmd-name { flex: none; color: var(--text); font-size: var(--fs-sm); }
+.cmd-name { flex: none; min-width: 152px; color: var(--text); font-size: var(--fs-sm); }
 .cmd-hint { flex: none; color: var(--faint); font-size: var(--fs-xs); }
 .cmd-desc { flex: 1; min-width: 0; color: var(--muted); font-size: var(--fs-sm); }
 .agent-pop { display: flex; gap: 6px; width: 580px; max-width: calc(100vw - 80px); }
@@ -1440,6 +1443,7 @@ body.resizing-y, body.resizing-y * { cursor: row-resize !important; user-select:
 
 /* Status line under an editor (tg-editor-status) */
 .editor-status { flex: none; height: 22px; display: flex; align-items: center; gap: 12px; padding: 0 12px; border-top: 1px solid var(--line-soft); background: var(--surface-panel); color: var(--text-2); font-size: var(--fs-xs); white-space: nowrap; overflow: hidden; }
+.editor-status .es-live { display: inline-flex; align-items: center; gap: 6px; color: var(--accent-text); font-weight: 600; }
 .es-btn { height: 18px; padding: 0 6px; border: 0; border-radius: var(--r-xs); background: transparent; color: var(--muted); font: inherit; cursor: pointer; }
 .es-btn:hover { background: var(--hover); color: var(--text); }
 .es-btn.on { color: var(--text); background: var(--hover); }

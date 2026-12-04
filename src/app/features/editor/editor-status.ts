@@ -2,7 +2,7 @@ import { Component, input, output } from '@angular/core';
 import { EditorStatus } from './monaco';
 import { t } from '../../i18n/translate';
 
-/** The line under an editor: cursor, selection, language and word wrap. */
+/** The line under an editor: cursor, selection, language, word wrap and the agent in the file. */
 @Component({
   selector: 'tg-editor-status',
   host: { class: 'editor-status' },
@@ -16,6 +16,7 @@ import { t } from '../../i18n/translate';
     @if (note()) { <span class="dim">{{ note() }}</span> }
     <button class="es-btn" [class.on]="wrap()" [attr.aria-pressed]="wrap()" [title]="t('code.ed.wrapTitle')" (click)="toggleWrap.emit()">{{ t('code.ed.wrap') }}</button>
     @if (status(); as s) { <span>{{ s.language === 'plaintext' ? t('code.ed.plainText') : s.language }}</span> }
+    @if (live()) { <span class="es-live" role="status"><span class="live-dot" aria-hidden="true"></span>{{ live() }}</span> }
   `,
 })
 export class EditorStatusBar {
@@ -23,5 +24,7 @@ export class EditorStatusBar {
   readonly status = input<EditorStatus | null>(null);
   readonly wrap = input(false);
   readonly note = input<string | null>(null);
+  /** "Claude Code is editing this file" while the agent is in this file (board `Code`, right end). */
+  readonly live = input<string | null>(null);
   readonly toggleWrap = output<void>();
 }

@@ -16,6 +16,8 @@ import { IS_MAC, KEYS } from '../../shared/utils/keys';
 import { t } from '../../i18n/translate';
 
 const TAB_KEY = 'tg.bottom';
+/** '1' once the user folds the drawer in the Code view; it then stays folded there. */
+const CODE_FOLDED_KEY = 'tg.codeTermFolded';
 
 /** What the agent is told by "Ask <agent> to fix" on a failed command block. */
 export function commandFixMessage(c: TermCommand): string {
@@ -91,7 +93,7 @@ function readTab(): BottomTab {
           </button>
         }
         <button class="icon-btn sp-drawer-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')"
-          [title]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')" (click)="collapsed.set(!collapsed())">
+          [title]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')" (click)="toggle()">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
         </button>
       </div>
@@ -345,6 +347,15 @@ export class Terminal {
     setTimeout(() => this.copied.set(false), 1500);
   }
 
+  protected toggle(): void {
+    const folded = !this.collapsed();
+    this.collapsed.set(folded);
+    if (!this.ui.codeMode()) return;
+    try {
+      localStorage.setItem(CODE_FOLDED_KEY, folded ? '1' : '0');
+    } catch { /* storage off: the choice lasts this session */ }
+  }
+
   protected show(tab: BottomTab): void {
     this.tab.set(tab);
     this.collapsed.set(false);
@@ -366,6 +377,16 @@ export class Terminal {
   }
 
   constructor() {
+    // The Code view opens with the terminal showing (board `Code`) unless the user folded it there;
+    // back in the chat the drawer folds again so the thread keeps the height.
+    effect(() => {
+      const code = this.ui.codeMode();
+      untracked(() => {
+        let folded = false;
+        try { folded = localStorage.getItem(CODE_FOLDED_KEY) === '1'; } catch { /* default: open */ }
+        this.collapsed.set(code ? folded : true);
+      });
+    });
     // Ask where the selected run works; without a run (or a worktree), the project folder.
     let asked = 0;
     effect(() => {

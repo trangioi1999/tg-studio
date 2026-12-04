@@ -44,15 +44,12 @@ const REMOVED = '#f29b8b';
             <button class="link" (click)="workspace.open({ kind: 'changes', runId: runId() })">{{ t('code.cv.reviewDiff') }}</button></span>
         }
         <span class="spacer"></span>
-        @if (agentHere()) {
-          <span class="live-dot" aria-hidden="true"></span><span class="dim">{{ meta[agent()].name }} {{ hereLabel() }}</span>
-        }
         @if (dirty()) { <button class="btn ghost sm" [disabled]="busy()" (click)="revert()">{{ t('code.ed.revert') }}</button> }
         <button class="btn primary sm" [disabled]="busy() || running() || !dirty()" (click)="save()">{{ t('common.save') }}<span class="kbd">{{ keys.save }}</span></button>
       </div>
       @if (error()) { <p class="error-text pad" role="alert">{{ error() }}</p> }
       <div #host class="editor-host"></div>
-      <tg-editor-status [status]="status()" [wrap]="wrap()" [note]="running() ? t('code.ed.readOnlyRunning') : null" (toggleWrap)="toggleWrap?.()" />
+      <tg-editor-status [status]="status()" [wrap]="wrap()" [note]="running() ? t('code.ed.readOnlyRunning') : null" [live]="agentHere() ? meta[agent()].name + ' ' + hereLabel() : null" (toggleWrap)="toggleWrap?.()" />
     </div>
   `,
 })
