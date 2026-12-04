@@ -154,3 +154,20 @@ describe('ThreadsService', () => {
     expect(TestBed.inject(WorkspaceService).folder()).toBe('/ba');
   });
 });
+
+describe('ThreadsService.removeConfirm (board ConfirmDelete)', () => {
+  it('lists each agent session with its turns and cost, and the draft that goes', () => {
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: new MockBackend() }] });
+    const runs = TestBed.inject(RunsService);
+    runs.runs.set([
+      run({ id: 'a', prompt: 'Sửa đăng nhập', place: 'draft', lines: [{ tone: 'user', text: 'tiếp' }] as Run['lines'], usage: { inputTokens: 0, cachedInputTokens: 0, outputTokens: 0, costUsd: 1.37 } as Run['usage'] }),
+      run({ id: 'b', agent: 'codex', parent: 'a', startedAt: 2 }),
+      run({ id: 'a~1', parent: 'a', startedAt: 3 }),
+    ]);
+    const spec = TestBed.inject(ThreadsService).removeConfirm('t')!;
+    expect(spec.title).toBe('Xoá “Sửa đăng nhập”?');
+    expect(spec.items.map((i) => [i.name, i.tone ?? null])).toEqual([['Claude · 2 lượt', null], ['Codex · được giao', null], ['Bản nháp', 'gone']]);
+    expect(spec.items[0].value).toBe('$1.37');
+    expect(spec.note).toContain('Bản nháp chưa áp');
+  });
+});

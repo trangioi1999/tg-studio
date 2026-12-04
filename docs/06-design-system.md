@@ -113,6 +113,22 @@ Quy tắc:
 - Chỉ animate `transform` và `opacity`.
 - Tôn trọng `prefers-reduced-motion` **và** `[data-motion='light']` (cài đặt của app): vòng lặp dừng, chuyển cảnh còn fade ≤ 140 ms.
 - Board `Motion.dc.html` có 12 mẫu (Trạng thái / Nội dung / Phản hồi & điều hướng) và một lượt chạy dàn dựng 12 s làm chuẩn.
+- Mẫu đã có trong `styles.scss` (khối "Motion patterns", T4.2):
+  - **Đang chạy:** vòng `mo-ping` toả ra từ chấm (`.tl-dot`, `.pill-dot` của `running`) mỗi 1.6 s.
+  - **Chờ bạn:** pill/chấm `needs_you` thở (`mo-breathe`, vòng `--wait-bg` hiện rồi tắt).
+  - **Đang nghĩ:** `.dots`, ba chấm nảy 3 px.
+  - **Đang khởi động:** thanh mảnh `.mo-indet` dưới "Đang khởi động…".
+  - **Đang tải nội dung:** skeleton `.mo-skels > .mo-skel`, thay cho spinner trong menu model, menu lệnh, danh sách skill.
+  - **Bước kế hoạch xong:** vòng tròn đầy dần, dấu ✓ hiện.
+  - **Thẻ duyệt đến:** trượt lên 14 px, vòng hổ phách mờ đi.
+  - **Toast:** vào từ phải (`nt-in`), ra về phải (`animate.leave="nt-out"`).
+  - **Đổi view:** nền chọn `.tb-thumb` trượt giữa Chat / Code / Agents; ba nút rộng bằng nhau.
+  - **Số đếm đổi:** `.mo-bump` nảy một lần; số được tạo lại bằng `@for (c of [n]; track c)` nên mỗi giá trị mới chạy lại, cả lần hiện đầu.
+  - Vòng lặp và one-shot đều đứng yên nhờ `@include still` (`src/theme/_motion.scss`).
+  - Lệch board, giữ hành vi thật:
+    - Không có hiệu ứng "dòng code mới lóe" trong editor (Monaco chỉ vẽ vạch và con trỏ agent).
+    - Thanh khởi động nằm dưới tin chờ, không dưới composer.
+    - Chữ của bước kế hoạch đổi màu ngay, không chuyển dần.
 
 ## 6. Thành phần chính
 
@@ -137,9 +153,10 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Luôn tối, kể cả theme sáng: `--t-bg #1B1916`, `--t-bar #211F1C`, `--t-line #2E2A25`, `--t-ink #E9E3D9`, `--t-dim #9A9286`, `--t-mut #6F685E`.
 - Thanh: tab Terminal | Log (Log có badge số lỗi), chip shell theo cuộc trò chuyện hoặc dự án, `+`, rồi Xoá / Phóng to / Thu gọn.
 - Khối lệnh: vạch trạng thái bên trái, ✓ hoặc mã thoát + thời lượng, hover hiện Copy / Chạy lại. Khối hỏng có chip **Nhờ <agent> sửa**. Khối đang chạy có spinner và **Dừng ⌃C**.
-- Khối lệnh cần shell integration (chuỗi OSC kiểu 633 của VS Code) để biết lệnh bắt đầu, kết thúc và mã thoát. Chưa có thì terminal hiện như hiện nay (xterm thuần).
+- Khối lệnh cần shell integration (chuỗi OSC kiểu 633 của VS Code) để biết lệnh bắt đầu, kết thúc và mã thoát. Lõi (`system/shell_marks.rs`) mở zsh với một `ZDOTDIR` tạm (các tệp gọi lại `.zshenv`/`.zprofile`/`.zshrc`/`.zlogin` của người dùng) và bash với `--init-file` (tự đọc profile như shell đăng nhập), đọc dấu trong output và phát event `terminal-command` (`start` có lệnh, `end` có mã thoát và ~4 KB cuối output). Shell khác, Windows, `TG_SHELL_MARKS=0` hay bash đã có trap `DEBUG` thì terminal hiện như hiện nay (xterm thuần).
 - Log: chip lọc (Mọi run / theo agent / Chỉ lỗi), ô lọc chữ, công tắc Theo dõi, Chép tất cả. Mỗi dòng: giờ · logo · agent·loại · nội dung. Lọc không đổi `selectedId`.
-- Phím: ⌘J bật/tắt khung, ⌘K xoá, ⌃C dừng, ⌘⇧L sang Log, ⌘T shell mới.
+- Phím: ⌘J bật/tắt panel phải (đã có từ trước, thay cho bật/tắt khung), ⌘K trong terminal xoá màn hình (chỉ macOS; Windows/Linux Ctrl+K là phím của shell; ngoài terminal ⌘K vẫn là Tìm kiếm), ⌃C dừng (xterm gửi thẳng), ⌘⇧L sang Log, ⌘T mở và focus tab Terminal. Phím nằm trong tooltip của tab và nút Xoá.
+- Lệch board, giữ hành vi thật: xterm vẽ output nên khối không được vẽ trong dòng chữ; thanh khối (`.tk`, trên xterm) hiện lệnh **mới nhất** với vạch, trạng thái, thời gian và nút, output vẫn ở xterm ngay dưới. Không có prompt `~/dự án main*` trong khối (shell tự vẽ prompt). Mỗi cuộc trò chuyện một shell nên không có `+` shell mới; ⌘T mở terminal của cuộc trò chuyện. **Nhờ <agent> sửa** gửi lệnh, mã thoát và 60 dòng output cuối qua `RunsService.sendMessage` cho run đang chọn, chỉ khi phiên đang rảnh; không có cho mã 130 (⌃C). **Phóng to** cho khung dưới chiếm cả panel phải (các pane chỉ ẩn).
 
 ### 6.2 Usage & cost
 
@@ -148,7 +165,71 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Biểu đồ cột chồng theo ngày, màu `chart` của agent, khe 2 px, bo đỉnh 4 px, lưới đô la có nhãn; hôm nay có viền và nhãn số. Hover hiện tooltip. Chú giải kèm tổng.
 - "Theo agent": thanh xếp hạng. Hạn mức gói theo tài khoản (ngưỡng mục 2.5). Bảng "Cuộc trò chuyện tốn nhất": logo, In / Out / Cache, thanh chi phí.
 
-### 6.3 Bảng context (vòng % cạnh ô chat)
+### 6.3 Cài đặt › Kết nối
+
+- Đầu trang: segmented `MCP servers · N | Skills · N` (N của MCP gồm tg-bridge; N của Skills là tổng skill các agent báo), bên phải nút tối **+ Add server**, hoặc **Import folder** + **+ New skill**.
+- MCP: lưới 1.5fr / 1fr. Trái: tg-bridge rồi từng server (chữ tắt 34 px = hai ký tự đầu của tên, dòng mono `transport · lệnh/host · N tools` hoặc `· <dự án> only`, lỗi kiểm tra thay cho dòng đó), pill `Always on` / `Connected` / `Error` / `Off` / `Not tested` (lỗi kiểm tra thắng `Off`), công tắc 36×20. Phải: thẻ của hàng đang chọn (Command, Secrets "· stored in Keychain", Available to, Scope, Tools · N, Test connection / Edit / Remove).
+- Lệch board, giữ hành vi thật: chữ tắt không chọn tay (board có GH, FG, PG); mẫu GitHub/Filesystem/Playwright nằm trong hộp Thêm server ("Start from").
+- Skills: chip agent (logo 16, tên ngắn, số), ô Filter skills (≥ 220 px); nhóm = nhãn CAPS + đường dẫn mono, lưới 3 cột thẻ `/tên` (Codex `$tên`) + tag `project` / `user` / `plugin`.
+- Lệch board, giữ hành vi thật: chip **Library** (thư viện SKILL.md của app) sau các agent; nút đọc lại cạnh ô lọc; nút Cài / Cập nhật / Đưa vào thư viện trong thẻ; nhóm "Có trong thư viện, <agent> chưa có".
+
+### 6.4 Chat
+
+- Composer: chip có chữ (12.5 px, viền `--line`, nền `--raised`, bo 8): `<logo> Claude · <model> ⌄`, quyền (`Ask first` / `Ask only` / `Autonomous`), nơi làm việc (`In place` / `Draft · <nhánh>`); vòng context kèm số mono `62% · 124k / 200k`; nút gửi tối 32 px bo 10 (Dừng cùng kiểu).
+- Thẻ duyệt (board `ChatDark`, cả hai theme): nền `--wait-tint`, viền `--wait-line`, bo 12; đầu thẻ là Tegi đầu 36 px (vòng `--wait` nhấp nháy, chấm `--wait` góc dưới) + `<Agent> wants to run a command` (sửa tệp: `wants to edit a file`, còn lại `wants to use a tool`) + dòng phụ `Tegi is holding the run until you choose`; lệnh trong hộp mono nền `--raised`; nút theo thứ tự **Allow once ⏎** (tối) · **Always allow <luật>** · **Deny**. Khi thẻ mở, Tegi của dock ẩn để chỉ có một Tegi chuyển động.
+- Chữ: tin người dùng và câu trả lời của agent 14 px (× cỡ chữ chat), câu trả lời màu `--text`, line-height 1.55; bong bóng người dùng đệm 10/14, viền `--line`.
+- Tin của agent: logo 24 · tên ngắn 600 13 px · dòng meta mono 11.5 px `--faint` `<model> · <thời lượng> · <chi phí>`.
+- Lệch board, giữ hành vi thật: không có hàng tiêu đề riêng trong chat (tiêu đề, thư mục, nhánh đã ở thanh tiêu đề; chỗ đó là tab Chat | Plan & notes), pill trạng thái nằm ở từng lượt; nút **+** (tệp, lệnh) thay cho kẹp giấy và "@ Add context", chưa có nút Delegate trong composer (agent tự gọi `delegate`); quyền và nơi làm việc của lượt nằm trong tooltip của dòng meta; thẻ duyệt vẫn gắn trên composer, phím tắt hiện theo hệ điều hành (`⌘↵` / `Ctrl+↵`), meta bên phải là tiêu đề tool (app chưa biết "Step N of the plan"); board `Chat` vẽ icon terminal ở đầu thẻ và meta "Step 5 of the plan", app theo `ChatDark` (Tegi) vì `06` §7 đặt Tegi ở thẻ duyệt.
+
+### 6.5 Chỉ hỏi (board `AskOnly`)
+
+- Chip quyền khi Chỉ hỏi: màu `--run`, viền `--run-line`, nền `--run-tint`.
+- Thẻ kế hoạch: viền `--accent`, bo 14, vòng `0 0 0 3px --accent-soft`; đầu thẻ icon danh sách `--accent-text` + **Proposed plan** + dòng mono `Ask only · nothing has changed` + nút ×; thân là markdown 13.5 px / 1.7; chân nền `--wait-tint`: "Switches this chat to **Ask first** and sends the plan in the same session." + **Do it now** (tối) · **Edit plan** · **Do it in a draft** (chỉ với task). Khi thẻ mở, Tegi của dock ẩn.
+- Lệch board, giữ hành vi thật: thẻ nằm trên composer, không trong tin của agent; dòng mono không có đường dẫn `~/.claude/plans/…` (app chỉ giữ nội dung kế hoạch) và có thêm nút × (bỏ kế hoạch); chip quyền ghi "Ask only" (tên của menu quyền) thay cho "Read only", không có hàng tiêu đề với pill "Read only · nothing is written", chip nơi làm việc ẩn khi Chỉ hỏi.
+
+### 6.6 Phiên đã đóng và đề xuất chuyển việc (board `ResumeChat`)
+
+- Thẻ chọn cách tiếp tục: viền `--line`, bo 14, đệm 14; **This session has ended. How should your next message continue?** + `N turns · long` bên phải; lưới thẻ radio (bo 12, viền 1.5 px, chọn: viền `--accent`, nền `--wait-tint`, chấm radio viền 4 px) **Resume** · **Compact first** (chỉ Claude, Sửa code) · **Start fresh** (kèm `~N tokens`); nhãn `SUGGESTED` màu `--accent-text` ở mặc định; tooltip giữ câu giải thích dài.
+- Thẻ đề xuất chuyển việc: viền `--line`, bo 12; logo agent nhận + **<Agent> suggests <Agent> for the next step**, việc trong ngoặc kép, nút **Let <A> delegate to <B>** (tối) · **Switch to <B>** · **Dismiss** (không viền).
+- Lệch board, giữ hành vi thật: mặc định gợi ý là Start fresh cho cuộc trò chuyện dài (board gợi ý Compact first), Resume cho cuộc ngắn; không có chip "Compact first" trong composer, không có dòng "12 earlier turns · show", không có pill "Session closed · yesterday"; đề xuất chuyển việc giữ thêm dòng tệp mono nếu agent gửi.
+
+### 6.7 So sánh (board `Compare`)
+
+- Đầu: nhãn CAPS `Compare · N agents · same prompt` + yêu cầu 20 px; bên phải trạng thái chờ và **Reload**.
+- Thẻ mỗi agent: bo 14, viền `--line`, nền `--raised`; đầu thẻ logo 24 + tên ngắn + model (`default model` nếu không có) + pill trạng thái viết hoa chữ đầu; hàng số 4 cột mono 15 px (time, cost, files, lines `+a −r`, token trong tooltip của cost); danh sách tệp (chữ trạng thái, tên, `+N`); khung xem diff 6 dòng đầu của hunk đầu (nền `--surface-panel`, dòng +/− tô `--done-bg`/`--fail-bg`); tóm tắt là chữ thuần của tin cuối; nút **Use this version** (giãn) + **View changes**. Bản đã chọn có viền `--accent` và vòng `--accent-soft`; khi xác nhận, nút **Apply to repo** tối.
+- Dải ghi chú nền `--wait-tint` trước khi chọn: "Using a version applies the whole draft to your folder." + "The other drafts stay until you clean them up."
+- Lệch board, giữ hành vi thật: So sánh vẫn mở trong tab Thay đổi của panel phải (không thay màn chính), không có nút Side by side | Per file (Ghép thủ công ở dưới thay cho Per file), không có pill "Recommended" và cột tests (app không chấm điểm hay chạy test cho từng bản), không có nút "Ask Claude to merge the best parts" / "Discard all" ở dải ghi chú (dọn bản nháp nằm ở hộp commit sau khi chọn).
+
+### 6.8 Pipeline (board `Pipeline`)
+
+- Trên đầu cuộc trò chuyện: nhãn CAPS `Pipeline · one draft · steps run in order`, rồi một thẻ cho mỗi bước (bo 14, đệm 12, cao bằng nhau, mũi tên `→` giữa các thẻ): `STEP N` mono + pill trạng thái (Done / Running / Waiting / Failed), logo 24 + tên bước 15 px, mô tả cho bước có sẵn (Plan, Build, Review), dòng mono `thời gian · chi phí`, `thời gian · running` hoặc `starts after step N`. Bước đang chạy nền `--run-tint`, viền `--run-line`; bước chưa tới nền `--surface-panel`; bước đang xem có vòng `--accent-soft`. Bấm thẻ mở run của bước.
+- Lệch board, giữ hành vi thật: không có màn Pipeline riêng; khung "live output", thẻ "Hand-off between steps", thẻ "Draft" và "Add a step" không có (log của bước nằm trong chat và khung Log, bản nháp ở tab Thay đổi, bước sửa ở ô chat); không có nút "Pause after this step" (Dừng ở composer dừng bước đang chạy); bước người dùng tự đặt tên không có mô tả.
+
+### 6.9 Cửa sổ agent con (board `AgentWindow`)
+
+- Modal rộng tối đa 1040, bo 18, nền `--bg` trên scrim. Đầu: logo 30, cột tiêu đề (`Codex · sub-agent of Claude` 15 px đậm, dòng phụ 12.5 px `việc · draft of “việc của cha”` khi con làm trong bản nháp), pill trạng thái kèm thời gian khi đang chạy, rồi nút chữ `Pin to log`, `Stop` (chữ `--fail`) và `Esc ✕`. Thân: terminal tối (`tg-terminal-scope`, cả hai theme) bên trái, cột 240 px viền trái với nhãn CAPS Task, Files (chữ trạng thái A/M/D màu, tên, `+N`), Usage (mono `in · out · $ · ctx %`), When done.
+- Lệch board, giữ hành vi thật: vẫn giữ danh sách agent của cuộc trò chuyện bên trái (↑↓ đổi agent) và ô nhắn riêng ở đáy cho agent nhận tin (board không có hai phần này); When done chỉ hiện cho agent con (gộp về bản nháp của cha, hoặc đã nằm trong thư mục khi cha làm thẳng); Usage ẩn khi chưa có số; bấm một tệp mở tab Thay đổi của run đó.
+
+### 6.10 Thay đổi (board `Review`)
+
+- Tab Thay đổi của panel phải: thẻ chọn trên cùng (ô chọn ba trạng thái + `N of M selected`, `Select all` / `None`, vạch ngăn, tổng `N files · +a −r`, nút icon Tải lại và Hoàn tác tất cả màu `--fail`); nhóm nhãn CAPS `By the agent · N` / `In the draft · N` và `Your edits · N`; mỗi hàng: ô chọn màu accent, chữ trạng thái mono (A `--done`, M `--wait`, D `--fail`), tên trên thư mục, logo agent 14, `+N` (và `−N` khi có), nút icon hoàn tác 24 px (bấm lần hai mới hoàn tác). Đáy: thẻ commit (nhãn CAPS, ô mono 5 dòng, ghi chú, nút accent `Commit N selected`), thẻ đồng bộ (icon nhánh, tên nhánh, `→ upstream`, `↑a ↓b` mono, Push / Create PR hoặc Open PR chia đôi).
+- Lệch board, giữ hành vi thật: app không có stage/unstage/stash (diff so với tree "đã nhận", commit `--only` các tệp đã chọn) nên không có nhóm Staged/Changes, các nút Stage/Unstage/Stash và thẻ Stashes; không có nút Generate (lời commit gợi ý từ yêu cầu, sửa tự do); không có menu phụ cạnh nút Commit; khung diff bên phải của board là tab tệp/diff của panel (bấm tên tệp để mở), không nằm trong tab Thay đổi; bản nháp có thêm Bỏ bản nháp / Áp vào thư mục trên thẻ đầu và không có ô chọn.
+
+### 6.11 Lớp phủ (T4.1)
+
+- **Mở nhanh ⌘P / Tìm kiếm ⌘K** (board `QuickOpen`, `Search`, `.qo`): bo 14, `--shadow-pop`, đầu có icon kính lúp, ô chữ 15 px con trỏ accent, `esc` (⌘P) hoặc nhóm lọc All / Chats / Files (⌘K). Hàng 32 px đệm 7/10, chọn bằng `--accent-soft`. Tệp: huy hiệu loại 2 chữ mono (TS/JS xanh `--run`, RS đỏ `--fail`, HTML/CSS hổ phách, còn lại trung tính), tên với phần đã gõ in đậm, thư mục mono mờ. ⌘K nhóm nhãn CAPS Chats rồi Files; cuộc trò chuyện có logo 18, tiêu đề + `dự án · giờ`, chấm trạng thái. Chân: phím `↑↓ move`, `⏎ open` (`esc close` ở ⌘K), bên phải `dự án · N files` (⌘P) hoặc phím tắt.
+- Lệch board, giữ hành vi thật: không tìm trong nội dung tin nhắn (nhóm "In messages" và lọc Messages không có), không có nhóm Actions "New chat about …"; không có `⌘⏎ open to the side` (tệp luôn mở trong panel phải); không đánh dấu M/Recent bên phải tệp.
+- **Xác nhận** (board `ConfirmDelete`, `tg-confirm-dialog` ở gốc app, `ConfirmService.ask(spec, from)`, CSS `cd-`): hộp 420 px giữa màn, bo 14, `--shadow-pop`, vào bằng mờ + trượt 6 px (`--t-base`, `--ease-decel`; tắt theo `[data-motion='off']` và reduced motion). Ô icon 36 nền `--fail-bg` (thùng rác hoặc hoàn tác), tiêu đề 16 px, mô tả 13 px, hộp liệt kê mono (tên · giá trị; `gone` màu `--fail`, `diff` màu `--done`), ghi chú 12 px, Cancel rồi nút danger. Focus vào Cancel, Tab quanh hai nút, Esc huỷ, lỗi hiện trong hộp và hộp không đóng; đóng thì focus về nút đã mở. Dùng cho Xoá cuộc trò chuyện (thanh bên và menu `…`: mỗi phiên agent với số lượt và chi phí, bản nháp "removed"), Hoàn tác tất cả và Bỏ bản nháp ở tab Thay đổi.
+- Lệch board: hoàn tác một tệp vẫn là bấm hai lần ngay trên hàng (nhanh hơn một hộp thoại cho một tệp).
+- **Pull request** (board `GitMenus`, thẻ "Open pull request", `.sc-pr` trong tab Thay đổi): thẻ nổi bo 14 dưới thẻ đồng bộ, tiêu đề 13.5 px, ô tiêu đề và mô tả 12.5 px, ghi chú 11.5 px, chip mono `nhánh → nhánh mặc định`, Cancel và nút tối Create PR; mở ra thì tự cuộn vào tầm nhìn.
+- Lệch board, giữ hành vi thật: app không đổi nhánh, không stash, không pull (git của app chỉ commit/push/tạo PR, không bao giờ `--force`), nên không có menu chọn nhánh, hộp Stash và menu Push/Pull; mô tả PR là ô người dùng tự viết (không có câu "Body drafted by Claude"), PR được tạo bằng `gh` rồi mở trên trình duyệt.
+- **Thẻ duyệt theo loại** (board `ApprovalEdit`, trong `tg-permission-card`): sửa tệp có khung xem trước (đường dẫn tương đối với thư mục của run, `+N −N`, tối đa 12 dòng xoá rồi thêm trên nền `--del-bg`/`--add-bg`, "… và N dòng nữa"); tool MCP (Claude gọi `mcp__server__tool`) hiện chip server mono + tên tool và khung tham số `khoá: giá trị` (tối đa 8 dòng). Đầu thẻ, thứ tự nút và phím tắt giữ như board `Chat` (§6.4). Mock: yêu cầu có "edit a file"/"sửa tệp" hoặc "mcp" hiện hai biến thể này.
+- Lệch board, giữ hành vi thật: đầu thẻ là Tegi theo board `Chat` thay cho dải logo agent; không có số dòng (lõi chỉ có `oldText`/`newText`, không có vị trí) và không có "Step N of the plan"; lệnh bị cấm không thành thẻ: lõi từ chối và agent nhận lý do, chat hiện dòng lỗi (không có thẻ "Blocked command").
+- **Thông báo** (board `Notices`): **toast** (`tg-notices` ở gốc app, `NoticesService`, CSS `nt-`) góc dưới phải, rộng 360, bo 11, viền trái 3 px màu trạng thái (`done` xong, `run` gộp về, `wait` gộp có xung đột, `fail` lỗi/kiểm tra hỏng/ngân sách), logo agent 18 (không có agent thì chấm 8 px), tiêu đề 13/600, dòng phụ 12 `--text-2`, link hành động 12.5/600 `--accent-text`. Tự ẩn sau 5 s (`TOAST_MS`), dừng đếm khi rê chuột hay focus, tối đa 4; trượt vào 12 px (`--t-base`, `--ease-decel`). Chỉ phát khi người dùng không đang xem cuộc trò chuyện đó (khác màn chat, khác cuộc trò chuyện, hoặc cửa sổ ẩn): lượt xong/lỗi của run gốc (Review/Open), `delegate_done` (Open mở cửa sổ agent con), `CheckService` báo lỗi (Log ghim log). Dừng vì ngân sách (`BudgetService.notices`) là toast `fail` không tự ẩn, link Budget. **Banner** đầu chat (`tg-chat-banners` trong `AgentPanel`, CSS `bn-`): chấm 8 px, chữ đậm + câu, nút/link, bo 11, nền và viền trộn từ màu tông; bản mới (accent, nút tối), ngân sách ngày rồi tháng ≥ 80 % (`--wait`) hoặc hết (`--fail`), hạn mức gói bị chạm (`--fail`, "Đổi tài khoản" cho Claude/Codex, tự mất khi cửa sổ đặt lại). Đóng banner là ẩn đúng giá trị đó tới hết phiên.
+- **Thông báo hệ điều hành** (T1.4, plugin `tauri-plugin-notification`, `AgentBackend.notify`): mỗi toast phát khi cửa sổ ẩn hoặc mất focus cũng gửi lên hệ điều hành (tiêu đề + dòng phụ của toast; xin quyền lần đầu). Toast vẫn ở lại chờ người dùng quay về.
+- Lệch board, giữ hành vi thật: thông báo hệ điều hành dùng icon của app, không dùng head Tegi 30 px (macOS luôn dùng icon app, plugin không đổi được), và không có nút hành động; không có toast "Commit message copied · Undo" (app không có thao tác hoàn tác được nào cần toast); toast "finished" không kèm số tệp (lượt xong chưa có diff ở UI); app không tự cập nhật nên banner bản mới mở trang release (**Tải về**) thay cho **Restart**; toast và banner có thêm nút × để đóng (bàn phím và trình đọc màn hình).
+
+### 6.12 Bảng context (vòng % cạnh ô chat)
 
 - Bố cục theo bảng context của Claude Code, không theo board `ContextPerf`: đầu bảng là logo + tên agent + model. Tiếp theo là **Môi trường** (tài khoản kèm nút mở Cài đặt › Tài khoản, dự án, nhánh), rồi **Context** (`N% đã dùng`, `dùng / sức chứa` mono), thanh chồng cao 8 px với khe 2 px.
 - Thứ tự dòng: nhóm đang dùng, **Từ lần cập nhật trước** (`--ctx-since`, cắt ra từ Tin nhắn nên không đếm hai lần), vùng đệm tự thu gọn (sọc), còn trống, tool deferred (cột % là "—", không vào thanh). Tên nhóm có danh sách (tool MCP, tệp ghi nhớ) gạch chân chấm, bấm vào mở mục gập tương ứng. Cuối là **Đã thu gọn …**, hạn mức và nút /compact.

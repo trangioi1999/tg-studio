@@ -5,13 +5,14 @@ import { UsageKpis } from './usage-kpis';
 import { UsagePanel } from './usage-panel';
 import { UsagePrices } from './usage-prices';
 import { UsageRuns } from './usage-runs';
+import { UsageConvos } from './usage-convos';
 import { UsageState } from './usage.state';
 import { t } from '../../i18n/translate';
 
 /** Cài đặt › Sử dụng: the usage ledger: KPIs against the previous period, a daily chart, spend per agent, plan limits and every run. */
 @Component({
   selector: 'tg-usage-screen',
-  imports: [UsageByAgent, UsageChart, UsageKpis, UsagePanel, UsagePrices, UsageRuns],
+  imports: [UsageByAgent, UsageChart, UsageKpis, UsagePanel, UsagePrices, UsageRuns, UsageConvos],
   providers: [UsageState],
   template: `
 <section class="set-usage" aria-labelledby="set-usage-h">
@@ -19,8 +20,8 @@ import { t } from '../../i18n/translate';
     <div class="pg-title"><h1 id="set-usage-h">{{ t('usage.title') }}</h1><p>{{ t('usage.lead') }}</p></div>
     <span class="spacer"></span>
     <div class="segmented" role="group" [attr.aria-label]="t('usage.range')">
-      @for (d of use.ranges; track d) {
-        <button [class.active]="use.days() === d" [attr.aria-pressed]="use.days() === d" (click)="use.setDays(d)">{{ t('usage.days', { n: d }) }}</button>
+      @for (r of use.ranges; track r) {
+        <button [class.active]="use.range() === r" [attr.aria-pressed]="use.range() === r" (click)="use.setRange(r)">{{ use.rangeLabel(r) }}</button>
       }
     </div>
     <button class="btn sm" (click)="use.openPrices()">{{ t('usage.pricesBudget') }}</button>
@@ -40,6 +41,7 @@ import { t } from '../../i18n/translate';
     </div>
   </div>
 
+  <tg-usage-convos />
   <tg-usage-runs />
   <tg-usage-prices />
 </section>

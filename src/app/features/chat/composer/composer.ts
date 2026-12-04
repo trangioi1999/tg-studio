@@ -18,10 +18,28 @@ import { t } from '../../../i18n/translate';
   selector: 'tg-composer',
   imports: [AgentMenu, Approvals, CommandMenu, ContextChip, DockMascot, GitSetup, LiveStatus, PermMenu, PipelineSteps, PlaceMenu],
   template: `
+@if (chat.resumeChoice(); as rc) {
+  <!-- Board ResumeChat: how a closed session continues, as three radio cards above the composer. -->
+  <section class="rs-card" [attr.aria-label]="t('chat.resume.ended')">
+    <div class="rs-head"><b>{{ t('chat.resume.ended') }}</b><span class="rs-turns">{{ t('chat.resume.turns', { n: rc.turns }) }}@if (rc.long) { · {{ t('chat.resume.long') }} }</span></div>
+    <div class="rs-modes" role="radiogroup" [attr.aria-label]="t('chat.resume.ended')">
+      @for (m of modes(); track m.id) {
+        <button type="button" role="radio" class="rs-mode" [attr.aria-checked]="chat.resumeMode() === m.id" [title]="t(m.tip)" (click)="chat.resumePick.set(m.id)">
+          <span class="rs-top"><span class="rs-radio" aria-hidden="true"></span><b>{{ t(m.title) }}</b>@if (m.id === suggested()) { <span class="rs-tag">{{ t('chat.resume.suggested') }}</span> }</span>
+          <span class="rs-desc">{{ t(m.desc, { n: rc.recapTokens }) }}</span>
+        </button>
+      }
+    </div>
+  </section>
+}
 <section class="cx" [class.big]="!chat.run()" [class.dropping]="chat.dragging()" [attr.aria-label]="t('chat.composer.label')"
   (dragover)="chat.onDragOver($event)" (dragleave)="chat.dragging.set(false)" (drop)="chat.onDrop($event)">
-  @if (chat.run()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
-  @if (chat.run()?.permissions?.length || chat.childApprovals().length) { <tg-approvals /> } @else { <tg-live-status /> }
+  <!-- One moving Tegi per screen: while an approval is open, Tegi is the one in its card (board ChatDark); a plan card (board AskOnly) or the resume choice (board ResumeChat) hides it too. -->
+  @if (chat.run()?.permissions?.length || chat.childApprovals().length) { <tg-approvals /> }
+  @else {
+    @if (chat.run() && !chat.proposalShown() && !chat.resumeChoice()) { <tg-dock-mascot [away]="!chat.atBottom()" /> }
+    <tg-live-status />
+  }
   @if (chat.scopeShown(); as scope) {
     <div class="cmp-scope dim">{{ t('chat.composer.inFolder') }} <code>{{ scope }}/</code>
       @if (!chat.run()) { <button class="link" (click)="chat.threads.draftScope.set(null)">{{ t('chat.composer.clearScope') }}</button> }
@@ -45,22 +63,6 @@ import { t } from '../../../i18n/translate';
     (click)="chat.caret.set($any($event.target).selectionStart)" (keyup)="chat.onKeyUp($any($event))"
     [attr.aria-controls]="chat.cmdMenu() ? 'cmd-list' : null" [attr.aria-expanded]="!!chat.cmdMenu()"
     (keydown)="chat.onKeyDown($any($event))" (paste)="chat.onPaste($event)"></textarea>
-  @if (chat.resumeChoice(); as rc) {
-    <div class="cmp-resume" role="radiogroup" [attr.aria-label]="t('chat.resume.label')">
-      <span class="dim">{{ t('chat.resume.closed', { n: rc.turns }) }}</span>
-      <button role="radio" class="lg-chip" [class.active]="chat.resumeMode() === 'resume'" [attr.aria-checked]="chat.resumeMode() === 'resume'"
-        [title]="t('chat.resume.resumeTip')"
-        (click)="chat.resumePick.set('resume')">{{ t('chat.resume.resume') }}</button>
-      @if (rc.canCompact) {
-        <button role="radio" class="lg-chip" [class.active]="chat.resumeMode() === 'compact'" [attr.aria-checked]="chat.resumeMode() === 'compact'"
-          [title]="t('chat.resume.compactTip')"
-          (click)="chat.resumePick.set('compact')">{{ t('chat.resume.compact') }}</button>
-      }
-      <button role="radio" class="lg-chip" [class.active]="chat.resumeMode() === 'fresh'" [attr.aria-checked]="chat.resumeMode() === 'fresh'"
-        [title]="t('chat.resume.freshTip')"
-        (click)="chat.resumePick.set('fresh')">{{ t('chat.resume.fresh', { n: rc.recapTokens }) }}</button>
-    </div>
-  }
   <div class="cx-row">
     <input #picker type="file" multiple hidden (change)="pick(picker)" />
     <span class="pop-anchor">
@@ -123,6 +125,17 @@ import { t } from '../../../i18n/translate';
 export class Composer {
   protected readonly t = t;
   protected readonly chat = inject(ChatState);
+  /** The modes the closed session offers: compact only where Claude can run `/compact`. */
+  protected readonly modes = computed(() => {
+    const all = [
+      { id: 'resume', title: 'chat.resume.resumeTitle', desc: 'chat.resume.resumeDesc', tip: 'chat.resume.resumeTip' },
+      { id: 'compact', title: 'chat.resume.compactTitle', desc: 'chat.resume.compactDesc', tip: 'chat.resume.compactTip' },
+      { id: 'fresh', title: 'chat.resume.freshTitle', desc: 'chat.resume.freshDesc', tip: 'chat.resume.freshTip' },
+    ] as const;
+    return all.filter((m) => m.id !== 'compact' || this.chat.resumeChoice()?.canCompact);
+  });
+  /** What the app picks when the user does not: a fresh start for a long chat, else resume. */
+  protected readonly suggested = computed(() => (this.chat.resumeChoice()?.long ? 'fresh' : 'resume'));
   protected readonly stepsTip = computed(() => (this.chat.editSteps() ? t('chat.composer.stepsDone') : t('chat.composer.stepsEdit')));
   private readonly box = viewChild<ElementRef<HTMLTextAreaElement>>('box');
   /** A picked command moves the caret in this box. */

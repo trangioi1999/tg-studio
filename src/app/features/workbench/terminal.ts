@@ -1,7 +1,7 @@
-import { Component, DestroyRef, ElementRef, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
+import { Component, DestroyRef, ElementRef, HostListener, computed, effect, inject, signal, untracked, viewChild } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
 import { AGENT_META } from '../../services/agents/agent-meta';
-import { TerminalsService } from '../../services/app/terminals.service';
+import { TermCommand, TerminalsService } from '../../services/app/terminals.service';
 import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { UiService } from '../../services/app/ui.service';
@@ -12,9 +12,25 @@ import { RUN_STATUS_LABEL } from '../../services/runs/run';
 import { copyText } from '../../shared/utils/clipboard';
 import { LogSection, filterSections, lineText, logSections, logText, sectionTitle } from './log-sections';
 import { fmtTime } from '../../shared/utils/format';
+import { IS_MAC, KEYS } from '../../shared/utils/keys';
 import { t } from '../../i18n/translate';
 
 const TAB_KEY = 'tg.bottom';
+
+/** What the agent is told by "Ask <agent> to fix" on a failed command block. */
+export function commandFixMessage(c: TermCommand): string {
+  const code = c.code === null ? 'bị dừng' : `mã ${c.code}`; // i18n: agent
+  const output = c.output.trimEnd().split('\n').slice(-60).join('\n');
+  return `Lệnh \`${c.command}\` trong terminal của tôi báo lỗi (${code}). Hãy tìm nguyên nhân và sửa, đừng sửa hay bỏ qua test chỉ để qua. Phần cuối output:\n\`\`\`\n${output}\n\`\`\``; // i18n: agent
+}
+
+/** "0.1 s", "6.4 s", "2 m 10 s". */
+export function blockTime(ms: number): string {
+  const s = Math.max(0, ms) / 1000;
+  if (s < 60) return `${s < 10 ? s.toFixed(1) : Math.round(s)} s`;
+  const m = Math.floor(s / 60);
+  return `${m} m ${Math.floor(s % 60)} s`;
+}
 type BottomTab = 'log' | 'shell';
 
 function readTab(): BottomTab {
@@ -35,12 +51,13 @@ function readTab(): BottomTab {
 @Component({
   selector: 'tg-terminal',
   imports: [AgentAvatar, Splitter],
+  host: { '[class.max]': 'max() && !collapsed()' },
   template: `
     <div class="term tg-terminal-scope" [class.collapsed]="collapsed()">
       @if (!collapsed()) { <tg-splitter class="split-edge" pane="term" axis="y" target="parent" [grow]="-1" /> }
       <div class="term-tabs" role="tablist" [attr.aria-label]="t('code.term.drawer')">
-        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'shell'" [attr.aria-selected]="tab() === 'shell'" (click)="show('shell')">Terminal</button>
-        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" (click)="show('log')">Log@if (errorCount()) {<span class="term-badge" [attr.aria-label]="t('code.log.errorCount', { n: errorCount() })">{{ errorCount() }}</span>}</button>
+        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'shell'" [attr.aria-selected]="tab() === 'shell'" [title]="'Terminal · ' + keys.terminal" (click)="show('shell')">Terminal</button>
+        <button role="tab" class="term-tab tty-mode" [class.active]="tab() === 'log'" [attr.aria-selected]="tab() === 'log'" [title]="'Log · ' + keys.log" (click)="show('log')">Log@if (errorCount()) {<span class="term-badge" [attr.aria-label]="t('code.log.errorCount', { n: errorCount() })">{{ errorCount() }}</span>}</button>
         <span class="tty-sep" aria-hidden="true"></span>
         @if (tab() === 'shell') {
           @if (shellState(); as st) {
@@ -48,7 +65,7 @@ function readTab(): BottomTab {
           }
           <span class="spacer"></span>
           @if (shellState()?.alive) {
-            <button class="icon-btn term-act" [attr.aria-label]="t('code.term.clear')" [title]="t('code.term.clear')" (click)="clearShell()">
+            <button class="icon-btn term-act" [attr.aria-label]="t('code.term.clear')" [title]="keys.clearTerm ? t('code.term.clear') + ' · ' + keys.clearTerm : t('code.term.clear')" (click)="clearShell()">
               <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>
             </button>
           }
@@ -67,6 +84,12 @@ function readTab(): BottomTab {
             <button class="btn ghost sm" (click)="runs.stop(r.id)">{{ t('code.term.stop', { agent: meta[r.agent].name }) }}</button>
           }
         }
+        @if (!collapsed()) {
+          <button class="icon-btn term-act" [attr.aria-pressed]="max()" [attr.aria-label]="max() ? t('code.term.restore') : t('code.term.maximize')" [title]="max() ? t('code.term.restore') : t('code.term.maximize')" (click)="max.set(!max())">
+            @if (max()) { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg> }
+            @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg> }
+          </button>
+        }
         <button class="icon-btn sp-drawer-toggle" [attr.aria-expanded]="!collapsed()" [attr.aria-label]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')"
           [title]="collapsed() ? t('code.term.openDrawer') : t('code.term.foldDrawer')" (click)="collapsed.set(!collapsed())">
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>
@@ -74,7 +97,39 @@ function readTab(): BottomTab {
       </div>
       @if (!collapsed() && tab() === 'shell') {
         @if (key()) {
-          <div #shell class="tty-host"></div>
+          @if (lastCommand(); as c) {
+            <div class="tk" [attr.data-state]="blockState(c)" role="status">
+              <span class="tk-rail" aria-hidden="true"></span>
+              <div class="tk-in">
+                <div class="tk-head">
+                  <span class="tk-pr" aria-hidden="true">❯</span>
+                  <span class="tk-cmd mono ellipsis" [title]="c.command">{{ c.command }}</span>
+                  <span class="tk-meta">
+                    @if (c.endedAt === null) {
+                      <span class="tk-spin" aria-hidden="true"></span>{{ t('code.term.running', { time: elapsed(c) }) }}
+                      <button class="tk-ax" (click)="interrupt()">{{ t('code.term.stopCmd') }} {{ keys.interrupt }}</button>
+                    } @else {
+                      <span class="tk-axs">
+                        <button class="tk-ax" (click)="copyCommand(c)">{{ copiedCmd() ? t('common.copied') : t('code.term.copy') }}</button>
+                        <button class="tk-ax" (click)="rerun(c)">{{ t('code.term.rerun') }}</button>
+                      </span>
+                      @if (c.code === 0) { <span class="tk-ok">✓</span> }
+                      @else { <span class="tk-bad">✗ {{ c.code === null ? t('code.term.stopped') : t('code.term.exit', { code: c.code }) }}</span> }
+                      <span class="mono">{{ elapsed(c) }}</span>
+                    }
+                  </span>
+                </div>
+                @if (c.endedAt !== null && c.code !== 0 && c.code !== 130 && fixRun(); as r) {
+                  @if (fixSent() === c.startedAt) {
+                    <span class="tk-fix sent"><tg-agent-avatar [agent]="r.agent" [size]="14" />{{ t('code.term.fixSent', { agent: agentName(r.agent) }) }}</span>
+                  } @else {
+                    <button class="tk-fix" (click)="askFix(c)"><tg-agent-avatar [agent]="r.agent" [size]="14" />{{ t('code.term.askFix', { agent: agentName(r.agent) }) }}<span class="tk-fix-hint">· {{ t('code.term.askFixHint') }}</span></button>
+                  }
+                }
+              </div>
+            </div>
+          }
+          <div #shell class="tty-host" (keydown)="shellKey($event)"></div>
         } @else {
           <p class="dim term-body">{{ t('code.term.noProject') }}</p>
         }
@@ -181,6 +236,94 @@ export class Terminal {
   protected readonly errorCount = computed(() => this.sections().reduce((n, s) => n + s.entries.filter((e) => e.kind !== 'user' && e.line.tone === 'error').length, 0));
   /** Stay at the bottom as lines arrive; scrolling up to read turns it off. */
   protected readonly follow = signal(true);
+  /** The drawer fills the side panel (board `Terminal`, Maximize). */
+  protected readonly max = signal(false);
+  /** The conversation's latest command block; none for a shell without the integration. */
+  protected readonly lastCommand = computed(() => {
+    const key = this.key();
+    return key ? (this.terminals.commands()[key]?.at(-1) ?? null) : null;
+  });
+  /** The run "Ask <agent> to fix" sends to: the selected one, while its session takes messages. */
+  protected readonly fixRun = computed(() => {
+    const r = this.runs.selected();
+    return r && r.status === 'idle' && !r.restored ? r : null;
+  });
+  protected readonly fixSent = signal<number | null>(null);
+  protected readonly copiedCmd = signal(false);
+  protected readonly keys = KEYS;
+  /** Ticks while a command runs, for its time. */
+  private readonly tick = signal(Date.now());
+
+  protected blockState(c: TermCommand): 'running' | 'ok' | 'fail' {
+    return c.endedAt === null ? 'running' : c.code === 0 ? 'ok' : 'fail';
+  }
+
+  protected elapsed(c: TermCommand): string {
+    return blockTime((c.endedAt ?? this.tick()) - c.startedAt);
+  }
+
+  protected agentName(agent: AgentId): string {
+    return AGENT_META[agent].name.replace(/ (Code|CLI)$/, '');
+  }
+
+  protected interrupt(): void {
+    const key = this.key();
+    if (key) this.terminals.interrupt(key);
+  }
+
+  protected rerun(c: TermCommand): void {
+    const key = this.key();
+    if (key) this.terminals.rerun(key, c.command);
+  }
+
+  protected async copyCommand(c: TermCommand): Promise<void> {
+    if (!(await copyText(c.command))) return;
+    this.copiedCmd.set(true);
+    setTimeout(() => this.copiedCmd.set(false), 1500);
+  }
+
+  protected async askFix(c: TermCommand): Promise<void> {
+    const r = this.fixRun();
+    if (!r) return;
+    this.fixSent.set(c.startedAt);
+    try {
+      await this.runs.sendMessage(r.id, commandFixMessage(c));
+    } catch {
+      this.fixSent.set(null);
+    }
+  }
+
+  /**
+   * ⌘K in the shell clears it on macOS; elsewhere Ctrl+K stays the shell's own key (kill line).
+   * Either way the app's Search (⌘K everywhere else) does not open over the terminal.
+   */
+  protected shellKey(e: KeyboardEvent): void {
+    if (e.shiftKey || e.altKey || e.key.toLowerCase() !== 'k') return;
+    if (IS_MAC ? e.metaKey : e.ctrlKey) e.stopPropagation();
+    if (IS_MAC && e.metaKey) {
+      e.preventDefault();
+      this.clearShell();
+    }
+  }
+
+  /** ⌘T opens the terminal, ⌘⇧L the log (board `Terminal`); ⌘J is the panel itself (`ThreadList`). */
+  @HostListener('window:keydown', ['$event'])
+  protected onKey(e: KeyboardEvent): void {
+    if (!(e.ctrlKey || e.metaKey) || e.altKey || this.ui.screen() !== 'chat' || this.ui.agentWindow()) return;
+    // Typed in the shell: Ctrl+T and friends belong to it.
+    if (e.target instanceof Element && e.target.closest('.tty-host')) return;
+    const key = e.key.toLowerCase();
+    if (key === 't' && !e.shiftKey) {
+      e.preventDefault();
+      this.ui.sideOpen.set(true);
+      this.show('shell');
+      queueMicrotask(() => { const k = this.key(); if (k) this.terminals.focus(k); });
+    } else if (key === 'l' && e.shiftKey) {
+      e.preventDefault();
+      this.ui.sideOpen.set(true);
+      this.show('log');
+    }
+  }
 
   protected setFollow(on: boolean): void {
     this.follow.set(on);
@@ -254,7 +397,16 @@ export class Terminal {
       observer?.disconnect();
       if (el) observer?.observe(el);
     });
-    inject(DestroyRef).onDestroy(() => observer?.disconnect());
+    let ticking: ReturnType<typeof setInterval> | null = null;
+    effect(() => {
+      const running = this.lastCommand()?.endedAt === null;
+      untracked(() => {
+        if (running && !ticking) ticking = setInterval(() => this.tick.set(Date.now()), 1000);
+        if (!running && ticking) { clearInterval(ticking); ticking = null; }
+        this.tick.set(Date.now());
+      });
+    });
+    inject(DestroyRef).onDestroy(() => { observer?.disconnect(); if (ticking) clearInterval(ticking); });
     // Another conversation: its filters start over, but a run just pinned there stays.
     effect(() => {
       const thread = this.runs.selected()?.thread;

@@ -1,8 +1,13 @@
+import { EmptyState } from '../../shared/ui/empty-state';
+import { ChatBanners } from './banners';
+import { ChatHeader } from './chat-header';
 import { Component, DestroyRef, ElementRef, HostListener, Injector, afterNextRender, computed, effect, inject, untracked, viewChild } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
-import { isQuiet } from '../../services/runs/run';
+import { isQuiet, turnStart } from '../../services/runs/run';
+import { fmtDuration } from '../../shared/utils/format';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { UiService } from '../../services/app/ui.service';
+import { WorkspaceService } from '../../services/workspace.service';
 import { ThemeService } from '../../services/app/theme.service';
 import { splitAttachments } from '../../shared/utils/attachments';
 import { ChangesCard } from './conversation/changes-card';
@@ -25,17 +30,15 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-agent-panel',
-  imports: [AgentAvatar, ChangesCard, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
+  imports: [AgentAvatar, ChangesCard, ChatBanners, ChatHeader, EmptyState, ChatHome, ChatTurn, Composer, ContextAlert, HandoffCards, PendingMessage, PipelineStepper, PlanTab, ProposalCard],
   providers: [ChatState],
   template: `
     @if (chat.menu()) { <div class="pop-backdrop" (click)="chat.menu.set(null)"></div> }
+    <!-- The start screen names its folder itself; the row returns there only to show a bad path. -->
+    @if (chat.run() || workspace.folderError()) { <tg-chat-header /> }
+    <tg-chat-banners />
 
     @if (chat.run(); as r) {
-      <div class="chat-tabs" role="tablist" [attr.aria-label]="t('chat.tabsLabel')">
-        @for (tab of panelTabs; track tab.id) {
-          <button role="tab" class="chat-tab" [class.active]="chat.tab() === tab.id" [attr.aria-selected]="chat.tab() === tab.id" (click)="chat.tab.set(tab.id)">{{ t(tab.label) }}</button>
-        }
-      </div>
       <div class="chat-scroll" #scroller (scroll)="measure()">
         <div class="chat-col">
           @switch (chat.tab()) {
@@ -50,6 +53,11 @@ import { t } from '../../i18n/translate';
               }
               @for (tr of chat.threadRuns(); track tr.id) {
                 <tg-chat-turn [run]="tr" />
+              }
+              @if (stopped(); as st) {
+                <tg-empty-state pose="error" [title]="t('chat.stoppedTitle')" [desc]="st">
+                  <button class="btn sm" (click)="ui.pinLog(r.id)">{{ t('chat.showLog') }}</button>
+                </tg-empty-state>
               }
               @if (quiet()) {
                 <div class="chat-notice" role="status">
@@ -80,9 +88,9 @@ import { t } from '../../i18n/translate';
 })
 export class AgentPanel {
   protected readonly chat = inject(ChatState);
-  private readonly ui = inject(UiService);
+  protected readonly ui = inject(UiService);
+  protected readonly workspace = inject(WorkspaceService);
   protected readonly meta = AGENT_META;
-  protected readonly panelTabs = [{ id: 'thread', label: 'chat.tabThread' }, { id: 'plan', label: 'chat.tabPlan' }] as const;
   protected readonly t = t;
   private readonly scroller = viewChild<ElementRef<HTMLElement>>('scroller');
   private readonly remeasure = effect(() => {
@@ -105,6 +113,14 @@ export class AgentPanel {
   constructor() {
     inject(DestroyRef).onDestroy(() => this.ghost?.remove());
   }
+  /** Board `States`, "Agent stopped": the open run ended with an error (a stop the user asked for is not one). */
+  protected readonly stopped = computed(() => {
+    const r = this.chat.run();
+    if (!r || r.status !== 'failed') return null;
+    const agent = AGENT_META[r.agent].name.replace(/ (Code|CLI)$/, '');
+    const secs = fmtDuration((r.endedAt ?? this.chat.runs.now()) - turnStart(r));
+    return r.exitCode != null ? t('chat.stoppedCode', { agent, code: r.exitCode, secs }) : t('chat.stoppedError', { agent, secs });
+  });
   protected readonly quiet = computed(() => {
     const r = this.chat.run();
     return !!r && isQuiet(r, this.chat.runs.lastEvent()[r.id], this.chat.runs.now());
@@ -185,6 +201,8 @@ export class AgentPanel {
       }
       return;
     }
+    // Hidden behind the Code view: Esc must not stop an agent nobody is looking at.
+    if (this.ui.view() === 'code') return;
     if ((e.ctrlKey || e.metaKey) && e.shiftKey && e.key.toLowerCase() === 'm') {
       e.preventDefault();
       chat.toggleMenu('agent');

@@ -1,9 +1,11 @@
+import { UiService } from '../../services/app/ui.service';
 import { TestBed } from '@angular/core/testing';
 import { AgentBackend } from '../../core/backend';
 import { MockBackend } from '../../core/mock/mock-backend';
 import { FileDiff, OwnChanges, Project, SyncStatus } from '../../core/protocol';
 import { WorkspaceService } from '../../services/workspace.service';
 import { setLang } from '../../i18n/translate';
+import { ConfirmService } from '../../services/app/confirm.service';
 import { DiffViewer } from './diff-viewer';
 
 const file = (path: string, status = 'M', added = 2, removed = 1): FileDiff => ({
@@ -72,13 +74,27 @@ async function setup(own?: OwnChanges, sync?: Partial<SyncStatus>) {
 describe('DiffViewer (changes as git sees them)', () => {
   afterEach(() => setLang('vi'));
 
+  it('shows Tegi with the No changes card once nothing is left to review (board States)', async () => {
+    const { backend, el, fixture, settle } = await setup();
+    expect(el.querySelector('.es')).toBeNull();
+    backend.files = [];
+    backend.own = { direct: true, files: [] };
+    el.querySelector<HTMLButtonElement>('[aria-label="Tải lại"]')!.click();
+    await settle();
+    const card = el.querySelector('.es[data-pose="love"]')!;
+    expect(card.querySelector('.es-title')?.textContent).toBe('Không có thay đổi');
+    card.querySelector<HTMLButtonElement>('button')!.click();
+    fixture.detectChanges();
+    expect(TestBed.inject(UiService).sideOpen()).toBe(false);
+  });
+
   it('switches its labels to English without being recreated', async () => {
     const { el, fixture, button } = await setup();
     setLang('en');
     fixture.detectChanges();
     expect(el.querySelector('.review-bar')!.textContent).toContain('2 files · +7 −1');
     expect(el.textContent).toContain('Your edits');
-    expect(button('Commit').textContent).toContain('Commit 2 files');
+    expect(button('Commit').textContent).toContain('Commit 2 selected');
     expect(el.querySelector('.file-status')!.getAttribute('title')).toBe('Modified');
   });
 
@@ -88,8 +104,23 @@ describe('DiffViewer (changes as git sees them)', () => {
     const boxes = [...el.querySelectorAll<HTMLInputElement>('.chg-row input[type=checkbox]')];
     expect(boxes.map((b) => b.checked)).toEqual([true, true, false]);
     expect(el.textContent).toContain('Bạn tự sửa');
-    expect(button('Commit').textContent).toContain('Commit 2 tệp');
+    expect(button('Commit').textContent).toContain('Commit 2 tệp đã chọn');
     expect(el.querySelector('textarea')!.value).toBe('Thêm export CSV');
+  });
+
+  it('counts the selection and picks all or none, like the Review board', async () => {
+    const { el, button, settle } = await setup();
+    const sel = () => el.querySelector('.rv-sel')!;
+    expect(sel().textContent).toContain('2 / 3 tệp đã chọn');
+    expect(sel().querySelector<HTMLInputElement>('input')!.indeterminate).toBe(true);
+    button('Chọn hết').click();
+    await settle();
+    expect([...el.querySelectorAll<HTMLInputElement>('.chg-row input')].map((b) => b.checked)).toEqual([true, true, true]);
+    expect(button('Commit').textContent).toContain('Commit 3 tệp đã chọn');
+    button('Bỏ chọn').click();
+    await settle();
+    expect(sel().textContent).toContain('0 / 3');
+    expect(button('Commit').disabled).toBe(true);
   });
 
   it('commits exactly the picked files, the user\'s own only when ticked', async () => {
@@ -113,10 +144,14 @@ describe('DiffViewer (changes as git sees them)', () => {
     (el.querySelector('[aria-label="Xác nhận hoàn tác src/a.ts"]') as HTMLButtonElement).click();
     await settle();
     expect(backend.calls).toEqual([['revert', ['src/a.ts']]]);
-    button('Hoàn tác tất cả').click();
+    (el.querySelector('[aria-label="Hoàn tác tất cả"]') as HTMLButtonElement).click();
     await settle();
     expect(backend.calls.length).toBe(1);
-    button('Xác nhận hoàn tác').click();
+    // Board `ConfirmDelete`: the dialog lists the files with their +added −removed.
+    const ask = TestBed.inject(ConfirmService).current()!;
+    expect(ask.title).toBe('Hoàn tác thay đổi ở 1 tệp?');
+    expect(ask.items).toEqual([{ name: 'src/new.ts', value: expect.stringMatching(/^\+\d+ −\d+$/), tone: 'diff' }]);
+    await ask.run();
     await settle();
     expect(backend.calls[1]).toEqual(['revert', ['src/new.ts']]);
     expect(el.querySelector('.review-bar')!.textContent).toContain('không còn thay đổi');

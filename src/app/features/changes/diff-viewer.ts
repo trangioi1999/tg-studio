@@ -1,11 +1,13 @@
+import { EmptyState } from '../../shared/ui/empty-state';
+import { UiService } from '../../services/app/ui.service';
 import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentId, FileDiff, OwnChange, SyncStatus } from '../../core/protocol';
 import { AgentBackend } from '../../core/backend';
+import { ConfirmItem, ConfirmService } from '../../services/app/confirm.service';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
-import { FileIcon } from '../../shared/ui/file-icon';
 import { errorText } from '../../shared/utils/errors';
 import { t } from '../../i18n/translate';
 
@@ -16,109 +18,69 @@ import { t } from '../../i18n/translate';
  */
 @Component({
   selector: 'tg-diff-viewer',
-  imports: [AgentAvatar, FileIcon],
+  imports: [AgentAvatar, EmptyState],
   template: `
     <div class="review" [style.--agent]="color()">
       <div class="review-bar">
-        <span class="dim">{{ summary() }}</span>
-        <span class="spacer"></span>
-        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">{{ t('code.chg.reload') }}</button>
-        @if (direct() === true && files().length) {
-          @if (confirmingRevertAll()) {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingRevertAll.set(false)">{{ t('code.chg.keep') }}</button>
-            <button class="btn warn sm" [disabled]="busy() || running()" (click)="revert(paths())">{{ t('code.chg.confirmRevertAll', { n: files().length }) }}</button>
-          } @else {
-            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="confirmingRevertAll.set(true)">{{ t('code.chg.revertAll') }}</button>
-          }
+        @if (direct() === true && files().length + own().length) {
+          <span class="rv-sel">
+            <input type="checkbox" [checked]="allPicked()" [indeterminate]="somePicked()" (change)="pickAll(!allPicked())" [attr.aria-label]="t('code.chg.selectAll')" />
+            {{ t('code.chg.selected', { n: commitPaths().length, total: files().length + own().length }) }}
+          </span>
+          <span class="rv-picks">
+            <button class="btn sm" [disabled]="allPicked()" (click)="pickAll(true)">{{ t('code.chg.selectAll') }}</button>
+            <button class="btn ghost sm" [disabled]="!commitPaths().length" (click)="pickAll(false)">{{ t('code.chg.selectNone') }}</button>
+          </span>
+          <span class="rv-rule" aria-hidden="true"></span>
         }
-        @if (direct() === false && !running()) {
-          @if (confirmingDiscard()) {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(false)">{{ t('code.chg.keep') }}</button>
-            <button class="btn warn sm" [disabled]="busy()" (click)="discard()">{{ t('code.chg.confirmDiscard') }}</button>
-          } @else {
-            <button class="btn ghost sm" [disabled]="busy()" (click)="confirmingDiscard.set(true)">{{ t('code.chg.discard') }}</button>
+        <span class="dim rv-sum">{{ summary() }}</span>
+        <span class="rv-tools">
+          <button class="rv-ib" [disabled]="busy()" (click)="load()" [attr.aria-label]="t('code.chg.reload')" [title]="t('code.chg.reload')">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7M20 4v7h-7"/></svg>
+          </button>
+          @if (direct() === true && files().length) {
+            <button class="rv-ib rv-danger" [disabled]="busy() || running()" (click)="askRevertAll($event)" [attr.aria-label]="t('code.chg.revertAll')" [title]="t('code.chg.revertAll')">
+              <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+            </button>
           }
-          @if (files().length) {
-            <button class="btn primary sm" [disabled]="busy()" (click)="apply()">{{ t('code.chg.apply') }}</button>
+          @if (direct() === false && !running()) {
+            <button class="btn ghost sm" [disabled]="busy()" (click)="askDiscard($event)">{{ t('code.chg.discard') }}</button>
+            @if (files().length) {
+              <button class="btn primary sm" [disabled]="busy()" (click)="apply()">{{ t('code.chg.apply') }}</button>
+            }
           }
-        }
+        </span>
       </div>
       @if (running()) { <p class="dim chg-note" role="status">{{ t('code.chg.agentEditing', { agent: agentName() }) }}</p> }
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
       @if (committed()) { <p class="ok-text" role="status">{{ t('code.chg.committed', { hash: committed()! }) }}</p> }
       @if (applied().length) { <p class="ok-text" role="status">{{ t('code.chg.applied', { n: applied().length }) }}</p> }
 
-      @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
-        <section class="commit-box" aria-label="Commit">
-          <label class="field">
-            <span>{{ t('code.chg.message') }}</span>
-            <textarea rows="2" [value]="message()" (input)="edited.set($any($event.target).value)"></textarea>
-          </label>
-          <div class="chg-commit-row">
-            <span class="dim">{{ t('code.chg.onlyPicked') }}</span>
-            <button class="btn primary sm" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
-              {{ t('code.chg.commitFiles', { n: commitPaths().length }) }}
-            </button>
-          </div>
-        </section>
-      }
-
-      @if (sync(); as s) {
-        <section class="sc-sync" [attr.aria-label]="t('code.chg.syncLabel')">
-          <span class="sc-branch mono ellipsis">{{ s.branch ?? t('code.chg.detached') }}</span>
-          @if (s.remote) {
-            <span class="dim">↑{{ s.ahead }} ↓{{ s.behind }} {{ s.upstream ? t('code.chg.vsUpstream', { upstream: s.upstream }) : t('code.chg.notPushed', { remote: s.remote }) }}</span>
-          } @else {
-            <span class="dim">{{ t('code.chg.noRemote') }}</span>
-          }
-          <span class="spacer"></span>
-          @if (s.prUrl) {
-            <button class="btn ghost sm" (click)="open(s.prUrl)" [title]="s.prUrl">{{ t('code.chg.openPr') }}</button>
-          } @else if (canPr() && !prOpen()) {
-            <button class="btn ghost sm" [disabled]="busy() || running()" (click)="startPr()">{{ t('code.chg.createPr') }}</button>
-          }
-          @if (s.remote && s.branch) {
-            <button class="btn sm" [disabled]="busy() || running() || (s.ahead === 0 && !!s.upstream)" (click)="push()"
-              [title]="s.upstream ? t('code.chg.pushTo', { upstream: s.upstream }) : t('code.chg.pushFirst', { remote: s.remote })">Push</button>
-          }
-        </section>
-        @if (prOpen()) {
-          <section class="sc-pr" [attr.aria-label]="t('code.chg.createPr')">
-            <label class="field"><span>{{ t('code.chg.prTitle') }}</span><input [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" /></label>
-            <label class="field"><span>{{ t('code.chg.prBody') }}</span><textarea rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)"></textarea></label>
-            <div class="chg-commit-row">
-              <span class="dim">{{ t('code.chg.prPushFirst') }}</span>
-              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('common.cancel') }}</button>
-              <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">{{ t('code.chg.createPr') }}</button>
-            </div>
-          </section>
-        }
-      }
-
       @if (files().length) {
         <section class="chg-group" [attr.aria-label]="t('code.chg.agentChanges')">
-          <h3 class="chg-group-head">{{ direct() === false ? t('code.chg.inDraft') : t('code.chg.ofAgent') }} <span class="dim">{{ files().length }}</span></h3>
+          <h3 class="st-lbl chg-group-head">{{ direct() === false ? t('code.chg.inDraft') : t('code.chg.ofAgent') }} · {{ files().length }}</h3>
           @for (f of files(); track f.path) {
-            <div class="chg-row">
+            <div class="chg-row" [class.on]="picked().has(f.path)">
               @if (direct() === true) {
                 <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
               }
               <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
               <button class="chg-path" (click)="openFile(f.path)" [title]="f.path">
-                <tg-file-icon [name]="f.path" />
                 <span class="chg-name">{{ base(f.path) }}</span>
-                <span class="chg-dir dim">{{ dir(f.path) }}</span>
+                @if (dir(f.path)) { <span class="chg-dir dim">{{ dir(f.path) }}</span> }
               </button>
               <tg-agent-avatar [agent]="agent()" [size]="14" />
               @if (f.binary) { <span class="hunk-count dim">{{ t('code.chg.binary') }}</span> }
-              @else { <span class="hunk-count"><span class="plus">+{{ count(f, '+') }}</span> <span class="minus">−{{ count(f, '-') }}</span></span> }
+              @else { <span class="hunk-count"><span class="plus">+{{ count(f, '+') }}</span>@if (count(f, '-')) { <span class="minus">−{{ count(f, '-') }}</span>}</span> }
               @if (confirmingRevert() === f.path) {
                 <button class="btn danger sm" [disabled]="busy() || running()" (click)="revert([f.path])" (blur)="confirmingRevert.set(null)"
                   [attr.aria-label]="t('code.chg.confirmRevertFile', { path: f.path })">{{ t('code.chg.revertAsk') }}</button>
               } @else {
-                <button class="btn ghost sm icon" [disabled]="busy() || running()" (click)="confirmingRevert.set(f.path)"
+                <button class="rv-ib sm" [disabled]="busy() || running()" (click)="confirmingRevert.set(f.path)"
                   [title]="direct() === false ? t('code.chg.dropDraftFile') : t('code.chg.revertFileHint')"
-                  [attr.aria-label]="t('code.chg.revertFile', { path: f.path })">↶</button>
+                  [attr.aria-label]="t('code.chg.revertFile', { path: f.path })">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 14L4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></svg>
+                </button>
               }
             </div>
           }
@@ -127,19 +89,79 @@ import { t } from '../../i18n/translate';
 
       @if (own().length) {
         <section class="chg-group" [attr.aria-label]="t('code.chg.ownEdits')">
-          <h3 class="chg-group-head">{{ t('code.chg.ownEdits') }} <span class="dim">{{ own().length }}</span></h3>
+          <h3 class="st-lbl chg-group-head">{{ t('code.chg.ownEdits') }} · {{ own().length }}</h3>
           @for (f of own(); track f.path) {
-            <div class="chg-row">
+            <div class="chg-row" [class.on]="picked().has(f.path)">
               <input type="checkbox" [checked]="picked().has(f.path)" (change)="toggle(f.path)" [attr.aria-label]="t('code.chg.pick', { path: f.path })" />
               <span class="file-status" [attr.data-status]="f.status" [attr.title]="statusLabel(f.status)">{{ f.status }}</span>
               <button class="chg-path" (click)="workspace.openSource(f.path)" [title]="f.path">
-                <tg-file-icon [name]="f.path" />
                 <span class="chg-name">{{ base(f.path) }}</span>
-                <span class="chg-dir dim">{{ dir(f.path) }}</span>
+                @if (dir(f.path)) { <span class="chg-dir dim">{{ dir(f.path) }}</span> }
               </button>
             </div>
           }
         </section>
+      }
+
+      @if (empty()) {
+        <tg-empty-state pose="love" [title]="t('code.chg.emptyTitle')" [desc]="t('code.chg.emptyDesc')">
+          <button class="btn sm" (click)="ui.sideOpen.set(false)">{{ t('code.chg.backToChat') }}</button>
+        </tg-empty-state>
+      }
+      <span class="spacer"></span>
+      @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
+        <section class="commit-box" aria-label="Commit">
+          <label class="st-lbl" for="rv-msg">{{ t('code.chg.message') }}</label>
+          <textarea id="rv-msg" class="mono" rows="5" [value]="message()" (input)="edited.set($any($event.target).value)"></textarea>
+          <span class="rv-hint">{{ t('code.chg.onlyPicked') }}</span>
+          <button class="btn primary rv-commit" [disabled]="busy() || running() || !commitPaths().length || !message().trim()" (click)="commit()">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.5"/><path d="M3 12h5.5M15.5 12H21"/></svg>
+            {{ t('code.chg.commitFiles', { n: commitPaths().length }) }}
+          </button>
+        </section>
+      }
+
+      @if (sync(); as s) {
+        <section class="sc-sync" [attr.aria-label]="t('code.chg.syncLabel')">
+          <div class="sc-line">
+            <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="6" cy="5" r="2"/><circle cx="6" cy="19" r="2"/><circle cx="18" cy="7" r="2"/><path d="M6 7v10M18 9c0 5-6 4-12 8"/></svg>
+            <b class="sc-branch mono ellipsis">{{ s.branch ?? t('code.chg.detached') }}</b>
+            @if (s.remote) {
+              <span class="dim ellipsis">{{ s.upstream ? '→ ' + s.upstream : t('code.chg.notPushed', { remote: s.remote }) }}</span>
+              <span class="mono sc-ab">↑{{ s.ahead }} ↓{{ s.behind }}</span>
+            } @else {
+              <span class="dim">{{ t('code.chg.noRemote') }}</span>
+            }
+          </div>
+          @if ((s.remote && s.branch) || s.prUrl || (canPr() && !prOpen())) {
+            <div class="sc-btns">
+              @if (s.remote && s.branch) {
+                <button class="btn" [disabled]="busy() || running() || (s.ahead === 0 && !!s.upstream)" (click)="push()"
+                  [title]="s.upstream ? t('code.chg.pushTo', { upstream: s.upstream }) : t('code.chg.pushFirst', { remote: s.remote })">
+                  <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M6 11l6-6 6 6"/></svg>Push</button>
+              }
+              @if (s.prUrl) {
+                <button class="btn" (click)="open(s.prUrl)" [title]="s.prUrl">{{ t('code.chg.openPr') }}</button>
+              } @else if (canPr() && !prOpen()) {
+                <button class="btn" [disabled]="busy() || running()" (click)="startPr()">{{ t('code.chg.createPr') }}</button>
+              }
+            </div>
+          }
+        </section>
+        @if (prOpen()) {
+          <section class="sc-pr" [attr.aria-label]="t('code.chg.createPr')">
+            <b class="sc-pr-title">{{ t('code.chg.prHead') }}</b>
+            <input class="sc-in" [value]="prTitle()" (input)="prTitle.set($any($event.target).value)" [attr.aria-label]="t('code.chg.prTitle')" [placeholder]="t('code.chg.prTitle')" />
+            <textarea class="sc-in" rows="3" [value]="prBody()" (input)="prBody.set($any($event.target).value)" [attr.aria-label]="t('code.chg.prBody')" [placeholder]="t('code.chg.prBody')"></textarea>
+            <span class="sc-pr-hint">{{ t('code.chg.prPushFirst') }}</span>
+            <div class="sc-pr-row">
+              @if (s.branch && s.defaultBranch) { <span class="mono sc-pr-chip ellipsis">{{ s.branch }} → {{ s.defaultBranch }}</span> }
+              <span class="spacer"></span>
+              <button class="btn ghost sm" [disabled]="busy()" (click)="prOpen.set(false)">{{ t('common.cancel') }}</button>
+              <button class="btn primary sm" [disabled]="busy() || running() || !prTitle().trim()" (click)="createPr()">{{ t('code.chg.createPr') }}</button>
+            </div>
+          </section>
+        }
       }
     </div>
   `,
@@ -147,7 +169,9 @@ import { t } from '../../i18n/translate';
 export class DiffViewer {
   private readonly runs = inject(RunsService);
   private readonly backend = inject(AgentBackend);
+  private readonly confirm = inject(ConfirmService);
   protected readonly workspace = inject(WorkspaceService);
+  protected readonly ui = inject(UiService);
   readonly runId = input.required<string>();
   readonly agent = input.required<AgentId>();
   readonly running = input(false);
@@ -167,9 +191,10 @@ export class DiffViewer {
   protected readonly loaded = signal(false);
   protected readonly error = signal<string | null>(null);
   protected readonly committed = signal<string | null>(null);
+  /** Nothing to review (board `States`, "No changes"): loaded, idle, and nothing just applied or committed. */
+  protected readonly empty = computed(() => this.loaded() && !this.running() && !this.files().length && !this.own().length
+    && !this.applied().length && !this.committed() && !this.error());
   protected readonly edited = signal<string | null>(null);
-  protected readonly confirmingDiscard = signal(false);
-  protected readonly confirmingRevertAll = signal(false);
   /** The file whose revert waits for a second click: it throws the agent's work on that file away. */
   protected readonly confirmingRevert = signal<string | null>(null);
   protected readonly message = computed(() => this.edited() ?? this.suggestion());
@@ -197,6 +222,9 @@ export class DiffViewer {
     const picked = this.picked();
     return [...this.files().map((f) => f.path), ...this.own().map((f) => f.path)].filter((p) => picked.has(p));
   });
+  private readonly allPaths = computed(() => [...this.files().map((f) => f.path), ...this.own().map((f) => f.path)]);
+  protected readonly allPicked = computed(() => this.allPaths().length > 0 && this.commitPaths().length === this.allPaths().length);
+  protected readonly somePicked = computed(() => this.commitPaths().length > 0 && !this.allPicked());
   protected readonly summary = computed(() => {
     if (!this.loaded()) return t('common.loading');
     const files = this.files();
@@ -247,6 +275,13 @@ export class DiffViewer {
     });
   }
 
+  /** Select all / None (board `Review`): ticks or unticks every file, agent's and user's. */
+  protected pickAll(on: boolean): void {
+    const all = this.allPaths();
+    for (const p of all) this.touched.add(p);
+    this.picked.set(new Set(on ? all : []));
+  }
+
   protected openFile(path: string): void {
     this.workspace.openFile(this.runId(), path);
   }
@@ -293,6 +328,8 @@ export class DiffViewer {
     this.prTitle.set(nl < 0 ? text : text.slice(0, nl).trim());
     this.prBody.set(nl < 0 ? '' : text.slice(nl + 1).trim());
     this.prOpen.set(true);
+    // It opens under the sync card, often below the fold of the panel.
+    setTimeout(() => document.querySelector('.sc-pr')?.scrollIntoView?.({ block: 'nearest' }));
   }
 
   protected async createPr(): Promise<void> {
@@ -312,15 +349,20 @@ export class DiffViewer {
     await this.guard(() => this.backend.openUrl(url));
   }
 
-  protected async revert(paths: string[]): Promise<void> {
+  /** `strict`: from the dialog, which shows the error itself and stays open. */
+  protected async revert(paths: string[], strict = false): Promise<void> {
     if (!paths.length) return;
     const id = this.runId();
-    this.confirmingRevertAll.set(false);
     this.confirmingRevert.set(null);
-    await this.guard(async () => {
+    if (strict) {
       await this.runs.revertFiles(id, paths);
       this.committed.set(null);
-    });
+    } else {
+      await this.guard(async () => {
+        await this.runs.revertFiles(id, paths);
+        this.committed.set(null);
+      });
+    }
     await this.load();
     void this.workspace.refresh(id);
   }
@@ -360,8 +402,26 @@ export class DiffViewer {
     this.workspace.applied.update(({ [runId]: _, ...rest }) => (paths.length ? { ...rest, [runId]: paths } : rest));
   }
 
-  protected async discard(): Promise<void> {
-    await this.guard(() => this.runs.discardWorktree(this.runId()));
+  /** The files of a confirmation (board `ConfirmDelete`): path and +added −removed. */
+  private items(): ConfirmItem[] {
+    return this.files().map((f) => ({ name: f.path, value: f.binary ? t('code.chg.binary') : `+${this.count(f, '+')} −${this.count(f, '-')}`, tone: 'diff' as const }));
+  }
+
+  protected askRevertAll(e: Event): void {
+    const n = this.files().length;
+    this.confirm.ask({
+      icon: 'undo', title: t('code.chg.revertTitle', { n }), desc: t('code.chg.revertDesc'), items: this.items(),
+      note: t('code.chg.revertNote'), cta: t('code.chg.confirmRevertAll', { n }),
+      run: () => this.revert(this.paths(), true),
+    }, e.currentTarget as HTMLElement);
+  }
+
+  protected askDiscard(e: Event): void {
+    this.confirm.ask({
+      icon: 'trash', title: t('code.chg.discardTitle'), desc: t('code.chg.discardDesc'), items: this.items(),
+      note: t('code.chg.discardNote'), cta: t('code.chg.confirmDiscard'),
+      run: () => this.runs.discardWorktree(this.runId()),
+    }, e.currentTarget as HTMLElement);
   }
 
   private async guard(work: () => Promise<void>): Promise<void> {

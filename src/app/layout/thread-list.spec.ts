@@ -1,4 +1,5 @@
-import { fleetOf } from './thread-list';
+import { fleetOf, threadSub } from './thread-list';
+import { ConsoleLine } from '../features/chat/conversation/describe-line';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { Run } from '../services/runs/run';
@@ -26,12 +27,12 @@ function render(opts: { runs?: Run[]; collapsed?: boolean; threads?: Thread[] } 
   const runs = signal(opts.runs ?? []);
   const screen = signal('chat');
   const sidebarCollapsed = signal(opts.collapsed ?? false);
-  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), toggleSidebar: vi.fn(), setView: vi.fn(), openProject: vi.fn(), openSettings: vi.fn(), agentWindow: signal(null), sideOpen: signal(false), sessionsOpen: signal(false) };
+  const ui = { sidebarCollapsed, screen, openRun: vi.fn(), closePeek: vi.fn(), showChat: vi.fn(), toggleSidebar: vi.fn(), setView: vi.fn(), openProject: vi.fn(), openSettings: vi.fn(), agentWindow: signal(null), sideOpen: signal(false), sessionsOpen: signal(false) };
   TestBed.configureTestingModule({ providers: [
     { provide: AgentBackend, useValue: new MockBackend() },
     { provide: RunsService, useValue: { runs } },
     { provide: ThreadsService, useValue: { selectedId: signal(null), projects: signal(opts.threads ? [{ root: '/a', name: 'a', scopes: [], threads: opts.threads }] : []) } },
-    { provide: WorkspaceService, useValue: { folder: signal('/a'), pickFolder: vi.fn() } },
+    { provide: WorkspaceService, useValue: { folder: signal('/a'), repo: signal({ root: '/a', name: 'a', branch: 'main' }), pickFolder: vi.fn() } },
     { provide: UiService, useValue: ui },
   ] });
   const fixture = TestBed.createComponent(ThreadList);
@@ -84,7 +85,7 @@ describe('ThreadList · khung sidebar', () => {
 
   it('Ctrl/⌘+1–3 chuyển Chat / Code / Agent', () => {
     const { ui } = render();
-    for (const [key, view] of [['1', 'chat'], ['2', 'code'], ['3', 'agents']]) {
+    for (const [key, view] of [['1', 'chat'], ['2', 'agents'], ['3', 'code']]) {
       window.dispatchEvent(new KeyboardEvent('keydown', { key, ctrlKey: true }));
       expect(ui.setView).toHaveBeenLastCalledWith(view);
     }
@@ -126,18 +127,28 @@ describe('ThreadList · trạng thái cuộc trò chuyện', () => {
     id, project: '/a', scope: null, title: id, agents: ['claude'], status, updatedAt: 1, latest: run(id),
   });
 
-  it('đang chạy là chấm, chờ duyệt là chấm kèm chữ, không spinner', () => {
+  it('mỗi hàng có logo, chấm trạng thái có nhãn và dòng phụ, không spinner (board Sidebar)', () => {
     const { el } = render({ threads: [thread('chạy', 'running'), thread('duyệt', 'needs_you'), thread('xong', 'waiting')] });
     const rows = [...el.querySelectorAll<HTMLElement>('.tl-thread')];
     expect(rows).toHaveLength(3);
-    expect(rows.some((r) => r.querySelector('.spin'))).toBe(false);
-    expect(rows[0].querySelector('.pill')).toBeNull();
+    expect(rows.some((r) => r.querySelector('.spin, .pill'))).toBe(false);
+    expect(rows[0].querySelector('img.tl-logo')?.getAttribute('src')).toBe('agents/claude.svg');
     expect(rows[0].querySelector('.tl-dot')?.getAttribute('aria-label')).toBe('Đang chạy');
     expect(rows[0].title).toContain('Đang chạy');
-    expect(rows[1].querySelector('.pill')).toBeNull();
-    expect(rows[1].querySelector('.tl-status')?.textContent?.trim()).toBe('Chờ duyệt');
     expect(rows[1].querySelector('.tl-dot')?.getAttribute('data-status')).toBe('needs_you');
-    expect(rows[2].querySelector('.pill')?.textContent).toContain('Xong');
+    expect(rows[1].querySelector('.tl-sub')?.textContent?.trim()).toBe('Cần duyệt');
+    expect(rows[2].querySelector('.tl-dot')?.getAttribute('aria-label')).toBe('Xong');
+    expect(rows[2].querySelector('.tl-sub')?.textContent?.trim()).toBe('1 lượt');
+  });
+
+  it('dòng phụ nói việc đang làm, lỗi, số agent hoặc số lượt', () => {
+    const line = (tone: ConsoleLine['tone'], text: string): ConsoleLine => ({ tone, text });
+    const th = (status: Thread['status'], over: Partial<Run> = {}, agents: Thread['agents'] = ['claude']): Thread => ({ ...thread('x', status), agents, latest: run('x', over) });
+    expect(threadSub(th('running', { lines: [line('tool', 'Sửa usage/kiro.rs'), line('text', 'ok')] }))).toBe('Sửa usage/kiro.rs');
+    expect(threadSub(th('failed', { lines: [line('error', 'astro build failed\nchi tiết')] }))).toBe('astro build failed');
+    expect(threadSub(th('waiting', {}, ['claude', 'codex', 'gemini']))).toBe('3 agent');
+    expect(threadSub(th('ended', { perm: 'read', lines: [line('user', 'a'), line('user', 'b')] }))).toBe('Chỉ hỏi · 2 lượt');
+    expect(threadSub(th('needs_you', { permissions: [{ toolCall: { title: 'npm test' } } as unknown as Run['permissions'][number]] }))).toBe('Cần duyệt · npm test');
   });
 });
 

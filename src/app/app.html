@@ -1,24 +1,33 @@
 <tg-backdrop />
-<div class="shell" [style]="layout.style()" [class.sb-collapsed]="ui.sidebarCollapsed()" [class.sb-peek]="peek()">
-  <tg-title-bar />
+<div class="shell" [style]="layout.style()" [class.mac]="isMac" [class.sb-collapsed]="ui.sidebarCollapsed()" [class.sb-peek]="peek()">
   <div class="body">
     <tg-thread-list class="sidebar" [class.rail]="ui.sidebarCollapsed()" />
     @if (peek()) { <div class="sb-scrim" aria-hidden="true" (click)="ui.closePeek()"></div> }
     @if (!ui.sidebarCollapsed() && !ui.narrow()) { <tg-splitter pane="sidebar" /> }
-    @switch (ui.screen()) {
-      @case ('mission') { <tg-agent-board class="center screen" /> }
-      @case ('settings') { <tg-settings class="center screen" /> }
-      @case ('usage') { <tg-usage-screen class="center screen" /> }
-      @case ('project') { <tg-project-page class="center screen" /> }
-      @default {
-        <tg-agent-panel class="center chat" />
-      }
-    }
-    <!-- Stays alive while closed: it keeps files and diffs fresh and follows the agent. -->
-    <tg-side-panel class="side" [class.closed]="ui.screen() !== 'chat' || !ui.sideOpen()" />
+    <!-- Board TopBar: the bar sits right of the sidebar, which runs to the top of the window. -->
+    <div class="main">
+      <tg-title-bar />
+      <div class="main-row">
+        @switch (ui.screen()) {
+          @case ('mission') { <tg-agent-board class="center screen" /> }
+          @case ('settings') { <tg-settings class="center screen" /> }
+          @case ('usage') { <tg-usage-screen class="center screen" /> }
+          @case ('project') { <tg-project-page class="center screen" /> }
+          @case ('onboarding') { <tg-onboarding class="center screen" /> }
+          @default {
+            <!-- Hidden, not removed, in the Code view: the composer keeps what was typed. -->
+            <tg-agent-panel class="center chat" [class.hidden]="ui.view() === 'code'" />
+          }
+        }
+        <!-- Stays alive while closed: it keeps files and diffs fresh and follows the agent. -->
+        <tg-side-panel class="side" [class.code]="ui.view() === 'code'"
+          [class.closed]="ui.screen() !== 'chat' || (!ui.sideOpen() && ui.view() !== 'code')" />
+      </div>
+    </div>
   </div>
   <tg-notices />
   <tg-quick-open />
   <tg-agent-window />
+  <tg-confirm-dialog />
   <tg-sessions />
 </div>

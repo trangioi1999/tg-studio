@@ -10,25 +10,22 @@ import { t, tryT } from '../../../i18n/translate';
   imports: [AgentAvatar],
   host: { class: 'pop-anchor' },
   template: `
-      <button class="cx-ib" [class.open]="chat.menu() === 'agent'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'agent'" [attr.aria-label]="tip()" [attr.data-tip]="tip()" (click)="chat.toggleMenu('agent')">
+      <button class="cx-chip" [class.open]="chat.menu() === 'agent'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'agent'" [attr.aria-label]="tip()" (click)="chat.toggleMenu('agent')">
         @switch (chat.team()) {
-          @case ('parallel') {
-            @if (chat.picked()[0]; as a) { <tg-agent-avatar [agent]="a" [size]="18" /> }
-            <span class="cx-badge" aria-hidden="true">{{ chat.picked().length }}</span>
-          }
-          @case ('pipeline') {
-            @if (chat.steps()[0]; as s) { <tg-agent-avatar [agent]="s.agent" [size]="18" /> }
-            <span class="cx-badge" aria-hidden="true">{{ chat.steps().length }}</span>
-          }
+          @case ('parallel') { @if (chat.picked()[0]; as a) { <tg-agent-avatar [agent]="a" [size]="15" /> } }
+          @case ('pipeline') { @if (chat.steps()[0]; as s) { <tg-agent-avatar [agent]="s.agent" [size]="15" /> } }
           @default {
-            @if (chat.agent(); as a) { <tg-agent-avatar [agent]="a" [size]="18" /> }
+            @if (chat.agent(); as a) { <tg-agent-avatar [agent]="a" [size]="15" /> }
             @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg> }
           }
         }
+        <span class="ellipsis">{{ label() }}</span>
+        <svg class="ic cx-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
       </button>
       @if (chat.menu() === 'agent') {
         <div class="pop agent-pop" role="dialog" [attr.aria-label]="t('chat.agent.menu')" (keydown.escape)="chat.menu.set(null)">
           <div class="pop-col agents-col" role="listbox" [attr.aria-label]="t('chat.agent.list')">
+            <span class="pop-title">{{ t('chat.agent.agentLabel') }}</span>
             @for (a of chat.agents.agents(); track a.id) {
               <button role="option" class="opt" [class.on]="chat.team() === 'single' && chat.agent() === a.id" [attr.aria-selected]="chat.team() === 'single' && chat.agent() === a.id"
                 [disabled]="!chat.usable(a.id)" (click)="chat.pickAgent(a.id)">
@@ -78,7 +75,7 @@ import { t, tryT } from '../../../i18n/translate';
                   }
                   <div class="pop-title">{{ chat.gateway(a) ? t('chat.agent.modelVia', { name: chat.gateway(a)!.name }) : t('chat.agent.modelOf', { agent: meta[a].name }) }}</div>
                   @switch (chat.optionsState(a)) {
-                    @case ('loading') { <p class="pop-note"><span class="spin"></span> {{ t('chat.agent.asking', { agent: meta[a].name }) }}</p> }
+                    @case ('loading') { <span class="mo-skels" role="status" [attr.aria-label]="t('chat.agent.asking', { agent: meta[a].name })"><span class="mo-skel"></span><span class="mo-skel"></span><span class="mo-skel"></span></span> }
                     @case ('error') {
                       <p class="pop-note">{{ t('chat.agent.modelsFailed') }} <button class="link" (click)="chat.retryOptions(a)">{{ t('common.retry') }}</button></p>
                       @if (chat.agents.optionsError()[a]; as why) { <pre class="pop-error mono">{{ why }}</pre> }
@@ -106,7 +103,7 @@ import { t, tryT } from '../../../i18n/translate';
                       @if (chat.effortOptions(a).length) {
                         <hr />
                         <div class="effort-row">
-                          <span class="dim">{{ t('chat.agent.effort') }}</span>
+                          <span class="pop-title">{{ t('chat.agent.effort') }}</span>
                           <div class="segbar" role="group" [attr.aria-label]="t('chat.agent.effort')">
                             @for (o of chat.effortOptions(a); track o.value) {
                               <button [class.on]="chat.currentEffort(a) === o.value" [attr.aria-pressed]="chat.currentEffort(a) === o.value" (click)="chat.agents.setPref(a, { effort: o.value })">{{ chat.effortLabel(o) }}</button>
@@ -141,5 +138,19 @@ export class AgentMenu {
     if (!a) return t('chat.agent.none');
     const model = chat.agents.modelLabel(a);
     return model ? `${AGENT_META[a].name}, ${model}` : AGENT_META[a].name;
+  });
+
+  /** The chip's text (board `Chat`): "Claude · Opus 4.5", "3 agents · compare", "In steps · 2". */
+  protected readonly label = computed(() => {
+    const chat = this.chat;
+    switch (chat.team()) {
+      case 'parallel': return t('chat.agent.tipParallel', { n: chat.picked().length });
+      case 'pipeline': return `${t('chat.agent.tipPipeline')} · ${chat.steps().length}`;
+    }
+    const a = chat.agent();
+    if (!a) return t('chat.agent.none');
+    const name = AGENT_META[a].name.replace(/ (Code|CLI)$/, '');
+    const model = chat.agents.modelLabel(a);
+    return model ? `${name} · ${model}` : name;
   });
 }

@@ -1,7 +1,7 @@
 import { invoke } from '@tauri-apps/api/core';
 import { listen } from '@tauri-apps/api/event';
 import { open } from '@tauri-apps/plugin-dialog';
-import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, ProjectSettings } from './protocol';
+import { AccountLimits, AgentEvent, AgentOptions, Approval, Place, SessionPrefs, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChanges, GitPlan, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, UsageRow, AgentCommand, ResourceReport, AppVersion, BackgroundFile, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, LatestVersion, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings } from './protocol';
 
 export type Unlisten = () => void;
 export type SettingKey = 'budgets' | 'bridge' | 'agents';
@@ -34,6 +34,8 @@ export abstract class AgentBackend {
   abstract agentCommands(agent: AgentId, cwd: string | null, account?: string | null): Promise<AgentCommand[]>;
   /** Window buttons of the app's own title bar. */
   abstract windowAction(action: 'minimize' | 'maximize' | 'close'): Promise<void>;
+  /** An OS notification, asking for permission the first time. False when it was not shown. */
+  abstract notify(title: string, body: string): Promise<boolean>;
   /**
    * `reuse`: continue in the worktree of this finished run. `singleTurn`: close the session
    * after one turn (a pipeline step). `recap`: sent first unless the session can be reopened.
@@ -173,6 +175,8 @@ export abstract class AgentBackend {
   abstract installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled>;
   /** Copies a skill `agent` already has in its project or user folder into the library. */
   abstract importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null): Promise<Skill>;
+  /** Import folder: copies `<path>/SKILL.md` into the library; never replaces a library skill. */
+  abstract importSkillFolder(path: string): Promise<Skill>;
   abstract onEvent(handler: (event: AgentEvent) => void): Promise<Unlisten>;
   /** Where the run's agent works: its draft, or the project folder with the subfolder. */
   abstract runDir(runId: string): Promise<string>;
@@ -187,6 +191,8 @@ export abstract class AgentBackend {
   abstract terminalClose(id: string): Promise<void>;
   abstract onTerminalOutput(handler: (id: string, data: string) => void): Promise<Unlisten>;
   abstract onTerminalExit(handler: (id: string, code: number | null) => void): Promise<Unlisten>;
+  /** Command blocks of shells with the integration (zsh, bash); others send none. */
+  abstract onTerminalCommand(handler: (e: TerminalCommand) => void): Promise<Unlisten>;
 }
 
 export const isTauri = (): boolean =>
@@ -231,6 +237,13 @@ export class TauriBackend extends AgentBackend {
     if (action === 'minimize') await w.minimize();
     else if (action === 'maximize') await w.toggleMaximize();
     else await w.close();
+  }
+  async notify(title: string, body: string) {
+    const n = await import('@tauri-apps/plugin-notification');
+    let ok = await n.isPermissionGranted();
+    if (!ok) ok = (await n.requestPermission()) === 'granted';
+    if (ok) n.sendNotification({ title, body });
+    return ok;
   }
   warmTask(agent: AgentId, repo: string, scope: string | null, account: string | null = null) {
     return invoke<void>('warm_task', { agent, repo, scope, account });
@@ -438,6 +451,9 @@ export class TauriBackend extends AgentBackend {
   importSkill(agent: AgentId, name: string, scope: 'project' | 'user', repo: string | null) {
     return invoke<Skill>('import_skill', { agent, name, scope, repo });
   }
+  importSkillFolder(path: string) {
+    return invoke<Skill>('import_skill_folder', { path });
+  }
   runDir(runId: string) {
     return invoke<string>('run_dir', { runId });
   }
@@ -467,6 +483,9 @@ export class TauriBackend extends AgentBackend {
   }
   onTerminalExit(handler: (id: string, code: number | null) => void) {
     return listen<{ id: string; code: number | null }>('terminal-exit', (e) => handler(e.payload.id, e.payload.code));
+  }
+  onTerminalCommand(handler: (e: TerminalCommand) => void) {
+    return listen<TerminalCommand>('terminal-command', (e) => handler(e.payload));
   }
   onEvent(handler: (event: AgentEvent) => void) {
     return listen<AgentEvent>('agent-event', (e) => handler(e.payload));

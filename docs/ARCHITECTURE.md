@@ -1,5 +1,7 @@
 # Kiến trúc TG Studio
 
+Ghi chú chi tiết theo từng phần (vòng đời phiên, usage, layout, terminal…) nằm ở `docs/internals.md`.
+
 ```
 Angular UI (signals, src/app/)
    │  AgentBackend: invoke('start_agent' | 'start_task' | 'send_message' | 'stop_agent' | 'get_diff' | 'commit_files' | …)

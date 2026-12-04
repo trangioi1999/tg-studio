@@ -10,7 +10,7 @@ import { t } from '../../../i18n/translate';
     @if (chat.cmdMenu(); as cm) {
       <div class="pop cmd-pop" role="listbox" id="cmd-list" [attr.aria-label]="t('chat.cmd.label')">
         @if (cm.loading) {
-          <p class="pop-note"><span class="spin"></span> {{ t('chat.cmd.loading', { agent: cm.agent }) }}</p>
+          <span class="mo-skels" role="status" [attr.aria-label]="t('chat.cmd.loading', { agent: cm.agent })"><span class="mo-skel"></span><span class="mo-skel"></span><span class="mo-skel"></span></span>
         } @else {
           @for (g of cm.groups; track g.group) {
             <div class="cmd-group">{{ chat.groupLabel(g.group) }}</div>

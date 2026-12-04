@@ -53,6 +53,7 @@ pub fn run() {
             }
         }))
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_notification::init())
         .manage(workspace::project::OpenedProjects::default())
         .manage(tasks::headless::Runs::default())
         .manage(tasks::headless::HeadlessSessions::default())
@@ -143,6 +144,7 @@ pub fn run() {
             integrations::skills::skill_targets,
             integrations::skills::install_skill,
             integrations::skills::import_skill,
+            integrations::skills::import_skill_folder,
             workspace::project::open_project,
             workspace::project::list_project_files,
             workspace::project::read_project_file,

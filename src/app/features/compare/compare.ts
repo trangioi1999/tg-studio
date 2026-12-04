@@ -7,6 +7,7 @@ import { RunsService } from '../../services/runs/runs.service';
 import { Run, RUN_STATUS_LABEL } from '../../services/runs/run';
 import { AgentAvatar } from '../../shared/ui/agent-avatar';
 import { Mixer } from './mixer';
+import { plainText } from '../../shared/ui/markdown';
 import { errorText } from '../../shared/utils/errors';
 import { diffStats } from '../../shared/utils/diff-stats';
 import { t } from '../../i18n/translate';
@@ -26,11 +27,10 @@ interface Summary {
   imports: [AgentAvatar, Mixer],
   template: `
     <div class="review">
-      <div class="review-bar">
-        <span class="dim ellipsis">{{ t('code.cmp.together', { n: runs().length, prompt: prompt() }) }}</span>
-        <span class="spacer"></span>
+      <div class="cp-head">
+        <span class="cp-title"><span class="st-lbl">{{ t('code.cmp.kicker', { n: runs().length }) }}</span><b class="ellipsis" [title]="prompt()">{{ prompt() }}</b></span>
         @if (anyRunning()) { <span class="dim">{{ t('code.cmp.waiting', { n: runningCount() }) }}</span> }
-        <button class="btn ghost sm" [disabled]="busy()" (click)="load()">{{ t('code.chg.reload') }}</button>
+        <button class="btn sm" [disabled]="busy()" (click)="load()">{{ t('code.chg.reload') }}</button>
       </div>
       @if (error()) { <p class="error-text" role="alert">{{ error() }}</p> }
 
@@ -53,46 +53,49 @@ interface Summary {
 
       <div class="compare-grid">
         @for (r of runs(); track r.id) {
-          <article class="compare-card" [class.chosen]="chosen()?.id === r.id" [style.--agent]="meta[r.agent].color" [attr.aria-label]="t('code.cmp.resultOf', { agent: meta[r.agent].name })">
+          <article class="compare-card" [class.chosen]="chosen()?.id === r.id" [attr.aria-label]="t('code.cmp.resultOf', { agent: meta[r.agent].name })">
             <header class="compare-head">
-              <tg-agent-avatar [agent]="r.agent" [size]="18" />
-              <strong>{{ meta[r.agent].name }}</strong>
-              <span class="spacer"></span>
-              <span class="status" [attr.data-status]="r.status">{{ statusLabel[r.status] }}</span>
+              <tg-agent-avatar [agent]="r.agent" [size]="24" />
+              <span class="compare-who"><b>{{ short(r.agent) }}</b><span class="ellipsis">{{ r.model || t('code.cmp.defaultModel') }}</span></span>
+              <span class="pill" [attr.data-status]="r.status">{{ cap(statusLabel[r.status]) }}</span>
             </header>
             @if (summaries()[r.id]; as s) {
               <dl class="compare-stats">
-                <div><dt>{{ t('code.cmp.files') }}</dt><dd>{{ s.files.length }}</dd></div>
-                <div><dt>{{ t('code.cmp.lines') }}</dt><dd><span class="plus">+{{ s.added }}</span> <span class="minus">−{{ s.removed }}</span></dd></div>
-                <div><dt>{{ t('code.cmp.tokens') }}</dt><dd>{{ tokens(r) }}</dd></div>
-                <div><dt>{{ t('code.cmp.cost') }}</dt><dd>{{ cost(r) }}</dd></div>
-                <div><dt>{{ t('code.cmp.time') }}</dt><dd>{{ duration(r) }}</dd></div>
+                <div><dd>{{ duration(r) }}</dd><dt>{{ t('code.cmp.time') }}</dt></div>
+                <div [title]="t('code.cmp.tokens') + ' ' + tokens(r)"><dd>{{ cost(r) }}</dd><dt>{{ t('code.cmp.cost') }}</dt></div>
+                <div><dd>{{ s.files.length }}</dd><dt>{{ t('code.cmp.files') }}</dt></div>
+                <div><dd><span class="plus">+{{ s.added }}</span> <span class="minus">−{{ s.removed }}</span></dd><dt>{{ t('code.cmp.lines') }}</dt></div>
               </dl>
               <ul class="compare-files">
                 @for (f of s.files.slice(0, 8); track f.path) {
-                  <li><span class="file-status" [attr.data-status]="f.status">{{ f.status }}</span><span class="mono ellipsis">{{ f.path }}</span></li>
+                  <li><span class="file-status" [attr.data-status]="f.status">{{ f.status }}</span><span class="ellipsis grow" [title]="f.path">{{ f.path }}</span><span class="compare-add mono">+{{ added(f) }}</span></li>
                 } @empty {
                   <li class="dim">{{ !r.task ? t('code.cmp.draftDropped') : r.status === 'running' ? t('code.cmp.noChangesYet') : t('code.cmp.nothingPending') }}</li>
                 }
                 @if (s.files.length > 8) { <li class="dim">{{ t('code.cmp.moreFiles', { n: s.files.length - 8 }) }}</li> }
               </ul>
+              @if (preview(s.files); as lines) {
+                <div class="compare-diff mono" aria-hidden="true">@for (l of lines; track $index) {<div [attr.data-sign]="l[0]">{{ l }}</div>}</div>
+              }
             } @else {
-              <p class="dim">{{ t('common.loading') }}</p>
+              <p class="dim compare-loading">{{ t('common.loading') }}</p>
             }
-            @if (r.lastMessage) { <p class="compare-msg">{{ excerpt(r.lastMessage) }}</p> }
+            @if (r.lastMessage) { <p class="compare-msg">{{ excerpt(plain(r.lastMessage)) }}</p> }
             <footer class="compare-actions">
-              <button class="btn ghost sm" (click)="review.emit(r.id)">{{ t('code.cmp.viewChanges') }}</button>
-              <span class="spacer"></span>
               @if (confirming() === r.id) {
-                <button class="btn ghost sm" [disabled]="busy()" (click)="confirming.set(null)">{{ t('code.cmp.never') }}</button>
-                <button class="btn warn sm" [disabled]="busy()" (click)="use(r)">{{ t('code.cmp.applyToRepo') }}</button>
+                <button class="btn compare-use compare-go" [disabled]="busy()" (click)="use(r)">{{ t('code.cmp.applyToRepo') }}</button>
+                <button class="btn" [disabled]="busy()" (click)="confirming.set(null)">{{ t('code.cmp.never') }}</button>
               } @else {
-                <button class="btn primary sm" [disabled]="!canUse(r)" [attr.title]="useHint(r)" (click)="confirming.set(r.id)">{{ t('code.cmp.useThis') }}</button>
+                <button class="btn compare-use" [disabled]="!canUse(r)" [attr.title]="useHint(r)" (click)="confirming.set(r.id)">{{ t('code.cmp.useThis') }}</button>
+                <button class="btn" (click)="review.emit(r.id)">{{ t('code.cmp.viewChanges') }}</button>
               }
             </footer>
           </article>
         }
       </div>
+      @if (!choice()) {
+        <p class="compare-note"><b>{{ t('code.cmp.notice') }}</b> <span>{{ t('code.cmp.noticeSub') }}</span></p>
+      }
 
       @if (doneRuns().length > 1 || hasComposite()) {
         <tg-mixer [group]="group()" [runs]="doneRuns()" [diffs]="diffMap()" />
@@ -209,6 +212,31 @@ export class Compare {
       await this.runsService.dropComposite(this.group());
       await this.load();
     });
+  }
+
+  /** Board `Compare`: "Claude", not "Claude Code". */
+  protected short(agent: AgentId): string {
+    return AGENT_META[agent].name.replace(/ (Code|CLI)$/, '');
+  }
+
+  /** Status pills start with a capital, as on the board ("Done"). */
+  protected cap(text: string): string {
+    return text.charAt(0).toLocaleUpperCase() + text.slice(1);
+  }
+
+  protected plain(markdown: string): string {
+    return plainText(markdown);
+  }
+
+  protected added(f: FileDiff): number {
+    return f.hunks.reduce((n, h) => n + h.added, 0);
+  }
+
+  /** The first lines of the first hunk, as the board's diff peek (up to six). */
+  protected preview(files: FileDiff[]): string[] | null {
+    const hunk = files.find((f) => !f.binary && f.hunks.length)?.hunks[0];
+    if (!hunk) return null;
+    return hunk.lines.filter((l) => /^[ +-]/.test(l)).slice(0, 6);
   }
 
   protected tokens(r: Run): string {

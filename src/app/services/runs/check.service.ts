@@ -1,5 +1,6 @@
 import { Injectable, inject } from '@angular/core';
 import { AgentBackend } from '../../core/backend';
+import { NoticesService } from '../app/notices.service';
 import { AgentEvent, CheckResult } from '../../core/protocol';
 import { errorText } from '../../shared/utils/errors';
 import { WorkspaceService } from '../workspace.service';
@@ -26,6 +27,7 @@ export class CheckService {
   private readonly backend = inject(AgentBackend);
   private readonly runs = inject(RunsService);
   private readonly workspace = inject(WorkspaceService);
+  private readonly notices = inject(NoticesService);
   /** The run's changes when its current turn began. */
   private readonly before = new Map<string, string>();
   /** Fix messages sent in a row; the user's own message starts over. */
@@ -123,6 +125,7 @@ export class CheckService {
     this.runs.note(runId, result.code === null
       ? { key: 'conversation.checkFailedStopped', params: { command, summary } }
       : { key: 'conversation.checkFailed', params: { command, code: result.code, summary } }, key);
+    this.notices.checkFailed(runId, command, lastLines);
     if (!canFix || !settings.autoFix) return;
     const n = this.rounds(runId);
     if (n >= settings.maxFixRounds) {

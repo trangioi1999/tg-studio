@@ -82,7 +82,8 @@ describe('AccountDialog', () => {
     fixture.detectChanges();
     const dialog = fixture.componentInstance;
     const root: HTMLElement = fixture.nativeElement;
-    expect(root.querySelector('.ac-prog .cur')?.textContent).toContain('Chọn cách');
+    expect(root.querySelector('.ac-steplbl')?.textContent).toContain('Bước 1/3');
+    expect([...root.querySelectorAll('.ac-opt b')].map((b) => b.textContent)).toEqual(['Gói Claude', 'ChatGPT cho Codex', 'API key']);
     dialog.kind.set('gateway');
     await dialog.primary();
     expect(dialog.step()).toBe('connect');
@@ -116,6 +117,11 @@ describe('AccountDialog', () => {
     const remove = vi.spyOn(accounts, 'remove');
     await dialog.primary();
     expect(dialog.step()).toBe('connect');
+    fixture.detectChanges();
+    const root: HTMLElement = fixture.nativeElement;
+    expect(root.querySelector('.ac-steptitle')?.textContent).toBe('Đăng nhập ChatGPT');
+    expect(root.querySelector('.ac-term')?.textContent).toContain('$ codex login');
+    expect((root.querySelector('.ac-save') as HTMLButtonElement).disabled).toBe(true);
     const saved = (await TestBed.inject(AgentBackend).listAccounts()).accounts.find((a) => a.agent === 'codex' && a.name === 'Tài khoản mới');
     expect(saved).toBeDefined();
     dialog.close();

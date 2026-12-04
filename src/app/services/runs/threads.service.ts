@@ -2,7 +2,11 @@ import { Injectable, computed, effect, inject, signal, untracked } from '@angula
 import { withoutAttachments } from '../../shared/utils/attachments';
 import { AgentId } from '../../core/protocol';
 import { RunsService } from './runs.service';
-import { Run, labelsOf } from './run';
+import { Run, isSubagent, labelsOf } from './run';
+import { AGENT_META } from '../agents/agent-meta';
+import { costOf } from '../usage/pricing';
+import { fmtUsd } from '../../shared/utils/format';
+import { ConfirmSpec } from '../app/confirm.service';
 import { t } from '../../i18n/translate';
 import { WorkspaceService } from '../workspace.service';
 import { TerminalsService } from '../app/terminals.service';
@@ -144,7 +148,36 @@ export class ThreadsService {
     if (thread.project && thread.project !== this.workspace.folder()) await this.workspace.setFolder(thread.project);
   }
 
-  /** Empties the composer's target, in the given project. */
+  /**
+   * What deleting a conversation takes (board `ConfirmDelete`): each agent session with its cost,
+   * and the drafts that go. Changes made in the folder itself stay there.
+   */
+  removeConfirm(threadId: string): ConfirmSpec | null {
+    const thread = this.threads().find((th) => th.id === threadId);
+    const runs = this.runs.runs().filter((r) => r.thread === threadId && !isSubagent(r));
+    if (!thread || !runs.length) return null;
+    const short = (r: Run) => AGENT_META[r.agent].name.replace(/ (Code|CLI)$/, '');
+    const items: ConfirmSpec['items'] = runs.map((r) => {
+      const turns = 1 + r.lines.filter((l) => l.tone === 'user').length;
+      const usd = costOf(r.agent, r.usage, r.startedAt, r.model).usd;
+      return {
+        name: r.parent ? t('shell.delDelegated', { name: short(r) }) : t('shell.delTurns', { name: short(r), n: turns }),
+        value: usd != null ? fmtUsd(usd) : '—',
+      };
+    });
+    const drafts = runs.some((r) => r.task && r.perm !== 'read' && r.place !== 'direct');
+    if (drafts) items.push({ name: t('shell.delDraft'), value: t('shell.delRemoved'), tone: 'gone' });
+    return {
+      icon: 'trash',
+      title: t('shell.delTitle', { name: thread.title }),
+      desc: t('shell.delDesc', { n: runs.length }),
+      items,
+      note: drafts ? t('shell.delNoteDrafts') : t('shell.delNoteKeep'),
+      cta: t('shell.delCta'),
+      run: () => this.remove(threadId),
+    };
+  }
+
   /** Deletes a conversation: its history and drafts. Usage stays counted. */
   async remove(threadId: string): Promise<void> {
     const ids = this.runs.runs().filter((r) => r.thread === threadId).map((r) => r.id);

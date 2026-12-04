@@ -16,16 +16,17 @@ export function contextTip(c: ContextUsage): string {
   return pct ?? (used ? `${used} token` : '');
 }
 
-/** How full the agent's context window is, as a ring with the numbers in its tooltip; opens the breakdown. */
+/** How full the agent's context window is: a ring and "62% · 124k / 200k" (board `Chat`); opens the breakdown. */
 @Component({
   selector: 'tg-context-chip',
   imports: [ContextPanel],
   template: `
 @if (view(); as v) {
   <span class="ctx-wrap">
-    <button class="cx-ib ctx-chip" [class.open]="chat.menu() === 'context'" [attr.data-tone]="v.tone" [attr.aria-expanded]="chat.menu() === 'context'" aria-haspopup="dialog"
-      [attr.aria-label]="v.tip" [attr.data-tip]="v.tip" (click)="toggle()">
+    <button class="ctx-chip" [class.open]="chat.menu() === 'context'" [attr.data-tone]="v.tone" [attr.aria-expanded]="chat.menu() === 'context'" aria-haspopup="dialog"
+      [attr.aria-label]="v.tip" (click)="toggle()">
       <span class="ctx-ring" aria-hidden="true" [style.--ctx-pct]="v.pct + '%'"></span>
+      <span class="mono">{{ v.label }}</span>
     </button>
     @if (chat.menu() === 'context') { <tg-context-panel /> }
   </span>
@@ -38,7 +39,7 @@ export class ContextChip {
   protected readonly view = computed(() => {
     const c = this.chat.run()?.context;
     const tip = c ? contextTip(c) : '';
-    return c && tip ? { tip, tone: contextTone(c.percent), pct: Math.min(100, Math.max(0, c.percent ?? 0)) } : null;
+    return c && tip ? { tip, label: tip.replace('  ', ' · '), tone: contextTone(c.percent), pct: Math.min(100, Math.max(0, c.percent ?? 0)) } : null;
   });
 
   protected toggle(): void {

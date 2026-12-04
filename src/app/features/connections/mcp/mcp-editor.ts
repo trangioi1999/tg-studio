@@ -31,6 +31,16 @@ import { t } from '../../../i18n/translate';
           <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
         </button>
       </div>
+      @if (!d.id) {
+        <div class="field">
+          <span>{{ t('connections.startFrom') }}</span>
+          <div class="conn-chips">
+            @for (p of conn.presets; track p.id) {
+              <button type="button" class="fchip" (click)="conn.preset(p.id)">{{ p.key ? t(p.key) : p.label }}</button>
+            }
+          </div>
+        </div>
+      }
       <div class="conn-segment" role="group" [attr.aria-label]="t('connections.transport')">
         <button
           type="button"
@@ -129,6 +139,21 @@ import { t } from '../../../i18n/translate';
           }
         </div>
       </div>
+      <div class="field">
+        <span>{{ t('connections.lblScope') }}</span>
+        <div class="conn-segment" role="group" [attr.aria-label]="t('connections.lblScope')">
+          <button type="button" [attr.aria-pressed]="!d.projects.length" (click)="conn.patch({ projects: [] })">
+            {{ t('connections.allProjects') }}</button
+          >@if (conn.repoRoot(); as root) {<button
+            type="button"
+            [attr.aria-pressed]="d.projects.length === 1 && d.projects[0] === root"
+            (click)="conn.patch({ projects: [root] })"
+          >{{ t('connections.scopeThis', { name: conn.projectName(root) }) }}</button>}
+          @if (d.projects.length && !(d.projects.length === 1 && d.projects[0] === conn.repoRoot())) {
+            <button type="button" aria-pressed="true">{{ t('connections.scopeThis', { name: scopeNames(d.projects) }) }}</button>
+          }
+        </div>
+      </div>
       <p class="dim">{{ t('connections.localNote') }}</p>
       <div class="sheet-foot">
         <span class="spacer"></span
@@ -143,6 +168,10 @@ import { t } from '../../../i18n/translate';
 export class McpEditor {
   protected readonly t = t;
   protected readonly conn = inject(IntegrationsState);
+
+  protected scopeNames(roots: string[]): string {
+    return roots.map((r) => this.conn.projectName(r)).join(', ');
+  }
   /** The drawer takes the focus when it opens. */
   @ViewChild('drawerFocus') set drawerFocus(element: ElementRef<HTMLElement> | undefined) {
     if (element) element.nativeElement.focus();

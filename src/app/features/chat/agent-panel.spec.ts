@@ -281,6 +281,31 @@ describe('AgentPanel composer', () => {
     expect(runs.selected()?.thread).toBe(question.thread);
   });
 
+  it('edits a Chỉ hỏi plan in the box, or carries it out in a new draft session', async () => {
+    const { backend, panel } = await setup();
+    const p = panel as unknown as Composer & { setPerm(p: string): void; perm(): string; editProposal(r: unknown): void; actOnProposal(r: unknown, where?: string): Promise<void> };
+    const runs = TestBed.inject(RunsService);
+    p.setPerm('read');
+    p.prompt.set('đổi a.txt');
+    await p.send();
+    const question = runs.selected()!;
+    await vi.waitFor(() => expect(runs.selected()?.status).toBe('idle'), { timeout: 4000 });
+    const r = { ...runs.runs().find((x) => x.id === question.id)!, proposal: '- step one' };
+    const sent = vi.spyOn(backend, 'sendMessage');
+    p.editProposal(r);
+    expect(p.perm()).toBe('ask');
+    expect(p.prompt()).toBe('Làm theo kế hoạch đã đề xuất:\n\n- step one');
+    expect(sent).not.toHaveBeenCalled();
+    const start = vi.spyOn(backend, 'startTask');
+    await p.actOnProposal(r, 'draft');
+    expect(sent).not.toHaveBeenCalled();
+    expect(start).toHaveBeenCalledTimes(1);
+    const args = start.mock.calls[0];
+    expect(args[1]).toContain('- step one');
+    expect(args[10]).toBe('draft');
+    expect(args[12]).toBe('ask');
+  });
+
   it('tells the agent to carry out the plan in Vietnamese even with the UI in English', async () => {
     const { backend, panel } = await setup();
     const p = panel as unknown as Composer & { setPerm(p: string): void; actOnProposal(r: unknown): Promise<void> };
@@ -827,5 +852,26 @@ describe('a new conversation starts from Cài đặt › Agent defaults', () => 
     await TestBed.inject(AgentsService).refresh();
     const chat = TestBed.createComponent(AgentPanel).debugElement.injector.get(ChatState);
     expect(chat.perm()).toBe('read');
+  });
+});
+
+describe('AgentPanel · agent stopped (board States)', () => {
+  it('a run that failed shows Tegi oops with how it ended and a way to its log', async () => {
+    const backend = new FakeBackend();
+    TestBed.configureTestingModule({ providers: [{ provide: AgentBackend, useValue: backend }] });
+    const fixture = TestBed.createComponent(AgentPanel);
+    const runs = TestBed.inject(RunsService);
+    runs.runs.set([{
+      id: 'r1', agent: 'codex', prompt: 'p', cwd: '/demo', startedAt: 1000, endedAt: 13_000, status: 'failed', lines: [], usage: null, exitCode: 1, restored: false,
+      task: true, permissions: [], lastMessage: '', group: null, thread: 't', project: '/demo', scope: null, waits: [], plan: [], progress: null, perm: 'ask',
+    }]);
+    runs.selectedId.set('r1');
+    fixture.detectChanges();
+    const card = (fixture.nativeElement as HTMLElement).querySelector('.es[data-pose="error"]')!;
+    expect(card.querySelector('.es-title')?.textContent).toBe('Agent đã dừng');
+    expect(card.querySelector('.es-desc')?.textContent).toBe('Codex thoát với mã 1 sau 12s.');
+    card.querySelector<HTMLButtonElement>('button')!.click();
+    expect(TestBed.inject(UiService).logRun()).toBe('r1');
+    TestBed.resetTestingModule();
   });
 });

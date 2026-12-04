@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, ProjectSettings } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings, JsonValue } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -77,7 +77,16 @@ export class MockBackend extends AgentBackend {
       row('gemini', 'gemini-2.5-pro', 1.25, 10, 0.31, null, 169),
     ];
   })();
-  private mcp: McpServer[] = [];
+  /** The Connections board's servers: one tested, one for a single project, one failing, one off. */
+  private mcp: McpServer[] = [
+    { id: 'gh', name: 'github', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-github'], env: [{ name: 'GITHUB_TOKEN', value: '' }], url: null, headers: [], agents: ['claude', 'codex', 'kiro'], enabled: true, projects: [],
+      tested: { ok: true, tools: ['create_issue', 'create_pull_request', 'get_file_contents', 'list_commits', 'search_code', 'add_issue_comment', 'create_branch', 'create_or_update_file', 'fork_repository', 'get_issue', 'get_pull_request', 'get_pull_request_diff', 'list_branches', 'list_issues', 'list_pull_requests', 'merge_pull_request', 'push_files', 'search_issues', 'search_repositories', 'search_users', 'update_issue', 'update_pull_request', 'get_me', 'list_tags', 'get_commit', 'create_repository'], error: null, at: Date.now() - 3_600_000 } },
+    { id: 'fg', name: 'figma', transport: 'http', command: null, args: [], env: [], url: 'https://mcp.figma.com/mcp', headers: [{ name: 'Authorization', value: '' }], agents: ['claude'], enabled: true, projects: ['/Users/you/projects/tg-studio'],
+      tested: { ok: true, tools: ['get_code', 'get_image', 'get_variable_defs'], error: null, at: Date.now() - 7_200_000 } },
+    { id: 'pg', name: 'postgres-local', transport: 'stdio', command: 'npx', args: ['-y', '@modelcontextprotocol/server-postgres', 'postgresql://localhost:5432/dev'], env: [], url: null, headers: [], agents: ['claude'], enabled: false, projects: [],
+      tested: { ok: false, tools: [], error: 'could not reach localhost:5432', at: Date.now() - 600_000 } },
+    { id: 'pw', name: 'playwright', transport: 'stdio', command: 'npx', args: ['@playwright/mcp'], env: [], url: null, headers: [], agents: ['claude', 'codex'], enabled: false, projects: [], tested: null },
+  ];
   private skills = new Map<string, string>();
   private installed = new Map<string, string>();
   private settings = new Map<string, string>();
@@ -167,6 +176,11 @@ export class MockBackend extends AgentBackend {
   }
 
   async windowAction(): Promise<void> {}
+  readonly notified: { title: string; body: string }[] = [];
+  async notify(title: string, body: string): Promise<boolean> {
+    this.notified.push({ title, body });
+    return true;
+  }
 
   readonly approvals = new Map<string, string>();
   async setApproval(runId: string, approval: string): Promise<void> {
@@ -226,6 +240,12 @@ export class MockBackend extends AgentBackend {
       // Chỉ hỏi through ACP: reads, answers, changes nothing.
       send({ kind: 'tool', data: { toolCallId: 'r1', title: 'Đọc package.json', kind: 'read', status: 'completed' } }, 60);
       send({ kind: 'message', data: { text: 'Dự án dùng **Angular 22** (mock). Mình chỉ đọc, không sửa tệp nào.' } }, 120);
+      // Asked to change something, Claude in plan mode writes a plan instead (the `AskOnly` board's card).
+      if (agent === 'claude' && /đổi|sửa|thêm|change|fix|add|make/i.test(prompt)) {
+        const content = `1. Đọc chỗ cần đổi cho: ${prompt.slice(0, 60)}\n2. Sửa mã trong \`src/app\`.\n3. Thêm test cạnh tệp đã sửa.\n4. Chạy \`npm test\`.`;
+        send({ kind: 'tool', data: { toolCallId: 'w1', title: 'Write ~/.claude/plans/mock-plan.md', kind: 'edit', status: 'completed',
+          rawInput: { file_path: '/Users/mock/.claude/plans/mock-plan.md', content }, _meta: { claudeCode: { toolName: 'Write' } } } }, 160);
+      }
       this.tasks.get(runId)!.pending = false;
       this.endTurn(runId, run, 200);
       return runId;
@@ -246,13 +266,13 @@ export class MockBackend extends AgentBackend {
       kind: 'permission',
       data: {
         requestId: `perm-${runId}`,
-        toolCall: { title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } },
+        toolCall: mockToolCall(prompt, this.tasks.get(runId)!.root),
         options: [
           { optionId: 'allow', name: 'Allow once', kind: 'allow_once' },
           { optionId: 'always', name: 'Always allow', kind: 'allow_always' },
           { optionId: 'reject', name: 'Deny', kind: 'reject_once' },
         ],
-        rule: 'npm test *',
+        rule: /mcp/i.test(prompt) ? null : /sửa tệp|edit a file/i.test(prompt) ? 'src/app/app.ts' : 'npm test *',
       },
     }, 220);
     return runId;
@@ -1015,6 +1035,14 @@ export class MockBackend extends AgentBackend {
     return this.saveSkill(`---\nname: ${name}\ndescription: ${description}\n---\n\n# ${name}\n`);
   }
 
+  /** The mock folder holds a skill named after its last path part. */
+  async importSkillFolder(path: string): Promise<Skill> {
+    const name = path.split(/[\\/]/).filter(Boolean).pop()?.toLowerCase().replace(/[^a-z0-9-]/g, '-') ?? '';
+    if (path.includes('missing')) throw appError('integrations.skillReadFailed', `Không đọc được ${path}/SKILL.md`, { path: path + '/SKILL.md', detail: 'not found' });
+    if (this.skills.has(name)) throw appError('integrations.skillInLibrary', `Thư viện đã có skill ${name}.`, { name });
+    return this.saveSkill(`---\nname: ${name}\ndescription: Imported from ${path}.\n---\n\n# ${name}\n`);
+  }
+
   async installSkill(name: string, scope: 'project' | 'user', repo: string | null, agent: AgentId): Promise<SkillInstalled> {
     const target = (await this.skillTargets(name, repo, agent)).find((t) => t.scope === scope);
     if (!target) throw appError('integrations.skillNeedsRepo', 'Chọn một repo Git để cài ở mức project.');
@@ -1036,6 +1064,9 @@ export class MockBackend extends AgentBackend {
   private shells = new Map<string, { id: string; cwd: string; line: string }>();
   private outputHandlers: ((id: string, data: string) => void)[] = [];
   private exitHandlers: ((id: string, code: number | null) => void)[] = [];
+  private commandHandlers: ((e: TerminalCommand) => void)[] = [];
+  /** Shells with a command still running (`npm run dev`), stopped by ⌃C. */
+  private runningCmd = new Set<string>();
 
   private projectHooks = new Map<string, ProjectSettings>();
   /** Checks run per run, so a prompt naming "failcheck" fails once and then passes. */
@@ -1091,7 +1122,23 @@ export class MockBackend extends AgentBackend {
           this.exitHandlers.forEach((h) => h(id, 0));
           return;
         }
-        out(`\r\n${cmd ? `(mô phỏng) ${cmd}\r\n` : ''}$ `);
+        if (!cmd) { out('\r\n$ '); continue; }
+        // Command blocks like a shell with the integration: tests fail, a dev server keeps running.
+        const mark = (e: Omit<TerminalCommand, 'id'>) => this.commandHandlers.forEach((h) => h({ id, ...e }));
+        mark({ kind: 'start', command: cmd, code: null, output: null });
+        if (/\bdev\b|\bserve\b/.test(cmd)) {
+          this.runningCmd.add(id);
+          out('\r\n  ➜  Local:   http://localhost:4200/\r\n  ✔ Compiled · watching for changes\r\n');
+          continue;
+        }
+        const failed = /test|fail|false/.test(cmd);
+        const output = failed ? '✓ delegations.spec.ts (9 tests)\n✗ agent-window.spec.ts (14 tests | 2 failed)\n  → Esc closes the window before stopping the agent' : `(mô phỏng) ${cmd}`;
+        out(`\r\n${output.replace(/\n/g, '\r\n')}\r\n$ `);
+        setTimeout(() => mark({ kind: 'end', command: null, code: failed ? 1 : 0, output }), failed ? 600 : 50);
+      } else if (ch === '\u0003') {
+        shell.line = '';
+        out('^C\r\n$ ');
+        if (this.runningCmd.delete(id)) this.commandHandlers.forEach((h) => h({ id, kind: 'end', command: null, code: 130, output: '' }));
       } else if (ch === '\u007f') {
         if (shell.line) { shell.line = shell.line.slice(0, -1); out('\b \b'); }
       } else {
@@ -1117,6 +1164,11 @@ export class MockBackend extends AgentBackend {
     return () => (this.exitHandlers = this.exitHandlers.filter((h) => h !== handler));
   }
 
+  async onTerminalCommand(handler: (e: TerminalCommand) => void): Promise<Unlisten> {
+    this.commandHandlers.push(handler);
+    return () => (this.commandHandlers = this.commandHandlers.filter((h) => h !== handler));
+  }
+
   async onEvent(handler: (e: AgentEvent) => void): Promise<Unlisten> {
     this.handlers.push(handler);
     return () => (this.handlers = this.handlers.filter((h) => h !== handler));
@@ -1135,3 +1187,16 @@ export class MockBackend extends AgentBackend {
 }
 
 /** Same rules as skills.rs `front_matter`. */
+
+/** What the mock asks to approve: `npm test`, or (boards `ApprovalEdit`) a file edit or an MCP tool when the request says so. */
+function mockToolCall(prompt: string, root: string): JsonValue {
+  if (/mcp/i.test(prompt)) {
+    return { title: 'mcp__github__create_pull_request', kind: 'other', rawInput: { title: 'Fix login redirect loop', head: 'fix-login', base: 'main', draft: true },
+      _meta: { claudeCode: { toolName: 'mcp__github__create_pull_request' } } };
+  }
+  if (/sửa tệp|edit a file/i.test(prompt)) {
+    return { title: 'Edit src/app/app.ts', kind: 'edit', content: [{ type: 'diff', path: `${root}/src/app/app.ts`,
+      oldText: "  protected readonly title = 'tg-studio';", newText: "  protected readonly title = signal('TG Studio');\n  protected readonly subtitle = 'Agents, side by side';" }] };
+  }
+  return { title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } };
+}

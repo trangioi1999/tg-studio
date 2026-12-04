@@ -209,7 +209,14 @@ export interface PermissionOption {
 
 export interface PermissionRequest {
   requestId: string;
-  toolCall: { title?: string; kind?: string; rawInput?: { command?: string | string[] } };
+  /** The agent's tool call as it sent it (ACP `toolCall`), passed through by the core. */
+  toolCall: {
+    title?: string; kind?: string;
+    rawInput?: { command?: string | string[]; [key: string]: JsonValue | undefined };
+    /** ACP content: a `diff` item per edited file (`oldText` null for a new file). */
+    content?: { type: string; path?: string | null; oldText?: string | null; newText?: string }[];
+    _meta?: { claudeCode?: { toolName?: string } };
+  };
   options: PermissionOption[];
   /** What "Always allow" would save. null: this tool cannot be always allowed. */
   rule: string | null;
@@ -441,6 +448,18 @@ export interface TerminalInfo {
   cwd: string;
   /** False when the conversation's shell was already open. */
   fresh: boolean;
+}
+
+/** A command block of a user shell (OSC 633 marks, `system/shell_marks.rs`). */
+export interface TerminalCommand {
+  id: string;
+  kind: 'start' | 'end';
+  /** With `start`. */
+  command: string | null;
+  /** With `end`: the exit code, null when the shell did not say. */
+  code: number | null;
+  /** With `end`: the end of the command's output, as plain text. */
+  output: string | null;
 }
 
 /** Hooks of a project, kept by the app (not in the repository). */

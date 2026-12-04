@@ -1,8 +1,11 @@
-import { Component, computed, effect, inject, untracked } from '@angular/core';
+import { Component, computed, effect, inject, signal, untracked } from '@angular/core';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { RunsService } from '../../services/runs/runs.service';
 import { Tab, WorkspaceService, tabKey } from '../../services/workspace.service';
 import { CodeEditor } from '../editor/code-editor';
+import { QuickOpenService } from '../../services/app/quick-open.service';
+import { copyText } from '../../shared/utils/clipboard';
+import { KEYS } from '../../shared/utils/keys';
 import { FileIcon } from '../../shared/ui/file-icon';
 import { SourceViewer } from '../editor/source-viewer';
 import { UiService } from '../../services/app/ui.service';
@@ -17,10 +20,14 @@ const REFRESH_BATCH_MS = 1500;
   imports: [CodeEditor, FileIcon, SourceViewer],
   template: `
     <div class="tabs" role="tablist" [attr.aria-label]="t('code.wb.openTabs')">
+      @if (code()) {
+        <button class="cv-back" (click)="ui.showChat()" [title]="t('code.cv.backTitle')">← {{ t('shell.viewChat') }}</button>
+      } @else {
       <button class="icon-btn tabs-tool" [class.on]="ui.filesShown()" [attr.aria-pressed]="ui.filesShown()" [attr.aria-label]="t('code.wb.fileTree')"
         [title]="ui.filesShown() ? t('code.wb.hideTree') : t('code.wb.showTree')" (click)="ui.filesOpen.set(!ui.filesShown())">
         <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg>
       </button>
+      }
       @for (tab of openTabs(); track key(tab)) {
         <div class="tab" role="tab" [class.active]="key(tab) === workspace.activeKey()" [class.preview]="key(tab) === workspace.previewKey()"
           [attr.aria-selected]="key(tab) === workspace.activeKey()" [style.--agent]="colorOf(tab)" (auxclick)="$event.button === 1 && workspace.close(key(tab))">
@@ -31,6 +38,13 @@ const REFRESH_BATCH_MS = 1500;
           </button>
           <button class="tab-close" [attr.aria-label]="t('code.wb.close', { name: title(tab) })" (click)="workspace.close(key(tab))"><svg class="ic sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg></button>
         </div>
+      }
+      @if (code()) {
+        <span class="cv-tools">
+          <button class="chip" (click)="quickOpen.show('files')"><span class="mono">{{ keys.quickOpen }}</span> {{ t('code.cv.goToFile') }}</button>
+          <button class="chip" [disabled]="!activePath()" [title]="t('code.cv.copyPath')" (click)="copyPath()">{{ copied() ? t('common.copied') : t('common.copy') }}</button>
+          @if (workspace.repo(); as repo) { <span class="cv-branch">⎇ {{ repo.branch ?? t('shell.detachedHead') }}</span> }
+        </span>
       }
     </div>
     <div class="stage">
@@ -60,6 +74,16 @@ export class Workbench {
   private readonly runs = inject(RunsService);
   protected readonly ui = inject(UiService);
   protected readonly key = tabKey;
+  protected readonly quickOpen = inject(QuickOpenService);
+  protected readonly keys = KEYS;
+  /** The Code view (board `Code`): back to the chat, tools on the tab row, a path over the editor. */
+  protected readonly code = computed(() => this.ui.view() === 'code');
+  protected readonly copied = signal(false);
+
+  protected readonly activePath = computed(() => {
+    const tab = this.workspace.active();
+    return tab && (tab.kind === 'file' || tab.kind === 'source') ? tab.path : null;
+  });
 
   protected readonly selectedTask = computed(() => {
     const r = this.runs.selected();
@@ -148,6 +172,13 @@ export class Workbench {
 
   protected pendingIn(t: Tab): boolean {
     return t.kind === 'file' && !!(this.workspace.diffs()[t.runId] ?? []).some((f) => f.path === t.path && f.hunks.length);
+  }
+
+  protected async copyPath(): Promise<void> {
+    const path = this.activePath();
+    if (!path || !(await copyText(path))) return;
+    this.copied.set(true);
+    setTimeout(() => this.copied.set(false), 1500);
   }
 
   protected selectRunOf(t: Tab): void {

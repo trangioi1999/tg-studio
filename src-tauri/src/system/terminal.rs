@@ -3,7 +3,7 @@ use std::{collections::HashMap, io::{Read, Write}, path::Path, sync::{Arc, Mutex
 use portable_pty::{ChildKiller, CommandBuilder, MasterPty, PtySize};
 use serde::Serialize;
 use tauri::{AppHandle, Emitter, State};
-use super::{env, resources::{self, Owner}};
+use super::{env, resources::{self, Owner}, shell_marks::{self, Mark, Marks}};
 use crate::AppError;
 
 #[derive(Default)]
@@ -61,11 +61,14 @@ fn size(cols: u16, rows: u16) -> Result<PtySize, AppError> {
 }
 
 impl Terminals {
+    /// The user's shell, with command marks when it is zsh or bash (`shell_marks`).
+    #[allow(clippy::too_many_arguments)]
     pub fn open(&self, key: &str, cwd: &Path, cols: u16, rows: u16,
-        on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
+        on_output: impl Fn(String) + Send + 'static, on_command: impl Fn(Mark) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
     ) -> Result<TerminalInfo, AppError> {
         let (program, args) = shell_for(cfg!(windows), std::env::var("SHELL").ok(), cfg!(windows) && env::which("pwsh.exe").is_some());
-        self.open_with(key, cwd, cols, rows, &program, &args, &[], on_output, on_exit)
+        let (args, vars) = shell_marks::integration(&program, &args).unwrap_or((args, vec![]));
+        self.open_with(key, cwd, cols, rows, &program, &args, &vars, on_output, Some(Box::new(on_command)), on_exit)
     }
 
     /// A terminal running one program (an agent's login), with extra variables.
@@ -76,12 +79,12 @@ impl Terminals {
         let mut all = vars.to_vec();
         // An empty value stands for "remove": CommandBuilder starts from the app's environment.
         all.extend(unset.iter().map(|k| (k.clone(), String::new())));
-        self.open_with(key, cwd, cols, rows, program, args, &all, on_output, on_exit)
+        self.open_with(key, cwd, cols, rows, program, args, &all, on_output, None, on_exit)
     }
 
     #[allow(clippy::too_many_arguments)]
     fn open_with(&self, key: &str, cwd: &Path, cols: u16, rows: u16, program: &str, args: &[String], vars: &[(String, String)],
-        on_output: impl Fn(String) + Send + 'static, on_exit: impl Fn(Option<i32>) + Send + 'static,
+        on_output: impl Fn(String) + Send + 'static, on_command: Option<Box<dyn Fn(Mark) + Send>>, on_exit: impl Fn(Option<i32>) + Send + 'static,
     ) -> Result<TerminalInfo, AppError> {
         let mut sessions = self.0.lock().map_err(open_failed)?;
         if let Some(session) = sessions.get(key) {
@@ -110,13 +113,17 @@ impl Terminals {
         let id = info.id.clone();
         std::thread::spawn(move || {
             let mut pending = Vec::new();
+            let mut marks = Marks::default();
             let mut buffer = [0; 8192];
             loop {
                 match reader.read(&mut buffer) {
                     Ok(0) => break,
                     Ok(n) => {
                         let data = utf8_chunks(&mut pending, &buffer[..n]);
-                        if !data.is_empty() { on_output(data); }
+                        if data.is_empty() { continue; }
+                        // Marks first: a block exists before the output that fills it reaches the UI.
+                        if let Some(on_command) = &on_command { for mark in marks.feed(&data) { on_command(mark); } }
+                        on_output(data);
                     }
                     Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
                     Err(_) => break, // Unix PTYs may return EIO at EOF.
@@ -199,6 +206,10 @@ fn utf8_chunks(pending: &mut Vec<u8>, read: &[u8]) -> String {
 struct Output { id: String, data: String }
 #[derive(Serialize, Clone)]
 struct Exit { id: String, code: Option<i32> }
+/// A command block of the user's shell: `start` when it runs, `end` with its exit code.
+#[derive(Serialize, Clone)]
+#[serde(rename_all = "camelCase")]
+struct Command { id: String, kind: &'static str, command: Option<String>, code: Option<i32>, output: Option<String> }
 
 #[tauri::command]
 pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: String, cols: u16, rows: u16) -> Result<TerminalInfo, AppError> {
@@ -207,10 +218,19 @@ pub fn terminal_open(app: AppHandle, state: State<Terminals>, key: String, cwd: 
     let mut assigned = id.lock().map_err(open_failed)?;
     let output_id = id.clone();
     let exit_id = id.clone();
+    let command_id = id.clone();
     let output_app = app.clone();
+    let command_app = app.clone();
     let info = state.open(&key, Path::new(&cwd), cols, rows, move |data| {
         let id = output_id.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let _ = output_app.emit("terminal-output", Output { id, data });
+    }, move |mark| {
+        let id = command_id.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        let event = match mark {
+            Mark::Start { command } => Command { id, kind: "start", command: Some(command), code: None, output: None },
+            Mark::End { code, output } => Command { id, kind: "end", command: None, code, output: Some(output) },
+        };
+        let _ = command_app.emit("terminal-command", event);
     }, move |code| {
         let id = exit_id.lock().unwrap_or_else(|e| e.into_inner()).clone();
         let _ = app.emit("terminal-exit", Exit { id, code });
@@ -265,7 +285,7 @@ mod tests {
     #[test]
     fn open_missing_dir_errors() {
         let path = std::env::temp_dir().join(uuid::Uuid::new_v4().to_string());
-        let result = Terminals::default().open("missing", &path, 80, 24, |_| {}, |_| {});
+        let result = Terminals::default().open("missing", &path, 80, 24, |_| {}, |_| {}, |_| {});
         let error = result.err().unwrap();
         assert_eq!(error.code, "system.terminalDirGone");
         assert_eq!(error.message, format!("Thư mục không còn: {}", path.display()));
@@ -292,7 +312,7 @@ mod tests {
         fn open(terminals: &Terminals, dir: &Dir) -> (TerminalInfo, mpsc::Receiver<String>, mpsc::Receiver<Option<i32>>) {
             let (output, rx) = mpsc::channel();
             let (exit, ex) = mpsc::channel();
-            let info = terminals.open_with("thread", &dir.0, 80, 24, "/bin/sh", &[], &[], move |s| { let _ = output.send(s); }, move |code| { let _ = exit.send(code); }).unwrap();
+            let info = terminals.open_with("thread", &dir.0, 80, 24, "/bin/sh", &[], &[], move |s| { let _ = output.send(s); }, None, move |code| { let _ = exit.send(code); }).unwrap();
             (info, rx, ex)
         }
         fn wait_output(rx: &mpsc::Receiver<String>, expected: &str) {
@@ -352,6 +372,56 @@ mod tests {
             let (_, _, exit) = open(&terminals, &dir);
             drop(terminals);
             exit.recv_timeout(Duration::from_secs(5)).unwrap();
+        }
+        #[test]
+        fn bash_reports_command_blocks() {
+            let Some(bash) = env::which("bash") else { return };
+            let bash = bash.to_string_lossy().into_owned();
+            let terminals = Terminals::default();
+            let dir = Dir::new();
+            let home = Dir::new();
+            let (args, mut vars) = shell_marks::integration(&bash, &["-l".into()]).unwrap();
+            vars.push(("HOME".into(), home.0.to_string_lossy().into_owned()));
+            vars.push(("PROMPT_COMMAND".into(), "true;".into()));
+            let (output, rx) = mpsc::channel();
+            let (marks, mx) = mpsc::channel();
+            let info = terminals.open_with("marks", &dir.0, 80, 24, &bash, &args, &vars, move |s| { let _ = output.send(s); },
+                Some(Box::new(move |m| { let _ = marks.send(m); })), |_| {}).unwrap();
+            terminals.write(&info.id, "echo 'a;b' && false\n").unwrap();
+            let start = mx.recv_timeout(Duration::from_secs(5)).unwrap();
+            assert_eq!(start, Mark::Start { command: "echo 'a;b' && false".into() });
+            let Mark::End { code, output } = mx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!("end mark") };
+            assert_eq!(code, Some(1));
+            assert_eq!(output.lines().last(), Some("a;b"));
+            // Enter on an empty line is not a command.
+            terminals.write(&info.id, "\necho done\n").unwrap();
+            assert_eq!(mx.recv_timeout(Duration::from_secs(5)).unwrap(), Mark::Start { command: "echo done".into() });
+            assert!(matches!(mx.recv_timeout(Duration::from_secs(5)).unwrap(), Mark::End { code: Some(0), .. }));
+            drop(rx);
+        }
+        #[test]
+        fn zsh_reports_command_blocks_and_reads_the_users_rc() {
+            let Some(zsh) = env::which("zsh") else { return };
+            let zsh = zsh.to_string_lossy().into_owned();
+            let terminals = Terminals::default();
+            let dir = Dir::new();
+            let home = Dir::new();
+            std::fs::write(home.0.join(".zshrc"), "export TG_RC_READ=yes\n").unwrap();
+            let (args, mut vars) = shell_marks::integration(&zsh, &["-l".into()]).unwrap();
+            vars.retain(|(k, _)| k != "TG_USER_ZDOTDIR");
+            vars.push(("HOME".into(), home.0.to_string_lossy().into_owned()));
+            let (output, rx) = mpsc::channel();
+            let (marks, mx) = mpsc::channel();
+            let info = terminals.open_with("zmarks", &dir.0, 80, 24, &zsh, &args, &vars, move |s| { let _ = output.send(s); },
+                Some(Box::new(move |m| { let _ = marks.send(m); })), |_| {}).unwrap();
+            terminals.write(&info.id, "printf '%s;%s\\n' $TG_RC_READ \"$ZDOTDIR\"; (exit 3)\n").unwrap();
+            let Mark::Start { command } = mx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!("start mark") };
+            assert_eq!(command, "printf '%s;%s\\n' $TG_RC_READ \"$ZDOTDIR\"; (exit 3)");
+            let Mark::End { code, output } = mx.recv_timeout(Duration::from_secs(5)).unwrap() else { panic!("end mark") };
+            assert_eq!(code, Some(3));
+            // The user's .zshrc ran, and ZDOTDIR is theirs again once the shell is up.
+            assert_eq!(output.lines().last(), Some(format!("yes;{}", home.0.display()).as_str()));
+            drop(rx);
         }
         #[test]
         fn exited_shell_can_reopen() {

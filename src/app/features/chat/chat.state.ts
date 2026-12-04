@@ -145,6 +145,8 @@ export class ChatState {
   readonly perm = computed<'read' | 'ask' | 'auto'>(() => (this.mode() === 'read' ? 'read' : this.approval()));
   /** Where a new code task works: the user's folder (default) or a draft from `base`. */
   readonly place = signal<Place>(this.chatDefaults.value().place);
+  /** Set by "Do it in a draft" for the next send only. */
+  private draftNext = false;
   readonly base = signal<string | null>(null);
   readonly branches = signal<string[]>([]);
   /** Several agents at once always use drafts; so do questions to agents without a read-only flag. */
@@ -414,6 +416,11 @@ export class ChatState {
     if (this.mode() === 'read' && r && isReadRun(r)) return t('chat.ph.askMore', { agent: AGENT_META[r.agent].name });
     if (this.mode() === 'task' && r?.task) return t('chat.ph.tellMore', { agent: AGENT_META[r.agent].name });
     return t('chat.ph.new');
+  });
+  /** A Chỉ hỏi plan waiting for the user (board `AskOnly`): the card shows, the dock cat steps aside. */
+  readonly proposalShown = computed(() => {
+    const r = this.run();
+    return !!r?.proposal && r.perm === 'read' && r.status !== 'running';
   });
   readonly sending = signal(false);
   /**
@@ -692,7 +699,10 @@ export class ChatState {
         const switchedAccount = !!current && current.agent === agent && !!account && !this.sameAccount(current, agent);
         const liveSession = current?.task && current.agent === agent && current.status === 'idle' && !switchedAccount;
         const sameMode = (current?.perm === 'read') === (perm === 'read') && (perm === 'read' || current?.perm === perm);
-        let live = !!liveSession && (sameMode || canSwitchLive(current!, approval));
+        // "Do it in a draft" leaves the session working in the folder for a new one in a draft.
+        const toDraft = this.draftNext && place === 'draft' && current?.place !== 'draft';
+        this.draftNext = false;
+        let live = !!liveSession && !toDraft && (sameMode || canSwitchLive(current!, approval));
         if (live && !sameMode) {
           // The open session takes the message; only its approval mode changes. A question
           // in a throwaway draft stays read-only (the core refuses): a new session takes it.
@@ -756,13 +766,31 @@ export class ChatState {
   }
 
   /** Yes to a Chỉ hỏi plan: the conversation moves to Hỏi trước and the agent carries it out. */
-  async actOnProposal(r: Run): Promise<void> {
-    if (!r.proposal) return;
+  /**
+   * "Do it now" / "Do it in a draft" (board `AskOnly`). In place, a live Claude session carries the
+   * plan out itself (`send` only changes its mode); a draft is a new task session with the recap.
+   */
+  async actOnProposal(r: Run, where: 'here' | 'draft' = 'here'): Promise<void> {
+    if (!this.planToPrompt(r)) return;
+    if (where === 'draft') {
+      this.setPlace('draft');
+      this.draftNext = true;
+    }
+    await this.send();
+  }
+
+  /** "Edit plan": the same message in the box, in Ask first, for the user to change before sending. */
+  editProposal(r: Run): void {
+    if (!this.planToPrompt(r)) return;
+    this.box?.focus();
+  }
+
+  private planToPrompt(r: Run): boolean {
+    if (!r.proposal) return false;
     this.chosen.set(r.agent);
     this.setPerm('ask');
     this.prompt.set(`Làm theo kế hoạch đã đề xuất:\n\n${r.proposal}`); // i18n: agent
-    // A live Claude session carries the plan out itself: `send` only changes its mode.
-    await this.send();
+    return true;
   }
 
   /** A failed send gives the words back, unless the user already typed something new. */
