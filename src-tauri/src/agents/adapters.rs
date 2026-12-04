@@ -71,7 +71,12 @@ impl AgentKind {
             "--include-partial-messages", "--permission-prompt-tool", "stdio", "--permission-prompts", "host",
             "--permission-mode", crate::acp::claude_conn::permission_mode(approval),
         ].into_iter().map(String::from).collect();
-        if let Some(session) = resume { args.extend(["--resume".into(), session.into()]); }
+        // A new session gets its id from the command line: Claude reports none before the first
+        // message unless a SessionStart hook runs (`ClaudeConn::expect_session`).
+        match resume {
+            Some(session) => args.extend(["--resume".into(), session.into()]),
+            None => args.extend(["--session-id".into(), uuid::Uuid::new_v4().to_string()]),
+        }
         if let Some(model) = model.filter(|m| !m.is_empty() && *m != "default") { args.extend(["--model".into(), model.into()]); }
         // An account's settings (`accounts::launch`): they outrank the config folder's own.
         if let Some(file) = settings { args.extend(["--settings".into(), file.to_string_lossy().into_owned()]); }
@@ -220,6 +225,7 @@ mod tests {
                 assert!(args.iter().any(|a| a == "--verbose") && args.iter().any(|a| a == "--include-partial-messages"), "{args:?}");
                 assert_eq!(args.iter().filter(|a| *a == "--permission-mode").count(), 1, "{args:?}");
                 assert_eq!(has(&args, ["--resume", "s1"]), resume.is_some(), "{args:?}");
+                assert_eq!(crate::acp::claude_conn::preset_session(&args).is_some(), resume.is_none(), "{args:?}");
             }
         }
         let config = Path::new("/tmp/tg-mcp-1.json");

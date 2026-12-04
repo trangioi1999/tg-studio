@@ -783,6 +783,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         }
     };
     let timeout = setup_timeout(&command.program);
+    let preset = crate::acp::claude_conn::preset_session(&command.args);
     // Only a throwaway draft goes away with the session; a question in place may become a task.
     let throwaway = approval == Approval::Deny && reuse.is_none() && place != Place::Direct;
     // Direct children share the parent's cwd, but select_adapter excludes warm bridges for them.
@@ -846,6 +847,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
             let stdin = child.stdin.take().expect("piped stdin");
             let client: Arc<dyn AgentConn> = if native {
                 let conn = ClaudeConn::start(stdout, stdin, session.clone());
+                conn.expect_session(preset.clone());
                 if resumed.is_some() { resumed_conn = Some(conn.clone()); }
                 conn
             } else { Arc::new(AcpClient::start_with_timeout(stdout, stdin, session.clone(), timeout)) };
@@ -916,13 +918,15 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
             terminate_adapter(&mut child, pid).await;
             stderr_task.abort();
             let fresh = native_command(approval, None, files.mcp.as_ref().map(|f| f.path()), &launch_prefs, &files.account)
-                .and_then(|command| spawn_adapter(&command, &start_dir));
+                .and_then(|command| Ok((spawn_adapter(&command, &start_dir)?, crate::acp::claude_conn::preset_session(&command.args))));
             match fresh {
-                Ok(mut fresh) => {
+                Ok((mut fresh, preset)) => {
                     pid = fresh.id();
                     if let Some(pid) = pid { crate::system::resources::register(pid, crate::system::resources::Owner::Run(task_id.clone())); }
                     let (stdout, stdin) = (fresh.stdout.take().expect("piped stdout"), fresh.stdin.take().expect("piped stdin"));
-                    client = ClaudeConn::start(stdout, stdin, session.clone());
+                    let conn = ClaudeConn::start(stdout, stdin, session.clone());
+                    conn.expect_session(preset);
+                    client = conn;
                     follow_mode(&session, &client);
                     stderr_task = relay_stderr(fresh.stderr.take().expect("piped stderr"), sink.clone(), task_id.clone(), agent);
                     child = fresh;

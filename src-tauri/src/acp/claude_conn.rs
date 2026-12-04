@@ -153,7 +153,14 @@ pub struct ClaudeConn {
     progress: Mutex<Progress>,
     /// When `get_context_usage` was last asked: `refresh_context` waits `CONTEXT_EVERY`.
     context_asked: Mutex<Option<std::time::Instant>>,
+    /// The id passed as `--session-id`, taken as the session's once `initialize` succeeds.
+    preset: Mutex<Option<String>>,
     handler: Arc<dyn ClientHandler>,
+}
+
+/// The `--session-id` of a `claude -p` command line (`AgentKind::native_args`, new sessions).
+pub fn preset_session(args: &[String]) -> Option<String> {
+    args.windows(2).find(|w| w[0] == "--session-id").map(|w| w[1].clone())
 }
 
 /// Live counts of a turn: input adds up over its messages, output of the message being
@@ -193,6 +200,7 @@ impl ClaudeConn {
             subagents: Mutex::default(),
             progress: Mutex::default(),
             context_asked: Mutex::new(None),
+            preset: Mutex::default(),
             handler,
         });
         let reading = conn.clone();
@@ -257,6 +265,11 @@ impl ClaudeConn {
         if let Some(failed) = seen.failed { return Err(failed); }
         seen.id.ok_or_else(|| "Claude đã dừng trước khi mở phiên.".to_string())
     }
+
+    /// The id this launch was given (`--session-id`). Claude prints no line with it before the
+    /// first message unless a SessionStart hook runs, so without this `new_session` would wait
+    /// `SETUP_TIMEOUT` and fail on a machine with no hooks. Taken once `initialize` succeeds.
+    pub fn expect_session(&self, id: Option<String>) { *self.preset.lock().unwrap() = id; }
 
     /// Why Claude stopped before any turn, if it said.
     pub(crate) fn startup_error(&self) -> Option<String> { self.session.borrow().failed.clone() }
@@ -686,6 +699,9 @@ impl AgentConn for ClaudeConn {
             // `mcp_message` or `elicitation` requests, which this connection does not answer.
             let init = self.control(json!({ "subtype": "initialize" })).await
                 .map_err(|e| self.startup_error().unwrap_or_else(|| format!("Claude không khởi tạo được: {e}")))?;
+            if let Some(preset) = self.preset.lock().unwrap().clone() {
+                self.session.send_if_modified(|s| s.id.is_none().then(|| s.id = Some(preset)).is_some());
+            }
             *self.config.lock().unwrap() = model_options(&init["models"]);
             self.update(commands_update(&init["commands"]));
             let answer = json!({ "agentCapabilities": { "loadSession": true, "promptCapabilities": { "image": true, "embeddedContext": true } } });
@@ -774,6 +790,7 @@ mod tests {
     use crate::acp::client::HandlerFuture;
     use crate::acp::fake_claude::{self, fake_claude, ClaudeStep};
     use crate::acp::conn::AgentConn;
+    use crate::agents::adapters::AgentKind;
     use crate::tasks::session::Approval;
     use serde_json::json;
 
@@ -808,6 +825,34 @@ mod tests {
 
     fn result(stop: &'static str) -> ClaudeStep {
         ClaudeStep::Result { stop, usage: json!({"input_tokens":10,"output_tokens":5,"cache_read_input_tokens":2,"cache_creation_input_tokens":1}), cost: 0.01 }
+    }
+
+    /// Claude CLI 2.1.336 with no SessionStart hook (a fresh install, e.g. on Linux) prints no
+    /// line with `session_id` before the first message: the id given as `--session-id` is
+    /// taken once `initialize` answers, instead of waiting `SETUP_TIMEOUT` and failing.
+    #[tokio::test]
+    async fn claude_conn_takes_the_preset_id_without_hooks() {
+        let (ours, theirs) = tokio::io::duplex(1 << 16);
+        let (reader, writer) = tokio::io::split(ours);
+        let (cli_in, mut cli_out) = tokio::io::split(theirs);
+        tokio::spawn(async move {
+            let mut lines = BufReader::new(cli_in).lines();
+            while let Ok(Some(line)) = lines.next_line().await {
+                let message: Value = serde_json::from_str(&line).unwrap();
+                if message["request"]["subtype"] == "initialize" {
+                    let answer = json!({ "type": "control_response", "response": { "subtype": "success", "request_id": message["request_id"], "response": fake_claude::init_response() } });
+                    cli_out.write_all(format!("{answer}\n").as_bytes()).await.unwrap();
+                }
+            }
+        });
+        let conn = ClaudeConn::start(reader, writer, Arc::new(Recorder::default()));
+        let args: Vec<String> = AgentKind::Claude.native_args(Approval::Ask, None, None, None, None).unwrap();
+        let preset = preset_session(&args).expect("--session-id");
+        conn.expect_session(Some(preset.clone()));
+        conn.initialize().await.unwrap();
+        let id = tokio::time::timeout(Duration::from_secs(2), conn.new_session(Path::new("/tmp"), json!([]))).await
+            .expect("new_session waited for a line Claude never prints");
+        assert_eq!(id.unwrap(), preset);
     }
 
     #[tokio::test]

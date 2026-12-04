@@ -180,6 +180,7 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
         None => crate::tasks::Cmd { env: account.env.clone(), unset: account.unset.clone(), ..key.agent.acp_command(env::which).ok_or("Không tìm thấy adapter.")?.into() },
     };
     let timeout = setup_timeout(&command.program);
+    let preset = crate::acp::claude_conn::preset_session(&command.args);
     let mut child = crate::tasks::spawn_adapter(&command, &key.cwd)?;
     let pid = child.id();
     if let Some(pid) = pid { crate::system::resources::register(pid, crate::system::resources::Owner::Warm); }
@@ -203,7 +204,11 @@ async fn open(hub: Arc<BridgeHub>, key: &WarmKey, mut servers: Vec<McpServer>, p
     };
     let late = LateHandler::new();
     let (stdout, stdin) = (child.stdout.take().expect("piped stdout"), child.stdin.take().expect("piped stdin"));
-    let client: Arc<dyn AgentConn> = if native { ClaudeConn::start(stdout, stdin, late.clone()) } else { Arc::new(AcpClient::start_with_timeout(stdout, stdin, late.clone(), timeout)) };
+    let client: Arc<dyn AgentConn> = if native {
+        let conn = ClaudeConn::start(stdout, stdin, late.clone());
+        conn.expect_session(preset);
+        conn
+    } else { Arc::new(AcpClient::start_with_timeout(stdout, stdin, late.clone(), timeout)) };
     let mut token = launch.as_mut().and_then(crate::tasks::NativeLaunch::take_token);
     let mcp_file = launch.as_mut().and_then(|l| l.file.take());
     if key.bridge && !native {
