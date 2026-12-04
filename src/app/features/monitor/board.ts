@@ -7,6 +7,8 @@ import { withoutAttachments } from '../../shared/utils/attachments';
 import { mascotPose, NAP_MS } from '../chat/dock/dock-mascot';
 import { segmentsOf } from '../chat/conversation/timeline';
 import { middleTruncate } from '../chat/conversation/tool-step';
+import { planDone } from '../chat/plan/plan-card';
+import { AGENT_META } from '../../services/agents/agent-meta';
 import { t } from '../../i18n/translate';
 
 export type BoardState = 'needs_you' | 'running' | 'done' | 'sleep' | 'failed';
@@ -23,6 +25,41 @@ export interface BoardCard {
   costUsd: number | null;
   contextPercent: number | null;
   permission: PermissionRequest | null;
+  /** The run's plan, done share (0..100), while it runs with a plan. */
+  progress: number | null;
+  /** The line under the title (board `Agents`): sub-agent of …, the request waiting, the error, or project · last step. */
+  detail: string;
+}
+
+/** Board `Agents`: four columns; a run asleep counts as done (or failed). */
+export type BoardColumn = 'running' | 'needs_you' | 'done' | 'failed';
+export const COLUMNS: BoardColumn[] = ['running', 'needs_you', 'done', 'failed'];
+export function columnOf(c: Pick<BoardCard, 'state'>): BoardColumn {
+  return c.state === 'sleep' ? 'done' : c.state;
+}
+
+const base = (p: string) => p.split(/[\\/]/).filter(Boolean).pop() ?? p;
+
+/** Today's numbers above the columns: running, need you, done today, spent today, tokens today. */
+export function boardKpis(runs: Run[], now: number): { running: number; needs: number; doneToday: number; spentToday: number | null; tokensToday: number } {
+  const midnight = new Date(now);
+  midnight.setHours(0, 0, 0, 0);
+  const today = midnight.getTime();
+  let spent: number | null = null;
+  let tokens = 0;
+  for (const r of runs) {
+    if (r.startedAt < today || !r.usage) continue;
+    tokens += r.usage.inputTokens + r.usage.cachedInputTokens + r.usage.outputTokens;
+    const usd = costOf(r.agent, r.usage, r.startedAt).usd;
+    if (usd !== null) spent = (spent ?? 0) + usd;
+  }
+  return {
+    running: runs.filter((r) => r.status === 'running' && !r.permissions.length).length,
+    needs: runs.filter((r) => r.permissions.length).length,
+    doneToday: runs.filter((r) => r.endedAt !== null && r.endedAt >= today && r.status !== 'running' && r.status !== 'failed' && r.lastTurn !== 'failed').length,
+    spentToday: spent,
+    tokensToday: tokens,
+  };
 }
 
 const ORDER: BoardState[] = ['needs_you', 'running', 'failed', 'done', 'sleep'];
@@ -123,6 +160,12 @@ export function boardCards(runs: Run[], lastEvent: Record<string, number>, now: 
   for (const card of ranked) append(card);
   return ordered.map(({ run: r, title, state }): BoardCard => {
     const parent = r.parent ? byId.get(r.parent) : undefined;
+    const tail = tailOf(r);
+    const last = tail.at(-1)?.replace(/^[●└]\s*/, '') ?? '';
+    const detail = state === 'needs_you' ? t('board.wantsTool')
+      : state === 'failed' ? (last || t('board.failed'))
+      : parent ? t('board.subOf', { agent: AGENT_META[parent.agent].name.replace(/ (Code|CLI)$/, '') })
+      : [r.project ? base(r.project) : '', last].filter(Boolean).join(' · ');
     return {
       runId: r.id, agent: r.agent, title, project: r.project,
       parentTitle: parent ? titleOf(parent) : null,
@@ -134,6 +177,8 @@ export function boardCards(runs: Run[], lastEvent: Record<string, number>, now: 
       costUsd: costOf(r.agent, r.usage, r.startedAt).usd,
       contextPercent: r.context?.percent ?? null,
       permission: r.permissions[0] ?? null,
+      progress: state === 'running' && r.plan.length ? planDone(r.plan).pct : null,
+      detail,
     };
   });
 }

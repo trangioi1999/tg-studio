@@ -35,13 +35,30 @@ function button(el: HTMLElement, label: string): HTMLButtonElement {
 
 describe('Bảng agent', () => {
   afterEach(() => setLang('vi'));
-  it('follows the language: title, filters and status pill', async () => {
+  it('follows the language: title and the four columns', async () => {
     const { el, fixture } = await setup([run()]);
-    expect(el.querySelector('.pill')?.textContent).toBe('Đang chạy');
+    const heads = () => [...el.querySelectorAll('.ab-col-head')].map((h) => h.textContent!.replace(/\s+/g, ''));
+    expect(heads()).toEqual(['Đangchạy1', 'Cầnbạn0', 'Xong0', 'Lỗi0']);
     setLang('en'); fixture.detectChanges();
-    expect(el.querySelector('h1')?.textContent).toContain('Agent board');
-    expect(el.querySelector('.ab-filters [role="tab"]')?.textContent).toContain('All');
-    expect(el.querySelector('.pill')?.textContent).toBe('Running');
+    expect(el.querySelector('h1')?.textContent).toContain('Agents');
+    expect(heads()).toEqual(['Running1', 'Needsyou0', 'Done0', 'Failed0']);
+  });
+  it("shows today's numbers, a sub-agent's parent and the failure line", async () => {
+    const { el } = await setup([run({ permissions: [permission], usage: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 20, costUsd: 0.5, source: 'reported', cumulative: true } }),
+      run({ id: 'child', parent: 'r', agent: 'codex', status: 'failed', endedAt: Date.now(), lines: [{ tone: 'text', text: 'Một\nHai' }] })]);
+    const stats = Object.fromEntries([...el.querySelectorAll('.ab-stats > div')].map(d => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]));
+    expect(stats).toMatchObject({ 'cần bạn': '1', 'token hôm nay': '120' });
+    expect(stats['chi hôm nay']).toContain('0.50');
+    expect(el.querySelector('.ab-card[data-col="failed"] .ab-detail')?.textContent).toBe('Hai');
+    expect(el.querySelector('.ab-card[data-col="needs_you"] .ab-ask')?.textContent).toBe('Chạy kiểm tra');
+  });
+  it('filters by project when there are several', async () => {
+    const { el, fixture } = await setup([run(), run({ id: 'o', thread: 'o', project: '/site', cwd: '/site' })]);
+    expect(el.querySelectorAll('.ab-card')).toHaveLength(2);
+    button(el, 'site').click(); fixture.detectChanges();
+    expect(el.querySelectorAll('.ab-card')).toHaveLength(1);
+    button(el, 'Mọi dự án').click(); fixture.detectChanges();
+    expect(el.querySelectorAll('.ab-card')).toHaveLength(2);
   });
   it('empty_board_shows_sleeping_cat', async () => {
     const { el } = await setup();
@@ -76,26 +93,7 @@ describe('Bảng agent', () => {
     expect(respond).not.toHaveBeenCalled();
     fixture.detectChanges();
     expect(button(el, 'Cho phép lần này')).toBeUndefined();
-    expect(el.querySelector('.ab-card .pill')?.textContent).toContain('Đang chạy');
-  });
-  it('shows the filtered empty state and resets to all', async () => {
-    const { el, fixture } = await setup([run()]);
-    button(el, 'Cần bạn').click(); fixture.detectChanges();
-    expect(el.textContent).toContain('Không có agent nào cần bạn.');
-    expect(el.querySelector('.ab-card')).toBeNull();
-    button(el, 'Xem tất cả').click(); fixture.detectChanges();
-    expect(el.querySelectorAll('.ab-card')).toHaveLength(1);
-    expect(el.querySelector('[role="tab"][aria-selected="true"]')?.textContent).toContain('Tất cả');
-  });
-  it('preserves session KPIs including grouped pending reviews, tokens and cost', async () => {
-    const { el, fixture, runs } = await setup([run({ permissions: [permission], usage: { inputTokens: 100, cachedInputTokens: 0, outputTokens: 20, costUsd: 0.5, source: 'reported', cumulative: true } })]);
-    vi.spyOn(runs, 'getDiff').mockResolvedValue([{ path: 'a' }] as never);
-    runs.runs.update(rs => [...rs, run({ id: 'a', thread: 'a', group: 'g', status: 'done', endedAt: Date.now() }), run({ id: 'b', thread: 'b', group: 'g', status: 'done', endedAt: Date.now() })]);
-    fixture.detectChanges();
-    await vi.waitFor(() => { fixture.detectChanges(); expect(el.querySelector('.ab-stats')?.textContent).toContain('Chờ xem'); });
-    const stats = [...el.querySelectorAll('.ab-stats > div')].map(d => [d.querySelector('dt')!.textContent, d.querySelector('dd')!.textContent]);
-    expect(Object.fromEntries(stats)).toMatchObject({ 'Đang chạy': '1', 'Chờ duyệt': '1', 'Chờ xem': '1', 'Lượt chạy': '3', 'Token': '120' });
-    expect(Object.fromEntries(stats)['Chi phí']).toContain('0.50');
+    expect(el.querySelector('.ab-card')?.getAttribute('data-col')).toBe('running');
   });
   it('shows approval errors and allows retry without choosing allow_always', async () => {
     const { el, fixture, respond } = await setup([run({ permissions: [permission] })]);
@@ -105,26 +103,6 @@ describe('Bảng agent', () => {
     button(el, 'Cho phép lần này').click();
     expect(respond).toHaveBeenCalledTimes(2);
     expect(respond).toHaveBeenLastCalledWith('r', 'p', 'yes', false);
-  });
-  it('renders child identity, CLI tail, zero context and failure status', async () => {
-    const { el } = await setup([run(), run({ id: 'child', parent: 'r', agent: 'codex', status: 'failed', endedAt: Date.now(),
-      context: { used: 0, size: 100, percent: 0, source: 'acp' }, lines: [{ tone: 'text', text: 'Một\nHai\nBa\nBốn' }] })]);
-    const cards = [...el.querySelectorAll('.ab-card')];
-    expect(cards[0].textContent).not.toContain('Chưa có số liệu ngữ cảnh');
-    expect(cards[0].querySelector('.ab-context')).toBeNull();
-    expect(cards[0].querySelector('.ab-meter')).toBeNull();
-    expect(cards[1].textContent).toContain('↳ của Viết kiểm tra');
-    expect(cards[1].querySelector('.ab-tail')?.textContent).toBe('Hai\nBa\nBốn');
-    expect(cards[1].querySelector('.pill')?.getAttribute('data-status')).toBe('failed');
-    expect(cards[1].querySelector('.ab-context')?.textContent).toContain('0%');
-  });
-  it('moves filter tabs with arrows and wraps', async () => {
-    const { el, fixture } = await setup([run()]);
-    const all = button(el, 'Tất cả');
-    all.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })); fixture.detectChanges();
-    expect(el.querySelector('[aria-selected="true"]')?.textContent).toContain('Đang ngủ');
-    button(el, 'Đang ngủ').dispatchEvent(new KeyboardEvent('keydown', { key: 'Home', bubbles: true })); fixture.detectChanges();
-    expect(el.querySelector('[aria-selected="true"]')?.textContent).toContain('Tất cả');
   });
 });
 

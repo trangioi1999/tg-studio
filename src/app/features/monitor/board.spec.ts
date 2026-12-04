@@ -2,7 +2,7 @@ import { PermissionRequest } from '../../core/protocol';
 import { Run } from '../../services/runs/run';
 import { PRICE_HISTORY } from '../../services/usage/pricing';
 import { mascotPose, NAP_MS } from '../chat/dock/dock-mascot';
-import { boardCards, boardCounts } from './board';
+import { boardCards, boardCounts, boardKpis, columnOf } from './board';
 
 const now = 100 * 60 * 60_000;
 const hour = 60 * 60_000;
@@ -141,4 +141,39 @@ it('gom con ngay sau cha cùng trạng thái, giữ thứ tự trạng thái và
 });
 it('bỏ Markdown khỏi đuôi tin nhắn trên bảng', () => {
   expect(boardCards([run('r', { lines: [{ tone: 'text', text: '# **Xong**\n- `a.ts`\n> [Đọc](url)' }] })], {}, now)[0].tail).toEqual(['Xong', 'a.ts', 'Đọc']);
+});
+
+describe('board Agents columns and numbers', () => {
+  it('puts asleep runs in Done, says what each card is about, and shows plan progress while running', () => {
+    const cards = boardCards([
+      run('work', { plan: [{ content: 'a', status: 'completed' }, { content: 'b', status: 'in_progress' }] }),
+      run('ask', { status: 'idle', permissions: [permission] }),
+      run('child', { agent: 'codex', parent: 'work', thread: 'work' }),
+      run('restored', { status: 'done', restored: true, endedAt: now - 1000 }),
+      run('failed', { status: 'failed', endedAt: now - 1000, lines: [{ tone: 'text', text: 'astro build: SITE_URL is missing' }] }),
+    ], {}, now);
+    const by = (id: string) => cards.find((c) => c.runId === id)!;
+    expect(cards.map((c) => [c.runId, columnOf(c)])).toEqual([
+      ['ask', 'needs_you'], ['work', 'running'], ['child', 'running'], ['failed', 'failed'], ['restored', 'done'],
+    ]);
+    expect(by('work').progress).toBe(50);
+    expect(by('ask').progress).toBeNull();
+    expect(by('ask').detail).toBe('Muốn chạy một lệnh');
+    expect(by('child').detail).toBe('agent con của Claude');
+    expect(by('failed').detail).toBe('astro build: SITE_URL is missing');
+    expect(by('restored').detail).toBe('repo');
+  });
+
+  it("counts today's runs, approvals, finished runs, spend and tokens", () => {
+    const today = new Date(2026, 11, 4, 15).getTime();
+    const usage = { inputTokens: 1000, cachedInputTokens: 500, outputTokens: 100, costUsd: 0.25, source: 'reported', cumulative: true } as const;
+    const k = boardKpis([
+      run('a', { startedAt: today - hour }),
+      run('b', { status: 'idle', permissions: [permission], startedAt: today - hour }),
+      run('c', { status: 'idle', endedAt: today - 1000, startedAt: today - hour, usage }),
+      run('d', { status: 'failed', endedAt: today - 1000, startedAt: today - hour }),
+      run('e', { status: 'done', endedAt: today - 20 * hour, startedAt: today - 21 * hour, usage }),
+    ], today);
+    expect(k).toEqual({ running: 1, needs: 1, doneToday: 1, spentToday: 0.25, tokensToday: 1600 });
+  });
 });

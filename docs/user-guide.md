@@ -133,11 +133,11 @@ Mở **Cài đặt › Dự án** (áp cho dự án đang mở):
 
 ## 8. Bảng agent
 
-Mở view **Agent** ở thanh tiêu đề (⌘3) để xem mọi cuộc trò chuyện có agent đang chạy hoặc chờ duyệt trên các dự án, cùng những cuộc trò chuyện có lượt kết thúc trong 24 giờ qua. Mỗi cuộc trò chuyện có một thẻ cho lượt chính mới nhất; agent con có thẻ riêng ghi **↳ của …**.
+Mở view **Agent** ở thanh tiêu đề (⌘2) để xem mọi cuộc trò chuyện có agent đang chạy hoặc chờ duyệt trên các dự án, cùng những cuộc trò chuyện có lượt kết thúc trong 24 giờ qua. Mỗi cuộc trò chuyện có một thẻ cho lượt chính mới nhất; agent con có thẻ riêng ghi **agent con của …**.
 
-Lọc bằng **Tất cả**, **Cần bạn**, **Đang chạy**, **Xong**, **Đang ngủ**. Mỗi thẻ có mèo theo hoạt động, logo agent, tên việc, dự án, ba dòng nhật ký cuối, thời gian của lượt hiện tại, chi phí và mức dùng ngữ cảnh nếu agent có báo. **Xong** là lượt vừa hoàn thành; sau 5 phút không hoạt động hoặc khi nạp lại phiên đã đóng, thẻ thành **Đang ngủ**. Agent lỗi hiện **Lỗi** trong **Tất cả**. Số liệu của phiên nằm gọn ở đầu trang, số bằng 0 không hiện; **Chờ xem** đếm nhóm bản nháp song song một lần.
+Đầu trang là số liệu hôm nay: đang chạy, cần bạn, xong hôm nay, chi hôm nay, token hôm nay; có agent chờ duyệt thì cuối dải có Tegi, bấm để mở cuộc trò chuyện đó. Khi có thẻ của nhiều dự án, các nút **Mọi dự án** và tên từng dự án ở góc phải để lọc.
 
-Thẻ **Cần bạn** cho phép **Từ chối** hoặc **Cho phép lần này** ngay trên bảng. Các nút biến mất khi yêu cầu đã được trả lời ở chat hoặc nơi khác. Bấm phần còn lại của thẻ (hoặc Tab tới thẻ rồi Enter) để mở cửa sổ lớn. Chưa có lượt nào thì có mèo ngủ và lời nhắc; bộ lọc không có kết quả có nút **Xem tất cả**.
+Thẻ chia bốn cột: **Đang chạy**, **Cần bạn**, **Xong**, **Lỗi** (lượt đã nghỉ lâu hoặc nạp lại từ phiên trước nằm ở **Xong**). Mỗi thẻ có logo agent, tên việc, một dòng phụ (dự án và bước cuối, lệnh đang chờ, hay lỗi), thanh tiến độ của kế hoạch khi đang chạy, thời gian và chi phí. Thẻ **Cần bạn** hiện lệnh đang xin và hai nút **Cho phép lần này** / **Từ chối**; các nút biến mất khi yêu cầu đã được trả lời ở chat hoặc nơi khác. Bấm phần còn lại của thẻ (hoặc Tab tới thẻ rồi Enter) để mở cửa sổ lớn. Chưa có lượt nào thì có mèo ngủ và lời nhắc.
 
 **Cửa sổ lớn:** bên trái liệt kê các agent trong cuộc trò chuyện, agent con nằm dưới cha; dùng ↑/↓ để đổi agent. Bên phải có **Trực tiếp**, **Thay đổi**, **Việc được giao**. Có thể nhắn riêng khi phiên hỗ trợ, dừng agent đang chạy hoặc **Ghim xuống khung dưới**. Esc đóng cửa sổ và trả tiêu điểm về thẻ vừa mở.
 

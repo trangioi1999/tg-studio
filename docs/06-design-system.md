@@ -248,6 +248,13 @@ Chi tiết từng thành phần nằm trong board; bảng này chỉ chỗ tìm.
 - Composer của cuộc trò chuyện mới có chip **+ Compare with…** (giao song song).
 - Lệch board, giữ hành vi thật: không có chip thư mục trong composer (thư mục đã ở dòng CAPS và thanh bên); dòng phụ không có model khi agent chưa báo; "Fix failing tests" ghi "Runs the tests, then fixes what fails." vì lệnh kiểm tra của dự án có thể chưa đặt; mô tả Pipeline đếm bước (một agent có thể làm nhiều bước).
 
+### 6.14 Bảng agent (board `Agents`)
+
+- Tiêu đề **Agents** + câu dẫn; nút lọc dự án (`All projects` + tên từng dự án, nút đang chọn nền `--text`) ở góc phải, chỉ hiện khi có từ hai dự án.
+- Dải số liệu hôm nay (`boardKpis`): running, need you (`--wait` khi > 0), done today, spent today, tokens today, số mono 22 px; thẻ Tegi cuối dải khi có run chờ duyệt.
+- Bốn cột (`COLUMNS`, `columnOf`): Running `--run`, Needs you `--wait`, Done `--done`, Failed `--fail`; đầu cột chấm 8 px + tên + số. Thẻ bo 12, padding 12, nền `--raised`: logo 20 + tên việc, dòng phụ 12.5 px (`detail`), thanh 3 px `--run` theo kế hoạch khi đang chạy, khung mono `--wait-tint` với lệnh xin duyệt + **Allow once** tối / **Deny**, chân mono thời gian · chi phí.
+- Lệch board, giữ hành vi thật: run "ngủ" (nghỉ ≥ 5 phút hoặc nạp lại) nằm ở cột Done, không có cột riêng; thanh chỉ hiện khi agent có kế hoạch (board vẽ cho mọi run đang chạy); Kiro không có chi phí nên chân thẻ ghi "—" thay cho số credit.
+
 ## 7. Linh vật Tegi
 
 **Tegi** = TG + "-i", đọc "Tê-gi". Mèo cam lông xù 3D. Ảnh gốc ở `public/mascot/tegi/` (WebP nền trong suốt):
