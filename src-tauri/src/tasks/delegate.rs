@@ -143,6 +143,10 @@ pub struct Delegation {
     pub worktree: Option<PathBuf>,
     #[serde(skip)]
     pub child_wt: Option<Worktree>,
+    /// The parent agent has seen this one's outcome (`delegate`, `wait_delegated`, or the
+    /// message TG Studio sent when its children finished): nothing more to tell it.
+    #[serde(skip)]
+    pub reported: bool,
 }
 
 impl Delegation {
@@ -158,6 +162,25 @@ impl Delegation {
         }
         v
     }
+}
+
+/// The message TG Studio sends the parent agent once all its delegated tasks have finished,
+/// so it need not keep a turn open polling `wait_delegated`.
+pub fn wake_message(list: &[Delegation]) -> String {
+    let mut text = String::from("(TG Studio) Các việc bạn đã giao đã xong:");
+    for d in list {
+        let task: String = d.task.chars().take(120).collect();
+        text.push_str(&format!("\n\n- {} · {} · {task}", d.agent.display_name(), d.status));
+        if let Some(s) = &d.summary { text.push_str(&format!("\n  Tóm tắt: {s}")); }
+        if !d.files_changed.is_empty() { text.push_str(&format!("\n  Tệp đã đổi: {}", d.files_changed.join(", "))); }
+        if !d.conflicts.is_empty() {
+            text.push_str(&format!("\n  Xung đột: {}", d.conflicts.join(", ")));
+            if let Some(w) = &d.worktree { text.push_str(&format!(" (bản của agent con: {}/<tệp>)", w.display())); }
+            text.push_str(&format!("\n  Hãy tự gộp các tệp xung đột vào tệp của bạn rồi gọi resolve_delegated với id {}.", d.id));
+        }
+    }
+    text.push_str("\n\nKiểm tra kết quả rồi tiếp tục công việc.");
+    text
 }
 
 /// Every delegation of this app session. Waiting parents are woken on each change.
@@ -186,6 +209,28 @@ impl Delegations {
         let mut list: Vec<_> = self.map.lock().unwrap().values().filter(|d| d.parent == parent).cloned().collect();
         list.sort_by(|a, b| a.id.cmp(&b.id));
         list
+    }
+
+    /// Finished delegations of `parent` whose outcome it has not seen yet.
+    pub fn unreported(&self, parent: &str) -> Vec<Delegation> {
+        self.of_parent(parent).into_iter().filter(|d| !d.active() && !d.reported).collect()
+    }
+
+    /// Like `unreported`, and marks them seen: the caller is about to tell the parent.
+    pub fn take_unreported(&self, parent: &str) -> Vec<Delegation> {
+        let mut map = self.map.lock().unwrap();
+        let mut list: Vec<Delegation> = map.values_mut()
+            .filter(|d| d.parent == parent && !d.active() && !d.reported)
+            .map(|d| { d.reported = true; d.clone() })
+            .collect();
+        list.sort_by(|a, b| a.id.cmp(&b.id));
+        list
+    }
+
+    /// Marks these as seen by their parent (it got them from `wait_delegated`).
+    pub fn mark_reported(&self, ids: &[String]) {
+        let mut map = self.map.lock().unwrap();
+        for id in ids { if let Some(d) = map.get_mut(id) { d.reported = true; } }
     }
 
     pub fn running(&self, parent: &str) -> usize {
@@ -291,7 +336,24 @@ mod tests {
 
     fn d(id: &str, parent: &str, status: &str) -> Delegation {
         Delegation { id: id.into(), parent: parent.into(), child: None, agent: AgentKind::Codex, task: "t".into(), status: status.into(),
-            summary: None, files_changed: vec![], conflicts: vec![], worktree: None, child_wt: None }
+            summary: None, files_changed: vec![], conflicts: vec![], worktree: None, child_wt: None, reported: false }
+    }
+
+    #[test]
+    fn unreported_outcomes_are_taken_once() {
+        let all = Delegations::default();
+        all.insert(d("a", "p", "done"));
+        all.insert(d("b", "p", "running"));
+        all.insert(d("c", "other", "done"));
+        all.insert(d("e", "p", "failed"));
+        all.mark_reported(&["e".to_string()]);
+        assert_eq!(all.unreported("p").iter().map(|d| d.id.as_str()).collect::<Vec<_>>(), ["a"]);
+        assert_eq!(all.take_unreported("p").len(), 1);
+        assert!(all.take_unreported("p").is_empty(), "đã báo thì không báo lại");
+        all.update("b", |x| { x.status = "conflict".into(); x.conflicts = vec!["a.ts".into()]; });
+        let text = wake_message(&all.take_unreported("p"));
+        assert!(text.contains("Xung đột: a.ts"), "{text}");
+        assert!(text.contains("resolve_delegated"), "{text}");
     }
 
     #[tokio::test] async fn wait_returns_when_done_or_after_the_timeout() {

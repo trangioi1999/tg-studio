@@ -73,11 +73,8 @@ export class IntegrationsState {
     { name: 'wait_delegated', description: 'connections.tool.waitDelegated' },
     { name: 'resolve_delegated', description: 'connections.tool.resolveDelegated' },
     { name: 'handoff_to', description: 'connections.tool.handoff' },
-    { name: 'report_progress', description: 'connections.tool.reportProgress' },
     { name: 'write_note', description: 'connections.tool.writeNote' },
     { name: 'read_notes', description: 'connections.tool.readNotes' },
-    { name: 'request_approval', description: 'connections.tool.requestApproval' },
-    { name: 'get_task_context', description: 'connections.tool.taskContext' },
   ] as const;
   /** The MCP row whose card shows on the right: `bridge` or a server id; `null` picks the first server. */
   readonly selected = signal<string | null>(null);

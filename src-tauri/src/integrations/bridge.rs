@@ -55,33 +55,47 @@ pub trait ToolEnv: Send + Sync {
 /// Tools only a top-level agent has: a delegated agent cannot delegate or hand off further.
 const PARENT_ONLY: [&str; 4] = ["delegate", "wait_delegated", "resolve_delegated", "handoff_to"];
 
-/// The tools a session lists; `child` for an agent working on a delegated piece.
-pub fn tools_for(child: bool) -> Value {
-    let all = tools();
-    if !child { return all; }
-    Value::Array(all.as_array().unwrap().iter().filter(|t| !PARENT_ONLY.contains(&t["name"].as_str().unwrap_or(""))).cloned().collect())
+/// Tools left out of the default (lean) list. Every listed tool's schema rides along on
+/// every model request, and a tool the model calls "to be thorough" costs a whole extra
+/// round trip with the full context. These three add little over what the app already has:
+/// progress comes from the stream (`_tg/progress`), the task is the prompt itself, and the
+/// agent's own permission prompts already reach the user. They still run when called
+/// (an older session may list them); `TG_BRIDGE_TOOLS=full` lists them again.
+const FULL_ONLY: [&str; 3] = ["report_progress", "get_task_context", "request_approval"];
+
+/// Environment variable naming the tool list: `full`, or anything else for the lean default.
+pub const PROFILE_ENV: &str = "TG_BRIDGE_TOOLS";
+
+/// The tools a session lists; `child` for an agent working on a delegated piece, `full` for
+/// the whole list instead of the lean default.
+pub fn tools_for(child: bool, full: bool) -> Value {
+    let listed = |name: &str| (full || !FULL_ONLY.contains(&name)) && !(child && PARENT_ONLY.contains(&name));
+    Value::Array(tools().as_array().unwrap().iter().filter(|t| listed(t["name"].as_str().unwrap_or(""))).cloned().collect())
 }
 
+/// Every tool the bridge can run. Descriptions are kept short and say when *not* to call:
+/// they are sent with every request, and wording like "call it often" makes models call.
 pub fn tools() -> Value {
     let obj = |props: Value, required: &[&str]| json!({ "type": "object", "properties": props, "required": required });
+    let agents = json!({"type":"string","enum":["claude","codex","gemini","kiro"]});
     json!([
-        { "name": "report_progress", "description": "Report what step you are on so the user sees it in TG Studio's timeline. Cheap; call it at each milestone.",
+        { "name": "report_progress", "description": "Optional. Only for long tasks with several distinct phases, at most once per phase; never for short tasks or questions. The user already sees your tool calls.",
           "inputSchema": obj(json!({ "step": {"type":"string"}, "pct": {"type":"number","minimum":0,"maximum":100}, "note": {"type":"string"} }), &["step"]) },
-        { "name": "handoff_to", "description": "Propose moving the rest of the conversation to another agent (claude, codex, gemini, kiro), which then takes over from you. Only when the user wants to switch agents. To have another agent do a task or a part of one (\"give X to Kiro\", \"let Codex write the tests\"), use delegate instead. The user decides; nothing runs until they accept.",
-          "inputSchema": obj(json!({ "agent": {"type":"string","enum":["claude","codex","gemini","kiro"]}, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}} }), &["agent", "task"]) },
-        { "name": "read_notes", "description": "Read the task's shared notes (plan, decisions, conventions) written by any agent on this task.",
+        { "name": "handoff_to", "description": "Only when the user asks to switch agents: propose that another agent takes over the conversation. The user must accept. For giving away part of the work, use delegate.",
+          "inputSchema": obj(json!({ "agent": agents, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}} }), &["agent", "task"]) },
+        { "name": "read_notes", "description": "Read notes other agents left on this task. Only useful when several agents work on it.",
           "inputSchema": obj(json!({ "topic": {"type":"string"} }), &[]) },
-        { "name": "write_note", "description": "Write a shared note for this task that the other agents on it can read.",
+        { "name": "write_note", "description": "Leave a note (plan, decision) for other agents on this task. Only when several agents work on it.",
           "inputSchema": obj(json!({ "topic": {"type":"string"}, "text": {"type":"string"} }), &["topic", "text"]) },
-        { "name": "request_approval", "description": "Ask the user to approve an action outside your task's scope. Waits for their answer: approved or denied.",
+        { "name": "request_approval", "description": "Ask the user to approve an action outside your task's scope; waits for approved or denied.",
           "inputSchema": obj(json!({ "action": {"type":"string"}, "reason": {"type":"string"} }), &["action", "reason"]) },
-        { "name": "get_task_context", "description": "The task description, pipeline step and files changed so far in this worktree.",
+        { "name": "get_task_context", "description": "Task description, pipeline step and files changed so far in this worktree.",
           "inputSchema": obj(json!({}), &[]) },
-        { "name": "delegate", "description": "Start another agent (claude, codex, gemini, kiro) on a task or an independent part of yours, in parallel with you; you stay in charge and get its result. Use this whenever the user asks you to give work to another agent. When you work right in the user's folder it works there too, at the same time as you: give each agent its own files. When you work in a draft it gets its own copy, merged back into yours when it finishes. Returns at once with an id; call wait_delegated for the result. Give a self-contained task and list the files it should touch. At most 3 at a time. In the user's Hỏi trước mode the user is asked first.",
-          "inputSchema": obj(json!({ "agent": {"type":"string","enum":["claude","codex","gemini","kiro"]}, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}} }), &["agent", "task"]) },
-        { "name": "wait_delegated", "description": "Wait (at most timeout_s, max 50) until your delegated tasks finish, then get each one's status, summary, files_changed and conflicts. Call again while any is still running. A conflict means that file was not merged: read child_worktree/<file>, merge it into your file yourself, then call resolve_delegated.",
+        { "name": "delegate", "description": "When the user asks to give work to another agent (codex, gemini, kiro), or a part needs its own copy of the folder: start it on a self-contained part, in parallel. For an ordinary subtask use your own subagent tool instead. List the files it should touch; give each agent its own files. Returns an id at once. You may then end your turn: TG Studio sends you the results as a message when all your delegated tasks finish. At most 3 at a time.",
+          "inputSchema": obj(json!({ "agent": agents, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}} }), &["agent", "task"]) },
+        { "name": "wait_delegated", "description": "Only if you cannot go on without a delegated result: wait (timeout_s, max 50) and get status, summary, files_changed, conflicts. Don't poll; results also arrive as a message when your turn ends. For a conflict, merge child_worktree/<file> into your file, then call resolve_delegated.",
           "inputSchema": obj(json!({ "ids": {"type":"array","items":{"type":"string"}}, "timeout_s": {"type":"number","minimum":1,"maximum":50} }), &[]) },
-        { "name": "resolve_delegated", "description": "After you merged a delegated task's conflicting files yourself: removes its copy of the folder.",
+        { "name": "resolve_delegated", "description": "After merging a delegated task's conflicts yourself: removes its copy of the folder.",
           "inputSchema": obj(json!({ "id": {"type":"string"} }), &["id"]) },
     ])
 }
@@ -252,7 +266,7 @@ async fn forward(addr: &str, token: &str, tool: &str, args: &Value) -> Result<St
 }
 
 /// The stdio MCP server an agent talks to. Newline-delimited JSON-RPC 2.0.
-pub async fn serve_stdio<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(reader: R, mut writer: W, addr: &str, token: &str, child: bool) -> std::io::Result<()> {
+pub async fn serve_stdio<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(reader: R, mut writer: W, addr: &str, token: &str, child: bool, full: bool) -> std::io::Result<()> {
     let mut lines = BufReader::new(reader).lines();
     while let Some(line) = lines.next_line().await? {
         let Ok(msg) = serde_json::from_str::<Value>(&line) else { continue };
@@ -264,7 +278,7 @@ pub async fn serve_stdio<R: AsyncRead + Unpin, W: AsyncWrite + Unpin>(reader: R,
                 "serverInfo": { "name": SERVER_NAME, "version": env!("CARGO_PKG_VERSION") },
             })),
             "ping" => Ok(json!({})),
-            "tools/list" => Ok(json!({ "tools": tools_for(child) })),
+            "tools/list" => Ok(json!({ "tools": tools_for(child, full) })),
             "tools/call" => {
                 let name = msg["params"]["name"].as_str().unwrap_or("");
                 let args = msg["params"].get("arguments").cloned().unwrap_or(json!({}));
@@ -296,7 +310,8 @@ pub fn run_process() -> i32 {
         Err(e) => { eprintln!("tg-bridge: {e}"); return 1; }
     };
     let child = std::env::var("TG_BRIDGE_CHILD").is_ok_and(|v| v == "1");
-    match runtime.block_on(serve_stdio(tokio::io::stdin(), tokio::io::stdout(), &addr, &token, child)) {
+    let full = std::env::var(PROFILE_ENV).is_ok_and(|v| v == "full");
+    match runtime.block_on(serve_stdio(tokio::io::stdin(), tokio::io::stdout(), &addr, &token, child, full)) {
         Ok(()) => 0,
         Err(e) => { eprintln!("tg-bridge: {e}"); 1 }
     }
@@ -386,11 +401,29 @@ mod tests {
     #[test]
     fn a_delegated_agent_lists_no_tools_to_delegate_or_hand_off() {
         let names = |v: Value| v.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
-        let parent = names(tools_for(false));
-        assert!(["delegate", "wait_delegated", "resolve_delegated", "handoff_to"].iter().all(|t| parent.contains(&t.to_string())));
-        let child = names(tools_for(true));
-        assert!(!child.iter().any(|t| PARENT_ONLY.contains(&t.as_str())));
-        assert!(child.contains(&"report_progress".to_string()) && child.contains(&"get_task_context".to_string()));
+        for full in [false, true] {
+            let parent = names(tools_for(false, full));
+            assert!(["delegate", "wait_delegated", "resolve_delegated", "handoff_to"].iter().all(|t| parent.contains(&t.to_string())));
+            let child = names(tools_for(true, full));
+            assert!(!child.iter().any(|t| PARENT_ONLY.contains(&t.as_str())));
+            assert!(child.contains(&"read_notes".to_string()) && child.contains(&"write_note".to_string()));
+        }
+    }
+
+    #[test]
+    fn the_lean_list_leaves_out_tools_the_app_already_covers() {
+        let names = |v: Value| v.as_array().unwrap().iter().map(|t| t["name"].as_str().unwrap().to_string()).collect::<Vec<_>>();
+        let lean = names(tools_for(false, false));
+        assert!(!lean.iter().any(|t| FULL_ONLY.contains(&t.as_str())), "{lean:?}");
+        assert_eq!(lean.len(), 6);
+        let full = names(tools_for(false, true));
+        assert_eq!(full.len(), 9);
+        assert!(FULL_ONLY.iter().all(|t| full.contains(&t.to_string())));
+        // No description invites calling a tool routinely.
+        for tool in tools().as_array().unwrap() {
+            let text = tool["description"].as_str().unwrap().to_lowercase();
+            assert!(!text.contains("each milestone") && !text.contains("cheap") && !text.contains("call again"), "{text}");
+        }
     }
 
     #[tokio::test]
@@ -464,7 +497,7 @@ mod tests {
         let (client, server) = tokio::io::duplex(1 << 16);
         let (server_read, server_write) = tokio::io::split(server);
         let (addr2, token2) = (addr.clone(), token.clone());
-        tokio::spawn(async move { serve_stdio(server_read, server_write, &addr2, &token2, false).await });
+        tokio::spawn(async move { serve_stdio(server_read, server_write, &addr2, &token2, false, false).await });
         let (client_read, mut client_write) = tokio::io::split(client);
         let mut replies = BufReader::new(client_read).lines();
         for msg in [
@@ -481,7 +514,8 @@ mod tests {
         let mut out = Vec::new();
         for _ in 0..6 { out.push(serde_json::from_str::<Value>(&replies.next_line().await.unwrap().unwrap()).unwrap()); }
         assert_eq!(out[0]["result"]["protocolVersion"], "2025-03-26");
-        assert_eq!(out[1]["result"]["tools"].as_array().unwrap().len(), 9);
+        // The lean list; request_approval (id 3) is not listed but still runs.
+        assert_eq!(out[1]["result"]["tools"].as_array().unwrap().len(), 6);
         assert_eq!(out[2]["result"]["content"][0]["text"], "Đã lưu ghi chú \"plan\".");
         assert_eq!(out[3]["result"]["content"][0]["text"], "approved");
         assert_eq!(out[4]["result"]["isError"], true);

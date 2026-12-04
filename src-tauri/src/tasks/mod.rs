@@ -251,8 +251,17 @@ pub(crate) fn native_command(approval: Approval, resume: Option<&str>, mcp_confi
     if let Some(effort) = prefs.effort.as_deref().filter(|e| !e.is_empty() && *e != "default") {
         args.splice(1..1, ["--effort".to_string(), effort.to_string()]);
     }
-    Ok(Cmd { program, args, env: account.env.clone(), unset: account.unset.clone() })
+    let mut env = account.env.clone();
+    // Claude Code's tool search: MCP tool schemas (tg-bridge, the user's servers) load only
+    // when the model looks for them, instead of riding along on every request. An explicit
+    // ENABLE_TOOL_SEARCH, in the account or in TG Studio's own environment, wins.
+    if std::env::var_os(TOOL_SEARCH_ENV).is_none() && !env.iter().any(|(k, _)| k == TOOL_SEARCH_ENV) {
+        env.push((TOOL_SEARCH_ENV.to_string(), "true".to_string()));
+    }
+    Ok(Cmd { program, args, env, unset: account.unset.clone() })
 }
+
+const TOOL_SEARCH_ENV: &str = "ENABLE_TOOL_SEARCH";
 
 /// Whether a new task may take a session opened ahead of time. A warm `claude -p` was opened
 /// asking (Hỏi trước) and without `--effort`: Chỉ hỏi must start in `plan` on the command line
@@ -995,14 +1004,52 @@ pub fn send_message(app: AppHandle, tasks: State<'_, TaskRuns>, inboxes: State<'
     let session = tasks.0.lock().map_err(|_| sessions_unreadable())?.get(&run_id).cloned();
     let (Some(inbox), Some(session)) = (inbox, session) else { return Err(headless::session_closed()); };
     if !start_turn(&session) { return Err(agent_busy()); }
-    if let Err(e) = store.set_run_status(&run_id, "running") { eprintln!("Không lưu được trạng thái: {e}"); }
-    let mut event = AgentEvent::new(&run_id, session.agent(), "user");
+    deliver(app, &store, &run_id, &session, &inbox, prompt)
+}
+
+/// Sends a message to a session whose turn the caller has just claimed (`start_turn`).
+fn deliver(app: AppHandle, store: &Store, run_id: &str, session: &TaskSession, inbox: &tokio::sync::mpsc::UnboundedSender<String>, prompt: String) -> Result<(), AppError> {
+    if let Err(e) = store.set_run_status(run_id, "running") { eprintln!("Không lưu được trạng thái: {e}"); }
+    let mut event = AgentEvent::new(run_id, session.agent(), "user");
     event.line = Some(prompt.clone());
     AppSink(app).emit(event);
     inbox.send(prompt).map_err(|_| {
         session.set_busy(false);
         headless::session_closed()
     })
+}
+
+/// How often `wake_parent` looks whether the parent's turn has ended.
+const WAKE_POLL: Duration = Duration::from_secs(3);
+/// How long `wake_parent` keeps waiting for a busy parent before giving up.
+const WAKE_FOR: Duration = Duration::from_secs(2 * 60 * 60);
+
+/// Once every task a parent delegated has finished, sends it their outcomes as a message
+/// (`delegate::wake_message`), as soon as its own turn is over. The parent can then end its
+/// turn right after `delegate` instead of keeping it open on `wait_delegated`, which costs a
+/// model round trip with the whole context each time. Outcomes it already got from
+/// `wait_delegated` are not sent again.
+pub(crate) async fn wake_parent(app: AppHandle, parent: String) {
+    let all = app.state::<Arc<delegate::Delegations>>().inner().clone();
+    let deadline = tokio::time::Instant::now() + WAKE_FOR;
+    loop {
+        // Another child is still going: its own end wakes the parent with everything.
+        if all.running(&parent) > 0 || all.unreported(&parent).is_empty() { return; }
+        let inbox = app.state::<SessionInboxes>().0.lock().ok().and_then(|m| m.get(&parent).cloned());
+        let session = app.state::<TaskRuns>().0.lock().ok().and_then(|m| m.get(&parent).cloned());
+        let (Some(inbox), Some(session)) = (inbox, session) else { return };
+        if start_turn(&session) {
+            let list = all.take_unreported(&parent);
+            if list.is_empty() { session.set_busy(false); return; }
+            let store = app.state::<Store>();
+            if let Err(e) = deliver(app.clone(), &store, &parent, &session, &inbox, delegate::wake_message(&list)) {
+                eprintln!("Không báo được kết quả việc con cho agent cha: {}", e.message);
+            }
+            return;
+        }
+        if tokio::time::Instant::now() >= deadline { return; }
+        tokio::time::sleep(WAKE_POLL).await;
+    }
 }
 
 #[tauri::command(async)]

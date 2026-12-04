@@ -61,7 +61,7 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
             "rules": if self.child {
                 "Chỉ làm đúng phần được giao, trong thư mục này. Không push hay merge. Không giao việc tiếp cho agent khác."
             } else {
-                "Chỉ sửa tệp trong worktree. Không push hay merge. Việc ngoài phạm vi phải qua người dùng (request_approval). Phần việc độc lập có thể giao cho agent khác bằng delegate."
+                "Chỉ sửa tệp trong worktree. Không push hay merge. Việc ngoài phạm vi phải hỏi người dùng trước. Phần việc độc lập có thể giao cho agent khác bằng delegate."
             },
         })
     }
@@ -74,11 +74,11 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
         let mut d = Delegation {
             id: uuid::Uuid::new_v4().to_string(), parent: self.run_id.clone(), child: None, agent, task: task.clone(),
             status: if approval == Approval::Ask { "waiting_approval" } else { "running" }.into(),
-            summary: None, files_changed: vec![], conflicts: vec![], worktree: None, child_wt: None,
+            summary: None, files_changed: vec![], conflicts: vec![], worktree: None, child_wt: None, reported: false,
         };
         if all.running(&self.run_id) >= MAX_RUNNING {
             d.status = "refused".into();
-            d.summary = Some(format!("Đã có {MAX_RUNNING} việc con đang chạy. Hãy chờ bớt (wait_delegated) hoặc tự làm phần này."));
+            d.summary = Some(format!("Đã có {MAX_RUNNING} việc con đang chạy. Hãy chờ chúng xong hoặc tự làm phần này."));
             return Box::pin(async move { Ok(d.report()) });
         }
         if agent.acp_command(env::which).is_none() {
@@ -92,8 +92,9 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
         Box::pin(async move {
             all.insert(d.clone());
             me.emit_delegation("delegate", &d);
+            // `delegate` itself returns this outcome, so the parent has seen it.
             let fail = |status: &str, why: String| {
-                let d = all.update(&d.id, |x| { x.status = status.into(); x.summary = Some(why); });
+                let d = all.update(&d.id, |x| { x.status = status.into(); x.summary = Some(why); x.reported = true; });
                 if let Some(d) = &d { me.emit_delegation("delegate_done", d); }
                 Ok(d.map(|d| d.report()).unwrap_or_default())
             };
@@ -172,6 +173,7 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
                     if st != "conflict" { x.worktree = None; x.child_wt = None; }
                 });
                 if let Some(d) = d { me.emit_delegation("delegate_done", &d); }
+                crate::tasks::wake_parent(me.app.borrow().clone(), me.run_id.clone()).await;
             });
             Ok(report)
         })
@@ -182,6 +184,8 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
         Box::pin(async move {
             let list = all.wait(&parent, &ids, timeout).await;
             if list.is_empty() { return Err("Chưa giao việc nào (hoặc mã việc không đúng).".into()); }
+            // Outcomes seen here are not sent again when the parent's turn ends.
+            all.mark_reported(&list.iter().filter(|d| !d.active()).map(|d| d.id.clone()).collect::<Vec<_>>());
             Ok(Value::Array(list.iter().map(|d| d.report()).collect()))
         })
     }
@@ -218,6 +222,10 @@ pub(crate) fn bridge_enabled(store: &Store) -> bool {
 pub(crate) fn bridge_server(agent: AgentKind, exe: String, addr: String, token: String, child: bool) -> McpServer {
     let mut env = vec![mcp::NameValue { name: "TG_BRIDGE_ADDR".into(), value: addr }, mcp::NameValue { name: "TG_BRIDGE_TOKEN".into(), value: token }];
     if child { env.push(mcp::NameValue { name: "TG_BRIDGE_CHILD".into(), value: "1".into() }); }
+    // The lean tool list unless TG Studio itself was started with TG_BRIDGE_TOOLS=full.
+    if std::env::var(bridge::PROFILE_ENV).is_ok_and(|v| v == "full") {
+        env.push(mcp::NameValue { name: bridge::PROFILE_ENV.into(), value: "full".into() });
+    }
     McpServer {
         id: bridge::SERVER_NAME.into(), name: bridge::SERVER_NAME.into(), transport: "stdio".into(),
         command: Some(exe), args: vec![bridge::FLAG.into()],
