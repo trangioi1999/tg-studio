@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [0.10.0] - 2026-12-04
+
 ### Thêm
 - Icon app mới: Tegi pixel trên cửa sổ terminal; có ở đầu cột trái, favicon và trang tải.
 - Trang dự án: thẻ Script chuẩn bị và Kiểm tra sau mỗi lượt (bật/tắt được) kèm lần chạy gần nhất, mặc định riêng cho dự án (agent, nơi làm việc, nhánh gốc), nút Mở thư mục.
