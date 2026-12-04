@@ -5,6 +5,7 @@
 //! stay apart and several accounts stay signed in at once. `default` is the agent's own
 //! configuration (`~/.claude`, `~/.codex`) and sets nothing. The list lives in the
 //! `settings` table (key `accounts`) without secret values; those live in the keychain.
+pub mod browser;
 pub mod launch;
 pub mod login;
 pub mod secrets;
@@ -98,6 +99,9 @@ pub fn init(root: PathBuf) { let _ = ROOT.set(root); }
 
 pub fn dir_of(id: &str) -> Option<PathBuf> { ROOT.get().and_then(|root| dir_in(root, id)) }
 
+/// `<app data>/accounts` itself, once set.
+pub(crate) fn dir_of_root() -> Option<PathBuf> { ROOT.get().cloned() }
+
 fn dir_in(root: &Path, id: &str) -> Option<PathBuf> {
     (id != DEFAULT && valid_id(id)).then(|| root.join(id))
 }
@@ -180,7 +184,7 @@ pub(crate) fn save_account_in(store: &Store, root: &Path, account: Account, secr
     Ok(account)
 }
 
-fn create_private_dir(dir: &Path) -> Result<(), AppError> {
+pub(crate) fn create_private_dir(dir: &Path) -> Result<(), AppError> {
     let failed = |e: std::io::Error| app_err!("accounts.dirFailed", "Không tạo được thư mục tài khoản: {detail}", detail = e);
     std::fs::create_dir_all(dir).map_err(failed)?;
     #[cfg(unix)]
@@ -311,6 +315,8 @@ mod tests {
         let mut state = load(&store);
         state.active.insert(AgentKind::Claude, saved.id.clone());
         save_state(&store, &state).unwrap();
+        // The browser profile of its sign-in lives inside and goes with it.
+        std::fs::create_dir_all(root.join(&saved.id).join("browser/Default")).unwrap();
         delete_account_in(&store, &root, &saved.id, &[]).unwrap();
         let state = load(&store);
         assert_eq!(state.active_of(AgentKind::Claude), DEFAULT);

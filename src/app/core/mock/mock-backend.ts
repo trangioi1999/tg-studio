@@ -1,5 +1,5 @@
 import { AgentBackend, SettingKey, Unlisten, backgroundType } from '../backend';
-import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings, JsonValue } from '../protocol';
+import { AccountLimits, AgentEvent, AgentOptions, BridgeNote, AgentId, CheckResult, Composite, DetectedAgent, FileDiff, McpServer, OwnChange, OwnChanges, Pick, PriceRow, Project, Skill, SkillInstalled, SkillTarget, StoredRun, Usage, UsageRow, GitPlan, AgentCommand, ProcStat, ResourceReport, UsageGroup, AppVersion, BackgroundFile, LatestVersion, Account, AccountsState, AccountInfo, LoginBrowser, LoginBrowserState, ProxySettings, ProxyEntry, PathReport, ConnTest, GatewayModel, LimitWindow, SyncStatus, TerminalInfo, TerminalCommand, ProjectSettings, JsonValue } from '../protocol';
 import { AGENT_META } from '../../services/agents/agent-meta';
 import { appError } from '../../shared/utils/errors';
 import { mockContents, mockDiff, mockLimits, parseSkill } from './mock-fixtures';
@@ -760,7 +760,11 @@ export class MockBackend extends AgentBackend {
     const info = await this.terminalOpen(`login:${id}`, '/tmp', cols, rows);
     this.loginStarted.set(id, Date.now());
     this.signedOut.delete(id);
-    setTimeout(() => this.outputHandlers.forEach((h) => h(info.id, 'Mở trình duyệt để đăng nhập…\r\n')), 300);
+    const device = this.accounts.accounts.find((a) => a.id === id)?.agent === 'codex' && this.loginBrowser.mode !== 'default';
+    const text = device
+      ? '1. Open this link in your browser and sign in\r\n   \x1b[94mhttps://auth.openai.com/codex/device\x1b[0m\r\n\r\n2. Enter this one-time code\r\n   \x1b[94mMOCK-1234\x1b[0m\r\n'
+      : 'Mở trình duyệt để đăng nhập…\r\n';
+    setTimeout(() => this.outputHandlers.forEach((h) => h(info.id, text)), 300);
     return info;
   }
 
@@ -768,6 +772,17 @@ export class MockBackend extends AgentBackend {
 
   async importClaudeSettings(): Promise<string> {
     return JSON.stringify({ env: { ANTHROPIC_BASE_URL: 'https://tg-gateway.an.workers.dev', ANTHROPIC_AUTH_TOKEN: 'tgw_9f2c_mock_e81a', ANTHROPIC_MODEL: 'claude-sonnet-4-5' } }, null, 2);
+  }
+
+  private loginBrowser: LoginBrowser = { mode: 'profile', browser: 'chrome' };
+  private readonly browsers = [{ id: 'chrome', name: 'Google Chrome' }, { id: 'firefox', name: 'Firefox' }];
+  async getLoginBrowser(): Promise<LoginBrowserState> { return { settings: { ...this.loginBrowser }, browsers: this.browsers }; }
+  async setLoginBrowser(settings: LoginBrowser): Promise<LoginBrowserState> {
+    if (settings.mode !== 'default' && !this.browsers.some((b) => b.id === settings.browser)) {
+      throw appError('accounts.browserMissing', `Không thấy trình duyệt ${settings.browser ?? ''} trên máy.`, { browser: settings.browser ?? '' });
+    }
+    this.loginBrowser = { ...settings };
+    return this.getLoginBrowser();
   }
 
   private idleMinutes = 30;

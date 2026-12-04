@@ -2463,6 +2463,13 @@ tg-project-page { display: block; overflow: auto; }
 .ac-checking { display: flex; align-items: center; gap: 8px; font-size: 12.5px; color: var(--run); }
 .ac-checking .spin { width: 12px; height: 12px; }
 .ac-checking .link { margin-left: auto; font-size: inherit; }
+.ac-browser { display: flex; flex-direction: column; gap: 6px; }
+.ac-browser-row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
+.ac-browser .st-seg button:disabled { opacity: 0.45; cursor: default; }
+.ac-browser-pick { width: auto; min-width: 140px; }
+.ac-browser-name { font-size: 12.5px; color: var(--text-2); }
+.ac-browser-hint { font-size: 12px; line-height: 1.45; color: var(--muted); }
+.ac-code { font-size: 13px; letter-spacing: 0.08em; color: var(--text-strong); }
 .ac-ok { display: flex; align-items: center; gap: 8px; padding: 9px; border-radius: 9px; background: var(--done-bg); color: var(--done); font-size: 12.5px; }
 .ac-namefield { display: flex; flex-direction: column; gap: 4px; }
 .ac-namefield small { font-size: 12px; color: var(--faint); }
