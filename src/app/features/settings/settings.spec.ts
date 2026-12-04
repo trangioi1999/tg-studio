@@ -1,3 +1,4 @@
+import { BackdropService } from '../../services/app/backdrop.service';
 import { signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { ThemeService } from '../../services/app/theme.service';
@@ -34,13 +35,28 @@ describe('Settings · General (appearance)', () => {
   it('General shows language, theme and text size, the backdrop card and the shortcuts, as on the board', () => {
     const { root } = setup();
     expect(root.querySelector('[role="tab"][aria-selected="true"]')?.textContent?.trim()).toBe('Chung');
-    expect([...root.querySelectorAll('.gn-text b')].map((b) => b.textContent)).toEqual(['Ngôn ngữ', 'Giao diện', 'Cỡ chữ']);
+    expect([...root.querySelectorAll('.gn-text b')].map((b) => b.textContent)).toEqual(['Ngôn ngữ', 'Giao diện', 'Màu nhấn', 'Chuyển động', 'Cỡ chữ']);
     expect(root.querySelector('.bd-card')?.textContent).toContain('Độ đặc của khung');
-    expect([...root.querySelectorAll('.bd-tile')].map((b) => b.textContent?.trim())).toEqual(['Không', 'Đồi cát', 'Sương', 'Hoàng hôn', 'Ảnh của bạn…']);
+    expect([...root.querySelectorAll('.bd-tile')].map((b) => b.textContent?.trim())).toEqual(['Không', 'Đồi cát', 'Sương', 'Hoàng hôn', 'Lá xô thơm', 'Biển', 'Hồng', 'Chiều tà', 'Đá phiến', 'Đêm', 'MàuMàu tự chọn', 'Ảnh của bạn…']);
     const keys = [...root.querySelectorAll('.gn-key')];
     expect(keys).toHaveLength(10);
     expect(keys[4].textContent).toContain('Chuyển Chat / Agent / Code');
     expect(keys[4].querySelectorAll('.kbd')).toHaveLength(2);
+  });
+  it('picks an accent, turns motion off and takes a plain colour as the background', () => {
+    const { root, button, fixture, theme } = setup();
+    root.querySelector<HTMLButtonElement>('.gn-swatch[data-swatch="moss"]')!.click(); fixture.detectChanges();
+    expect(theme.accent()).toBe('moss');
+    button('Tắt').click(); fixture.detectChanges(); TestBed.tick();
+    expect(theme.motion()).toBe('off');
+    expect(document.documentElement.dataset['motion']).toBe('off');
+    const color = root.querySelector<HTMLInputElement>('input[type=color]')!;
+    color.value = '#336699';
+    color.dispatchEvent(new Event('input')); fixture.detectChanges();
+    const bd = TestBed.inject(BackdropService);
+    expect(bd.choice()).toBe('color:#336699');
+    expect(bd.visible()).toBe(true);
+    theme.motion.set('full'); theme.accent.set('amber'); bd.choice.set('none'); TestBed.tick();
   });
   it('changes the theme and the text size, and keeps them', () => {
     const { button, fixture, theme } = setup();

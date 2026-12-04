@@ -62,6 +62,22 @@ interface TabDef { id: SettingsTab; label: I18nKey }
                     </div>
                   </div>
                   <div class="gn-row">
+                    <span class="gn-text"><b>{{ t('settings.accent') }}</b><span>{{ t('settings.accentLead') }}</span></span>
+                    <div class="gn-swatches" role="radiogroup" [attr.aria-label]="t('settings.accent')">
+                      @for (a of accents; track a.id) {
+                        <button type="button" class="gn-swatch" role="radio" [attr.data-swatch]="a.id" [attr.aria-checked]="theme.accent() === a.id" [attr.aria-label]="t(a.label)" [title]="t(a.label)" (click)="theme.accent.set(a.id)"></button>
+                      }
+                    </div>
+                  </div>
+                  <div class="gn-row">
+                    <span class="gn-text"><b>{{ t('settings.motion') }}</b><span>{{ t('settings.motionLead') }}</span></span>
+                    <div class="st-seg" role="group" [attr.aria-label]="t('settings.motion')">
+                      @for (option of motions; track option.id) {
+                        <button type="button" [attr.aria-pressed]="theme.motion() === option.id" (click)="theme.motion.set(option.id)">{{ t(option.label) }}</button>
+                      }
+                    </div>
+                  </div>
+                  <div class="gn-row">
                     <span class="gn-text"><b>{{ t('settings.textSize') }}</b><span>{{ t('settings.textSizeLead') }}</span></span>
                     <div class="st-seg" role="group" [attr.aria-label]="t('settings.textSize')">
                       @for (option of sizes; track option.id) {
@@ -105,6 +121,8 @@ export class Settings {
   ];
   protected readonly theme = inject(ThemeService);
   protected readonly modes = [{ id: 'system', label: 'settings.modeSystem' }, { id: 'light', label: 'settings.modeLight' }, { id: 'dark', label: 'settings.modeDark' }] as const;
+  protected readonly accents = [{ id: 'amber', label: 'settings.accentAmber' }, { id: 'ember', label: 'settings.accentEmber' }, { id: 'moss', label: 'settings.accentMoss' }, { id: 'tide', label: 'settings.accentTide' }, { id: 'plum', label: 'settings.accentPlum' }] as const;
+  protected readonly motions = [{ id: 'full', label: 'settings.motionFull' }, { id: 'light', label: 'settings.motionLight' }, { id: 'off', label: 'settings.motionOff' }] as const;
   protected readonly sizes = [{ id: 'small', label: 'settings.textSmall' }, { id: 'default', label: 'settings.textDefault' }, { id: 'large', label: 'settings.textLarge' }] as const;
   protected readonly keysNote: I18nKey = IS_MAC ? 'settings.keysNoteMac' : 'settings.keysNoteOther';
   /** The board's list, each key a chip. */

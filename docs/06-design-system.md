@@ -28,8 +28,10 @@ Khi board và tài liệu này lệch nhau, **tài liệu này thắng** (board 
 | line (`--line`) | `#EBE6DE` | `#2C2925` | Viền, phân cách |
 | line-strong | `#DDD6CB` | `#36322C` | Viền ô nhập, nút viền |
 | ink (`--text`) | `#24211D` | `#ECE7DF` | Chữ chính |
-| ink-2 (`--text-2`) | `#5E584F` | `#D9D2C6` | Chữ phụ |
-| muted (`--muted`) | `#736C62` | `#A59E93` | Nhãn, metadata |
+| ink-2 (`--text-2`) | `#48433C` | `#E3DDD2` | Chữ phụ |
+| muted (`--muted`) | `#625B52` | `#B5AEA3` | Nhãn, metadata |
+
+Chữ phụ và nhãn đậm hơn board một nấc, chữ thân dùng Figtree 450 và không ép `-webkit-font-smoothing: antialiased`: người dùng thấy chữ mờ trên màn hình thật (Windows/WebView2 và macOS).
 
 ### 2.2 Nhấn (accent)
 

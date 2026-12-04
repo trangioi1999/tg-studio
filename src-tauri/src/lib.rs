@@ -70,6 +70,7 @@ pub fn run() {
                 system::attachments::init(dir.join("attachments"));
                 system::backgrounds::init(dir.join("backgrounds"));
                 accounts::init(dir.join("accounts"));
+                workspace::shadow::init(dir.join("shadow-git"));
             }
             app.manage(open_store(path));
             // Windows and Linux draw the app's own title bar (window buttons included);

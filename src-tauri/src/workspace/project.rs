@@ -120,7 +120,9 @@ pub fn open(input: &str) -> Result<Project, AppError> {
         uncommitted: 0,
         git_user: false,
     };
-    if let Ok(repo) = crate::workspace::worktree::info(folder) {
+    // A folder the app keeps a hidden repository for is still a folder without Git.
+    let shadowed = crate::workspace::shadow::find(folder).is_some();
+    if let Some(repo) = crate::workspace::worktree::info(folder).ok().filter(|_| !shadowed) {
         if !is_file && Path::new(&repo.root) != folder {
             project.adjusted = Some("subfolder");
         }

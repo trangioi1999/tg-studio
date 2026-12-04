@@ -715,8 +715,20 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         return Err(app_err!("task.invalidGroup", "Mã nhóm lượt chạy không hợp lệ."));
     }
     // Normalize the repository identity, including callers selecting a subdirectory.
-    let root = worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)
-        .map_err(|e| app_err!("task.notGitRepo", "Thư mục không phải kho Git. {detail}", detail = e))?;
+    // A folder without Git works like in the CLIs: direct only, with a hidden repository for review.
+    let in_repo = worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None);
+    let in_repo = match in_repo {
+        Err(_) if Path::new(&repo).is_dir() && !matches!(place, Place::Draft(_)) => {
+            let folder = PathBuf::from(&repo);
+            tauri::async_runtime::spawn_blocking(move || crate::workspace::shadow::ensure(&folder)).await.map_err(|e| e.to_string())??;
+            worktree::git(Path::new(&repo), &["rev-parse", "--show-toplevel"], None)
+        }
+        Err(_) if matches!(place, Place::Draft(_)) && Path::new(&repo).is_dir() && worktree::git(Path::new(&repo), &["rev-parse", "--git-dir"], None).is_err() => {
+            return Err(app_err!("task.draftNeedsGit", "Bản nháp cần thư mục có Git. Chọn Làm thẳng trong thư mục, hoặc khởi tạo Git."));
+        }
+        other => other,
+    };
+    let root = in_repo.map_err(|e| app_err!("task.notGitRepo", "Thư mục không phải kho Git. {detail}", detail = e))?;
     let repo = dunce::canonicalize(root.trim()).map_err(|e| repo_unreadable(e))?;
     let acp_command = if native { None } else {
         Some(agent.acp_command(env::which).ok_or_else(|| app_err!("task.adapterMissing", "Không tìm thấy adapter cho {agent} hoặc npx trong PATH.", agent = agent.display_name()))?)

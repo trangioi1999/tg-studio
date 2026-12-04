@@ -65,6 +65,7 @@ export const errorsWorkspace: Record<keyof typeof vi, string> = {
   'err.workspace.noRemote': 'The repo has no remote to push to.',
   'err.workspace.notAFile': '{path} is not a file.',
   'err.workspace.notGitRepo': 'The folder is not a Git repository with a working tree. {detail}',
+  'err.workspace.shadowFailed': 'Could not prepare the folder: {detail}',
   'err.workspace.notGithub': 'The project remote is not on GitHub.',
   'err.workspace.notOpened': 'This project has not been opened.',
   'err.workspace.notPendingAnymore': '{path} is no longer among the agent changes; reload.',

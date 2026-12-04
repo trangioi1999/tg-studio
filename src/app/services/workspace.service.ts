@@ -122,6 +122,9 @@ export class WorkspaceService {
     }
   }
 
+  /** A folder without Git: code tasks work in it directly (the core keeps a hidden repository for review), no drafts, no commit. */
+  readonly plainFolder = computed(() => this.project()?.git === 'none');
+
   applyProject(project: Project): void {
     this.apply(project);
   }

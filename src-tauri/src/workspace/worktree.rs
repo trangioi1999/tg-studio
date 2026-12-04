@@ -62,6 +62,8 @@ fn git_env(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>
 pub fn git_output(cwd: &Path, args: &[&str], stdin: Option<&[u8]>, index: Option<&Path>) -> Result<std::process::Output, AppError> {
     let mut command = crate::system::env::std_command("git");
     if let Some(index) = index { command.env("GIT_INDEX_FILE", index); }
+    // A folder without Git: the app's hidden repository for it (`shadow.rs`).
+    if let Some((git_dir, tree)) = super::shadow::find(cwd) { command.env("GIT_DIR", git_dir).env("GIT_WORK_TREE", tree); }
     let mut child = command
         .current_dir(cwd)
         .env("PATH", crate::system::env::login_path())

@@ -172,7 +172,7 @@ export class ChatState {
   readonly base = signal<string | null>(null);
   readonly branches = signal<string[]>([]);
   /** Several agents at once always use drafts; so do questions to agents without a read-only flag. */
-  readonly effectivePlace = computed<Place>(() => (this.team() === 'parallel' ? 'draft' : this.place()));
+  readonly effectivePlace = computed<Place>(() => (this.team() === 'parallel' ? 'draft' : this.workspace.plainFolder() ? 'direct' : this.place()));
   /** Questions go through ACP for agents whose CLI has no verified read-only flag. */
   readonly readViaAcp = computed(() => {
     const a = this.agents.agents().find((x) => x.id === this.agent());
@@ -211,7 +211,8 @@ export class ChatState {
     if (this.mode() === 'task' && this.run()?.task && this.run()?.status === 'running') return t('chat.blocked.running');
     if (!this.choices().length) return t('chat.blocked.noAgent');
     if (!this.workspace.folder()) return t('chat.blocked.noFolder');
-    if (this.mode() !== 'read' && !this.workspace.repo()) return t('chat.blocked.noRepo');
+    if (this.mode() === 'parallel' && this.workspace.plainFolder()) return t('chat.blocked.parallelNeedsGit');
+    if (this.mode() !== 'read' && !this.workspace.repo() && !this.workspace.plainFolder()) return t('chat.blocked.noRepo');
     if (this.mode() !== 'read' && this.workspace.project()?.git === 'no_commits') return t('chat.blocked.noCommit');
     if (this.readViaAcp() && this.workspace.project()?.git !== 'ready') return t('chat.blocked.readNeedsRepo', { agent: AGENT_META[this.agent() as AgentId].name });
     if (this.mode() === 'parallel' && this.picked().length < 2) return t('chat.blocked.pickTwo');
@@ -234,7 +235,8 @@ export class ChatState {
   readonly needsGit = computed(() => {
     const project = this.workspace.project();
     if (!project || this.mode() === 'read') return null;
-    return project.git === 'none' ? t('chat.gitInit') : project.git === 'no_commits' ? t('chat.gitFirstCommit') : null;
+    // A folder without Git works as it is (like the CLIs); only a repository without a commit needs one.
+    return project.git === 'no_commits' ? t('chat.gitFirstCommit') : null;
   });
 
   // Composer menus: who works (agent, model, team) and what it may do (permission).
@@ -783,7 +785,7 @@ export class ChatState {
 
   /** Why the plan cannot be carried out here (code tasks need a Git repo with a commit). */
   blockedForEdit(): string | null {
-    if (!this.workspace.repo()) return t('chat.blocked.editNoRepo');
+    if (!this.workspace.repo() && !this.workspace.plainFolder()) return t('chat.blocked.editNoRepo');
     if (this.workspace.project()?.git === 'no_commits') return t('chat.blocked.editNoCommit');
     return null;
   }

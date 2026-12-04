@@ -15,6 +15,10 @@ import { errorText } from '../../shared/utils/errors';
         @for (preset of presets; track preset) {
           <button type="button" class="bd-tile" [attr.aria-pressed]="bd.choice() === 'preset:' + preset" (click)="bd.choice.set(\`preset:\${preset}\`)"><span class="bd-pic bd-preset" [attr.data-preset]="preset"></span>{{ t(presetLabel(preset)) }}</button>
         }
+        <label class="bd-tile" [attr.aria-pressed]="!!bd.color()">
+          <span class="bd-pic bd-color" [style.background-color]="bd.lastColor()"><span class="bd-badge">{{ t('settings.backdropColor') }}</span></span>{{ t('settings.backdropColorPick') }}
+          <input type="color" class="sr-only" [value]="bd.lastColor()" [attr.aria-label]="t('settings.backdropColorPick')" (input)="color($any($event.target).value)" (click)="color(bd.lastColor())" />
+        </label>
         @for (file of bd.files(); track file.id) {
           <span class="bd-own">
             <button type="button" class="bd-tile" [attr.aria-pressed]="bd.choice() === 'file:' + file.id" (click)="bd.choice.set(\`file:\${file.id}\`)">
@@ -45,6 +49,14 @@ export class BackdropSettings {
 
   protected presetLabel(preset: string): I18nKey {
     return `settings.backdropPreset.${preset}` as I18nKey;
+  }
+
+  /** A plain colour as the background; the value comes from the colour picker (`#rrggbb`). */
+  protected color(value: string): void {
+    const hex = value.toLowerCase();
+    if (!/^#[0-9a-f]{6}$/.test(hex)) return;
+    this.bd.lastColor.set(hex);
+    this.bd.choice.set(`color:${hex}`);
   }
 
   protected async pick(event: Event): Promise<void> {

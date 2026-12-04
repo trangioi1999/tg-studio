@@ -9,11 +9,11 @@ import { ThemeService } from './theme.service';
 import { UiService } from './ui.service';
 
 /** Built-in backgrounds: CSS gradients in `styles.scss` (`.bd-preset[data-preset]`), no files. */
-export const BACKDROP_PRESETS = ['dune', 'mist', 'dusk'] as const;
+export const BACKDROP_PRESETS = ['dune', 'mist', 'dusk', 'sage', 'ocean', 'rose', 'sunset', 'slate', 'night'] as const;
 export type BackdropPreset = (typeof BACKDROP_PRESETS)[number];
 export type BackdropScope = 'app' | 'home';
-/** `none`, `preset:<id>` or `file:<id of a saved image>`. */
-export type BackdropChoice = 'none' | `preset:${BackdropPreset}` | `file:${string}`;
+/** `none`, `preset:<id>`, `color:#rrggbb` (one the user picked) or `file:<id of a saved image>`. */
+export type BackdropChoice = 'none' | `preset:${BackdropPreset}` | `color:${string}` | `file:${string}`;
 
 export const MAX_BACKGROUND_BYTES = 20 * 1024 * 1024;
 export const BACKDROP_LIMITS = { blur: 24, dim: 80, clear: 90 } as const;
@@ -29,7 +29,7 @@ function clamp(n: unknown, max: number, fallback: number): number {
 function load(): Prefs {
   try {
     const raw = JSON.parse(localStorage.getItem(KEY) ?? '{}') as Partial<Prefs>;
-    const choice = typeof raw.choice === 'string' && /^(none|preset:[a-z]+|file:[0-9a-f]{32}\.(png|jpg|gif|webp))$/.test(raw.choice) ? raw.choice : DEFAULTS.choice;
+    const choice = typeof raw.choice === 'string' && /^(none|preset:[a-z]+|color:#[0-9a-f]{6}|file:[0-9a-f]{32}\.(png|jpg|gif|webp))$/.test(raw.choice) ? raw.choice : DEFAULTS.choice;
     return {
       choice: choice.startsWith('preset:') && !BACKDROP_PRESETS.includes(choice.slice(7) as BackdropPreset) ? 'none' : choice,
       blur: clamp(raw.blur, BACKDROP_LIMITS.blur, DEFAULTS.blur),
@@ -72,6 +72,13 @@ export class BackdropService {
     const c = this.choice();
     return c.startsWith('preset:') ? (c.slice(7) as BackdropPreset) : null;
   });
+  /** A plain colour the user picked, as `#rrggbb`. */
+  readonly color = computed(() => {
+    const c = this.choice();
+    return c.startsWith('color:') ? c.slice(6) : null;
+  });
+  /** The last picked colour, kept while another background is chosen. */
+  readonly lastColor = signal(this.start.choice.startsWith('color:') ? this.start.choice.slice(6) : '#8fa6b8');
   readonly file = computed(() => {
     const c = this.choice();
     return c.startsWith('file:') ? this.files().find(f => f.id === c.slice(5)) ?? null : null;
@@ -79,7 +86,7 @@ export class BackdropService {
   readonly url = computed(() => { const f = this.file(); return f ? this.urls()[f.id] ?? null : null; });
   /** Only the welcome screen of a new conversation, or everywhere. */
   readonly visible = computed(() => {
-    if (!this.preset() && !this.url()) return false;
+    if (!this.preset() && !this.color() && !this.url()) return false;
     return this.scope() === 'app' || (this.ui.screen() === 'chat' && !this.runs.selected());
   });
   /** A moving image is frozen on its current frame. */

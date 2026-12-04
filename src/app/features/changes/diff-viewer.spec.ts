@@ -153,6 +153,22 @@ describe('DiffViewer (changes as git sees them)', () => {
     expect(backend.calls[1]).toEqual(['commit', ['src/a.ts', 'src/new.ts'], 'feat(export): add CSV export']);
   });
 
+  it('reloads by itself when the agent writes a file or the window comes back', async () => {
+    const { backend, el, settle } = await setup();
+    expect(el.querySelectorAll('.chg-name').length).toBe(3);
+    backend.files = [...backend.files, file('src/later.ts', 'A', 1, 0)];
+    // The workbench reads the run's diff again as edits land.
+    TestBed.inject(WorkspaceService).diffs.update((d) => ({ ...d, r1: backend.files }));
+    await new Promise((r) => setTimeout(r, 200));
+    await settle();
+    expect([...el.querySelectorAll('.chg-name')].map((n) => n.textContent)).toContain('later.ts');
+    backend.files = backend.files.slice(0, 1);
+    window.dispatchEvent(new Event('focus'));
+    await new Promise((r) => setTimeout(r, 200));
+    await settle();
+    expect([...el.querySelectorAll('.chg-name')].map((n) => n.textContent)).toEqual(['a.ts', 'notes.md']);
+  });
+
   it('reverts one file, or all after a confirmation', async () => {
     const { backend, el, button, settle } = await setup();
     (el.querySelector('[aria-label="Hoàn tác src/a.ts"]') as HTMLButtonElement).click();

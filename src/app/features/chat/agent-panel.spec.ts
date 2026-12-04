@@ -199,12 +199,15 @@ describe('AgentPanel composer', () => {
     expect(backend.lastStart?.place).toBe('direct');
   });
 
-  it('makes a plain folder ready for code tasks after showing the plan', async () => {
+  it('works in a plain folder as it is, and still sets up Git on request', async () => {
     const { panel } = await setup();
     const workspace = TestBed.inject(WorkspaceService);
     await workspace.setFolder('/x/nogit');
-    expect(panel.needsGit()).toBe('Khởi tạo Git…');
-    expect(panel.blocked()).toContain('Khởi tạo Git');
+    // Like the CLIs, a folder without Git works as it is: directly, no prompt to initialise.
+    expect(panel.needsGit()).toBeNull();
+    expect(panel.blocked()).toBeNull();
+    expect((panel as unknown as { effectivePlace(): string }).effectivePlace()).toBe('direct');
+    // Git can still be set up on purpose.
     await panel.planGit();
     expect(panel.gitPlan()?.ignore).toContain('.env');
     expect(workspace.project()?.git).toBe('none');

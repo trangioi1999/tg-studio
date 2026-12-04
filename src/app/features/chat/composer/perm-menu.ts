@@ -27,11 +27,11 @@ import { t } from '../../../i18n/translate';
           </button>
           <button role="option" class="opt tall" [class.on]="chat.perm() === 'ask'" [attr.aria-selected]="chat.perm() === 'ask'" (click)="chat.setPerm('ask')">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7z"/></svg>
-            <span class="grow"><strong>{{ t('chat.perm.ask') }}@if (!chat.workspace.repo()) { <span class="dim">{{ t('chat.perm.needsRepo') }}</span> }</strong><span class="opt-desc">{{ t('chat.perm.askDesc') }}</span></span>
+            <span class="grow"><strong>{{ t('chat.perm.ask') }}@if (!chat.workspace.repo() && !chat.workspace.plainFolder()) { <span class="dim">{{ t('chat.perm.needsRepo') }}</span> }</strong><span class="opt-desc">{{ t('chat.perm.askDesc') }}</span></span>
           </button>
           <button role="option" class="opt tall" [class.on]="chat.perm() === 'auto'" [attr.aria-selected]="chat.perm() === 'auto'" (click)="chat.setPerm('auto')">
             <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>
-            <span class="grow"><strong>{{ t('chat.perm.auto') }}@if (!chat.workspace.repo()) { <span class="dim">{{ t('chat.perm.needsRepo') }}</span> }</strong><span class="opt-desc">{{ t('chat.perm.autoDesc') }}</span></span>
+            <span class="grow"><strong>{{ t('chat.perm.auto') }}@if (!chat.workspace.repo() && !chat.workspace.plainFolder()) { <span class="dim">{{ t('chat.perm.needsRepo') }}</span> }</strong><span class="opt-desc">{{ t('chat.perm.autoDesc') }}</span></span>
           </button>
         </div>
       }

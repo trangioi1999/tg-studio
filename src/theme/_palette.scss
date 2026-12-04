@@ -23,9 +23,9 @@ $light: (
   // ink
   text-strong: #1a1815,
   text: #24211d,
-  text-2: #5e584f,
-  muted: #736c62,
-  faint: #6f685e,
+  text-2: #48433c,
+  muted: #625b52,
+  faint: #6a6359,
   // status (the only loud colours)
   run: #2f6fd0,
   wait: #b06a00,
@@ -89,9 +89,9 @@ $dark: (
   line-hover: #46413a,
   text-strong: #f7f3ec,
   text: #ece7df,
-  text-2: #d9d2c6,
-  muted: #a59e93,
-  faint: #8c857a,
+  text-2: #e3ddd2,
+  muted: #b5aea3,
+  faint: #9e978c,
   run: #7fb0f5,
   wait: #f0b453,
   done: #8fd19e,
@@ -148,4 +148,17 @@ $terminal-dark: (
   t-ink: #e9e3d9,
   t-dim: #9a9286,
   t-mut: #6f685e,
+);
+
+// Built-in backdrops (Cài đặt › Chung): gradients, the same in both themes.
+$backdrops: (
+  bd-dune: linear-gradient(135deg, #f3e3c3, #e6c9a0 55%, #c99a6b),
+  bd-mist: linear-gradient(135deg, #e6ecef, #cfd9de),
+  bd-dusk: linear-gradient(135deg, #3a3550, #8a5d6b 60%, #e0a370),
+  bd-sage: linear-gradient(135deg, #e3eadb, #b9c9a8 60%, #8ea27c),
+  bd-ocean: linear-gradient(135deg, #cfe6ee, #7fb2c8 55%, #3f6f8f),
+  bd-rose: linear-gradient(135deg, #f6e1e1, #e6b8bf 55%, #c98a99),
+  bd-sunset: linear-gradient(160deg, #ffd8a8, #f4a582 45%, #b5607a 80%, #5b3d6b),
+  bd-slate: linear-gradient(135deg, #d9dde2, #9aa5b1 60%, #5f6b78),
+  bd-night: radial-gradient(120% 90% at 20% 10%, #33406a, #1b2036 55%, #0f1222),
 );

@@ -24,6 +24,7 @@ export const code = {
   'code.chg.committed': 'Đã commit {hash}',
   'code.chg.applied': 'Đã đưa {n} tệp vào thư mục của bạn.',
   'code.chg.message': 'Nội dung commit',
+  'code.chg.noGit': 'Thư mục không có Git: xem và hoàn tác được thay đổi của agent; muốn commit thì khởi tạo Git cho thư mục.',
   'code.chg.generate': 'Viết bằng agent',
   'code.chg.generating': 'Đang viết…',
   'code.chg.generateHint': '{agent} đọc diff của các tệp đã chọn rồi viết nội dung commit (chỉ đọc, không commit)',

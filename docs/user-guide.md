@@ -20,6 +20,8 @@ Màn chào mừng có nút **Mở thư mục dự án…** và, ngay dưới, c�
 
 **Ngôn ngữ:** **Cài đặt → Chung** có Tiếng Việt, English hoặc Theo hệ thống. Đổi là có hiệu lực ngay, kể cả cuộc trò chuyện đang chạy; không cần mở lại app. Tin nhắn của agent và chữ app gửi cho agent không đổi theo lựa chọn này.
 
+Cài đặt › **Chung**: ngôn ngữ, giao diện sáng/tối, **màu nhấn**, **chuyển động** (Đầy đủ / Nhẹ / **Tắt** để bỏ mọi hiệu ứng), cỡ chữ và **ảnh nền**: 9 nền có sẵn, **màu tự chọn** (bấm ô Màu tự chọn để mở bảng màu) hoặc ảnh của bạn, kèm thanh độ đặc của khung.
+
 ## 3. Màn chính
 
 | Vùng | Nội dung |
@@ -80,7 +82,7 @@ Xoá một cuộc trò chuyện: rê chuột lên nó ở cột trái, bấm bi�
 
 Trong chat, các bước agent làm (đọc tệp, chạy lệnh…) hiện thành từng dòng kiểu CLI (tên công cụ, đối số, kết quả, thay đổi ngắn); luôn thấy 3 bước gần nhất, các bước trước đó gập lại thành "N bước trước". Câu trả lời hiển thị đúng định dạng (đậm, danh sách, code). Cột trái có logo agent và trạng thái: chấm xanh dương là **Đang chạy**, chấm vàng kèm chữ **Chờ duyệt**, nhãn **Xong** (xanh lá), **Lỗi** (đỏ). Vòng quay chỉ có ở đầu câu trả lời đang chạy.
 
-Sửa code cần thư mục là repo Git có ít nhất một commit; nếu chưa có, app có nút **Khởi tạo Git** hoặc **Tạo commit đầu tiên**, xem trước rồi mới làm. Tệp chưa commit không có trong bản nháp, app sẽ cảnh báo trước.
+Thư mục không cần Git, giống Claude Code CLI: agent làm thẳng trong thư mục, tab **Thay đổi** vẫn xem và hoàn tác được từng tệp (app giữ một bản theo dõi ẩn trong dữ liệu của app, không tạo `.git` trong thư mục của bạn). Thư mục không có Git thì không có bản nháp, không giao cho nhiều agent cùng lúc và không commit/push; muốn những thứ đó thì chạy `git init` cho thư mục. Repo Git chưa có commit nào thì app có nút **Tạo commit đầu tiên**. Tệp chưa commit không có trong bản nháp, app sẽ cảnh báo trước.
 
 ## 5. Duyệt lệnh
 

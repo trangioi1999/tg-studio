@@ -63,6 +63,7 @@ export const errorsWorkspace = {
   'err.workspace.noRemote': 'Repo chưa có remote để push.',
   'err.workspace.notAFile': '{path} không phải là tệp.',
   'err.workspace.notGitRepo': 'Thư mục không phải kho Git có working tree. {detail}',
+  'err.workspace.shadowFailed': 'Không chuẩn bị được thư mục: {detail}',
   'err.workspace.notGithub': 'Remote của dự án không phải GitHub.',
   'err.workspace.notOpened': 'Dự án này chưa được mở.',
   'err.workspace.notPendingAnymore': '{path} không còn trong thay đổi của agent; hãy tải lại.',

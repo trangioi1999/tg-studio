@@ -8,7 +8,7 @@ import { t } from '../../../i18n/translate';
   imports: [],
   host: { class: 'pop-anchor' },
   template: `
-      <button class="cx-chip" [class.open]="chat.menu() === 'place'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'place'" [disabled]="chat.team() === 'parallel'" [attr.aria-label]="tip()" [attr.data-tip]="chat.team() === 'parallel' ? tip() : null" (click)="chat.toggleMenu('place')">
+      <button class="cx-chip" [class.open]="chat.menu() === 'place'" aria-haspopup="true" [attr.aria-expanded]="chat.menu() === 'place'" [disabled]="chat.team() === 'parallel' || chat.workspace.plainFolder()" [attr.aria-label]="tip()" [attr.data-tip]="chat.team() === 'parallel' || chat.workspace.plainFolder() ? tip() : null" (click)="chat.toggleMenu('place')">
         @if (chat.effectivePlace() === 'direct') { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg> }
         @else { <svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3v12M18 9a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM6 21a3 3 0 1 0 0-6 3 3 0 0 0 0 6zM18 9a9 9 0 0 1-9 9"/></svg> }
         <span class="ellipsis">{{ label() }}</span>
@@ -44,6 +44,7 @@ export class PlaceMenu {
   protected readonly tip = computed(() => {
     const chat = this.chat;
     if (chat.team() === 'parallel') return t('chat.place.tipParallel');
+    if (chat.workspace.plainFolder()) return t('chat.place.tipNoGit');
     if (chat.effectivePlace() === 'direct') return t('chat.place.direct');
     return t('chat.place.tipDraft', { branch: chat.base() ?? chat.workspace.repo()?.branch ?? 'HEAD' });
   });

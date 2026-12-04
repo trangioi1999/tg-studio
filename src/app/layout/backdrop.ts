@@ -14,6 +14,8 @@ import { BackdropService } from '../services/app/backdrop.service';
       <div class="bd" aria-hidden="true">
         @if (bd.preset(); as preset) {
           <div class="bd-layer bd-preset" [attr.data-preset]="preset"></div>
+        } @else if (bd.color(); as color) {
+          <div class="bd-layer" [style.background-color]="color"></div>
         } @else if (bd.url(); as url) {
           <img class="bd-layer bd-img" [src]="url" alt="" [style.filter]="filter()" [hidden]="still()" (load)="loaded.set(url)" />
           <canvas #frame class="bd-layer bd-img" [style.filter]="filter()" [hidden]="!still()"></canvas>

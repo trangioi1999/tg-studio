@@ -1,6 +1,6 @@
 import { EmptyState } from '../../shared/ui/empty-state';
 import { UiService } from '../../services/app/ui.service';
-import { Component, computed, effect, inject, input, signal, untracked } from '@angular/core';
+import { Component, HostListener, computed, effect, inject, input, signal, untracked } from '@angular/core';
 import { AgentId, FileDiff, OwnChange, SyncStatus } from '../../core/protocol';
 import { AgentBackend } from '../../core/backend';
 import { ConfirmItem, ConfirmService } from '../../services/app/confirm.service';
@@ -56,7 +56,9 @@ import { t } from '../../i18n/translate';
       @if (committed()) { <p class="ok-text" role="status">{{ t('code.chg.committed', { hash: committed()! }) }}</p> }
       @if (applied().length) { <p class="ok-text" role="status">{{ t('code.chg.applied', { n: applied().length }) }}</p> }
 
-      @if (commitPaths().length || (direct() === true && (files().length || own().length))) {
+      @if (workspace.plainFolder() && files().length) {
+        <p class="dim chg-note">{{ t('code.chg.noGit') }}</p>
+      } @else if (commitPaths().length || (direct() === true && (files().length || own().length))) {
         <section class="commit-box" aria-label="Commit">
           <div class="rv-msg-head">
             <label class="st-lbl" for="rv-msg">{{ t('code.chg.message') }}</label>
@@ -259,6 +261,27 @@ export class DiffViewer {
         void this.load();
       });
     });
+    // The agent wrote a file (the workbench reloads its diff as edits land), or the tab came
+    // into view: read again, so the list never waits for a manual reload.
+    effect(() => {
+      this.workspace.diffs()[this.runId()];
+      untracked(() => { if (this.loaded()) this.soon(); });
+    });
+    effect(() => {
+      const visible = this.ui.panelTab() === 'changes' && this.ui.sideOpen();
+      untracked(() => { if (visible && this.loaded()) this.soon(); });
+    });
+  }
+  private reloadTimer: ReturnType<typeof setTimeout> | null = null;
+  /** One reload for a burst of signals (several edits, focus right after an edit). */
+  private soon(): void {
+    if (this.reloadTimer) clearTimeout(this.reloadTimer);
+    this.reloadTimer = setTimeout(() => { this.reloadTimer = null; if (!this.busy()) void this.load(); }, 150);
+  }
+  /** Back from another app (an editor, a terminal): files may have changed there. */
+  @HostListener('window:focus')
+  protected onFocus(): void {
+    if (this.loaded()) this.soon();
   }
   private loadedFor: string | null = null;
 
