@@ -144,6 +144,10 @@ export const code = {
   'code.ed.copyPathTitle': 'Chép đường dẫn tương đối',
   'code.ed.copyPath': 'Chép đường dẫn',
   'code.ed.readOnlySource': 'Chỉ đọc · giao cho agent để sửa',
+  'code.img.size': '{w} × {h} px',
+  'code.img.fit': 'Vừa khung',
+  'code.img.actual': 'Cỡ thật',
+  'code.img.loading': 'Đang mở ảnh…',
 
   // Explorer
   'code.files.title': 'Tệp',

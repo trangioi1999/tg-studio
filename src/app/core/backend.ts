@@ -24,6 +24,8 @@ export abstract class AgentBackend {
   abstract listProjectFiles(root: string): Promise<string[]>;
   /** Reads a file of an opened project. There is no way to write through here. */
   abstract readProjectFile(root: string, path: string): Promise<string>;
+  /** An image of an opened project as a data URL. */
+  abstract readProjectImage(root: string, path: string): Promise<string>;
   abstract gitPlan(root: string): Promise<GitPlan>;
   /** Makes the folder a repository with a first commit, never including secrets. */
   abstract gitPrepare(root: string, name: string | null, email: string | null): Promise<Project>;
@@ -88,6 +90,8 @@ export abstract class AgentBackend {
   /** Paths relative to the task's worktree, sorted. */
   abstract listFiles(runId: string): Promise<string[]>;
   abstract readFile(runId: string, path: string): Promise<string>;
+  /** An image of a run's draft as a data URL. */
+  abstract readImage(runId: string, path: string): Promise<string>;
   /** Overwrites an existing worktree file; refused while the agent runs. */
   abstract writeFile(runId: string, path: string, content: string): Promise<void>;
   abstract stop(runId: string): Promise<void>;
@@ -223,6 +227,9 @@ export class TauriBackend extends AgentBackend {
   readProjectFile(root: string, path: string) {
     return invoke<string>('read_project_file', { root, path });
   }
+  readProjectImage(root: string, path: string) {
+    return invoke<string>('read_project_image', { root, path });
+  }
   gitPlan(root: string) {
     return invoke<GitPlan>('git_plan', { root });
   }
@@ -332,6 +339,9 @@ export class TauriBackend extends AgentBackend {
   }
   readFile(runId: string, path: string) {
     return invoke<string>('read_worktree_file', { runId, path });
+  }
+  readImage(runId: string, path: string) {
+    return invoke<string>('read_worktree_image', { runId, path });
   }
   writeFile(runId: string, path: string, content: string) {
     return invoke<void>('write_worktree_file', { runId, path, content });

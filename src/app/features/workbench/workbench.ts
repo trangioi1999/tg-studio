@@ -8,6 +8,8 @@ import { copyText } from '../../shared/utils/clipboard';
 import { KEYS } from '../../shared/utils/keys';
 import { FileIcon } from '../../shared/ui/file-icon';
 import { SourceViewer } from '../editor/source-viewer';
+import { ImageViewer } from '../editor/image-viewer';
+import { isImagePath } from '../../shared/utils/images';
 import { UiService } from '../../services/app/ui.service';
 import { t } from '../../i18n/translate';
 
@@ -17,7 +19,7 @@ const REFRESH_BATCH_MS = 1500;
 /** The Tệp tab of the side panel: files and editors in tabs. Reviews live in the Thay đổi tab. */
 @Component({
   selector: 'tg-workbench',
-  imports: [CodeEditor, FileIcon, SourceViewer],
+  imports: [CodeEditor, FileIcon, ImageViewer, SourceViewer],
   template: `
     <div class="tabs" role="tablist" [attr.aria-label]="t('code.wb.openTabs')">
       @if (code()) {
@@ -51,10 +53,16 @@ const REFRESH_BATCH_MS = 1500;
       @if (activeView(); as v) {
         @switch (v.tab.kind) {
           @case ('source') {
-            <tg-source-viewer [root]="$any(v.tab).root" [path]="$any(v.tab).path" />
+            @if (isImage($any(v.tab).path)) {
+              <tg-image-viewer [root]="$any(v.tab).root" [path]="$any(v.tab).path" />
+            } @else {
+              <tg-source-viewer [root]="$any(v.tab).root" [path]="$any(v.tab).path" />
+            }
           }
           @case ('file') {
-            @if (v.run) {
+            @if (v.run && isImage($any(v.tab).path)) {
+              <tg-image-viewer [runId]="v.run.id" [path]="$any(v.tab).path" />
+            } @else if (v.run) {
               <tg-code-editor [runId]="v.run.id" [agent]="v.run.agent" [running]="v.run.status === 'running'" [path]="$any(v.tab).path" />
             }
           }
@@ -69,6 +77,7 @@ const REFRESH_BATCH_MS = 1500;
   `,
 })
 export class Workbench {
+  protected readonly isImage = isImagePath;
   protected readonly t = t;
   protected readonly workspace = inject(WorkspaceService);
   private readonly runs = inject(RunsService);

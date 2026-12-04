@@ -261,6 +261,14 @@ pub async fn read_project_file(opened: State<'_, OpenedProjects>, root: String, 
         .map_err(|e| app_err!("workspace.readFileFailed", "Không đọc được tệp dự án: {detail}", detail = e))?
 }
 
+/// An image of an opened project as a data URL, for the Code view.
+#[tauri::command]
+pub async fn read_project_image(opened: State<'_, OpenedProjects>, root: String, path: String) -> Result<String, AppError> {
+    let root = opened.root(&root)?;
+    tauri::async_runtime::spawn_blocking(move || crate::workspace::files::read_image_root(&root, &path)).await
+        .map_err(|e| app_err!("workspace.readFileFailed", "Không đọc được tệp dự án: {detail}", detail = e))?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

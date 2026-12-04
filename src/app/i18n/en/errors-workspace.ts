@@ -5,6 +5,8 @@ export const errorsWorkspace: Record<keyof typeof vi, string> = {
   'err.workspace.acceptedSaveFailed': 'Could not save the accepted changes: {detail}',
   'err.workspace.aheadUnreadable': 'Could not read how many commits differ from the remote.',
   'err.workspace.applyConflict': 'This version does not apply to the repo (you may have edited the same lines or kept another version): {detail}',
+  'err.workspace.notAnImage': '{path} is not an image.',
+  'err.workspace.imageTooLarge': '{path} is larger than 20 MB and cannot be shown.',
   'err.workspace.binaryFile': '{path} is a binary file and cannot be opened in the editor.',
   'err.workspace.binaryHunk': 'Hunks of a binary file cannot be reviewed one by one.',
   'err.workspace.browserFailed': 'Could not open the browser: {detail}',

@@ -145,6 +145,10 @@ export const code: Record<keyof typeof vi, string> = {
   'code.ed.copyPathTitle': 'Copy relative path',
   'code.ed.copyPath': 'Copy path',
   'code.ed.readOnlySource': 'Read-only · ask an agent to edit',
+  'code.img.size': '{w} × {h} px',
+  'code.img.fit': 'Fit',
+  'code.img.actual': 'Actual size',
+  'code.img.loading': 'Opening image…',
 
   // Explorer
   'code.files.title': 'Files',

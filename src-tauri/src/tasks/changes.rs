@@ -154,6 +154,11 @@ pub fn list_worktree_files(store: State<'_, Store>, run_id: String) -> Result<Ve
     files::list_files(&wt).map_err(AppError::from)
 }
 #[tauri::command(async)]
+pub fn read_worktree_image(store: State<'_, Store>, run_id: String, path: String) -> Result<String, AppError> {
+    let (_, wt) = stored_worktree(&store, &run_id)?;
+    files::read_image_root(&wt.path, &path)
+}
+#[tauri::command(async)]
 pub fn read_worktree_file(store: State<'_, Store>, run_id: String, path: String) -> Result<String, AppError> {
     let (_, wt) = stored_worktree(&store, &run_id)?;
     files::read_file(&wt, &path).map_err(AppError::from)

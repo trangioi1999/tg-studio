@@ -133,7 +133,11 @@ export class MockBackend extends AgentBackend {
   }
 
   async listProjectFiles(_root: string): Promise<string[]> {
-    return ['README.md', 'package.json', 'src/app/app.ts'];
+    return ['README.md', 'package.json', 'public/logo.png', 'src/app/app.ts'];
+  }
+
+  async readProjectImage(_root: string, path: string): Promise<string> {
+    return mockImage(path);
   }
 
   async readProjectFile(_root: string, path: string): Promise<string> {
@@ -513,6 +517,10 @@ export class MockBackend extends AgentBackend {
 
   async listFiles(runId: string): Promise<string[]> {
     return [...this.task(runId).contents.keys()].sort();
+  }
+
+  async readImage(_runId: string, path: string): Promise<string> {
+    return mockImage(path);
   }
 
   async readFile(runId: string, path: string): Promise<string> {
@@ -1234,4 +1242,10 @@ function mockToolCall(prompt: string, root: string): JsonValue {
       oldText: "  protected readonly title = 'tg-studio';", newText: "  protected readonly title = signal('TG Studio');\n  protected readonly subtitle = 'Agents, side by side';" }] };
   }
   return { title: 'npm test', kind: 'execute', rawInput: { command: 'npm test' } };
+}
+
+/** A small picture for any image path in mock mode. */
+function mockImage(path: string): string {
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="320" height="200"><rect width="320" height="200" rx="14" fill="#D97757"/><text x="160" y="108" font-size="16" text-anchor="middle" fill="#fff">${path.replace(/[<&>"]/g, '')}</text></svg>`;
+  return `data:image/svg+xml;base64,${btoa(unescape(encodeURIComponent(svg)))}`;
 }

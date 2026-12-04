@@ -7,6 +7,37 @@ use crate::{acp::handlers::Sandbox, workspace::worktree::{self, Worktree}, AppEr
 
 pub const MAX_FILES: usize = 5000;
 pub const MAX_BYTES: u64 = 2 * 1024 * 1024;
+/// Images open as pictures in the Code view, up to this size.
+pub const MAX_IMAGE_BYTES: u64 = 20 * 1024 * 1024;
+
+/// The MIME type of a file the Code view shows as a picture, by extension. SVG goes into an
+/// `<img>`, where its scripts never run.
+pub fn image_mime(path: &str) -> Option<&'static str> {
+    let ext = Path::new(path).extension()?.to_str()?.to_ascii_lowercase();
+    Some(match ext.as_str() {
+        "png" => "image/png",
+        "jpg" | "jpeg" => "image/jpeg",
+        "gif" => "image/gif",
+        "webp" => "image/webp",
+        "avif" => "image/avif",
+        "bmp" => "image/bmp",
+        "ico" => "image/x-icon",
+        "svg" => "image/svg+xml",
+        _ => return None,
+    })
+}
+
+/// An image under `root` as a data URL (the CSP allows `data:` images).
+pub fn read_image_root(root: &Path, path: &str) -> Result<String, AppError> {
+    use base64::Engine;
+    let mime = image_mime(path).ok_or_else(|| app_err!("workspace.notAnImage", "{path} không phải ảnh.", path = path))?;
+    let file = resolve(root, path)?;
+    let meta = fs::metadata(&file).map_err(|e| app_err!("workspace.fileOpenFailed", "Không mở được {path}: {detail}", path = path, detail = e))?;
+    if !meta.is_file() { return Err(app_err!("workspace.notAFile", "{path} không phải là tệp.", path = path)); }
+    if meta.len() > MAX_IMAGE_BYTES { return Err(app_err!("workspace.imageTooLarge", "{path} lớn hơn 20 MB, không xem được.", path = path)); }
+    let bytes = fs::read(&file).map_err(|e| app_err!("workspace.fileReadFailed", "Không đọc được {path}: {detail}", path = path, detail = e))?;
+    Ok(format!("data:{mime};base64,{}", base64::engine::general_purpose::STANDARD.encode(bytes)))
+}
 
 /// Tracked and untracked (not ignored) files that exist on disk, sorted.
 pub fn list_files(wt: &Worktree) -> Result<Vec<String>, AppError> {
@@ -115,6 +146,19 @@ mod tests {
     }
     impl Drop for Folder {
         fn drop(&mut self) { let _ = fs::remove_dir_all(&self.0); }
+    }
+
+    #[test]
+    fn images_read_as_data_urls_inside_the_root_only() {
+        let folder = Folder::new();
+        folder.write("assets/Logo.PNG", b"\x89PNG\0fake");
+        folder.write("icon.svg", b"<svg/>");
+        folder.write("notes.txt", b"hi");
+        assert_eq!(read_image_root(&folder.0, "assets/Logo.PNG").unwrap(), "data:image/png;base64,iVBORwBmYWtl");
+        assert!(read_image_root(&folder.0, "icon.svg").unwrap().starts_with("data:image/svg+xml;base64,"));
+        assert_eq!(read_image_root(&folder.0, "notes.txt").unwrap_err().code, "workspace.notAnImage");
+        assert!(read_image_root(&folder.0, "../outside.png").is_err());
+        assert!(read_image_root(&folder.0, "missing.png").is_err());
     }
 
     #[test]

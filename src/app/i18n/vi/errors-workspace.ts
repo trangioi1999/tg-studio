@@ -3,6 +3,8 @@ export const errorsWorkspace = {
   'err.workspace.acceptedSaveFailed': 'Không lưu được phần thay đổi đã nhận: {detail}',
   'err.workspace.aheadUnreadable': 'Không đọc được số commit lệch với remote.',
   'err.workspace.applyConflict': 'Bản này không áp được vào repo (có thể bạn đã sửa cùng chỗ hoặc đã nhận bản khác): {detail}',
+  'err.workspace.notAnImage': '{path} không phải ảnh.',
+  'err.workspace.imageTooLarge': '{path} lớn hơn 20 MB, không xem được.',
   'err.workspace.binaryFile': '{path} là tệp nhị phân, không mở trong editor.',
   'err.workspace.binaryHunk': 'Không thể duyệt từng hunk của tệp nhị phân.',
   'err.workspace.browserFailed': 'Không mở được trình duyệt: {detail}',
