@@ -76,6 +76,8 @@ use crate::acp::conn::{AgentConn, BoxFuture};
 use crate::tasks::session::Approval;
 
 const SETUP_TIMEOUT: Duration = Duration::from_secs(30);
+/// A subagent's running token totals (`count_subagent`), read by `TaskSession::subagent_event`.
+pub const SUB_USAGE: &str = "_tg/usage";
 const STOPPED: &str = "Claude đã dừng trước khi hoàn tất yêu cầu.";
 /// What the model reads when a tool call is refused, whoever refused it.
 const REFUSED: &str = "Người dùng đã từ chối.";
@@ -155,6 +157,9 @@ pub struct ClaudeConn {
     context_asked: Mutex<Option<std::time::Instant>>,
     /// The id passed as `--session-id`, taken as the session's once `initialize` succeeds.
     preset: Mutex<Option<String>>,
+    /// Tokens of each subagent (`task_id`), by message id: a message's `assistant` lines
+    /// repeat its usage once per content block, so the last one per id counts.
+    sub_usage: Mutex<HashMap<String, HashMap<String, [u64; 3]>>>,
     handler: Arc<dyn ClientHandler>,
 }
 
@@ -201,6 +206,7 @@ impl ClaudeConn {
             progress: Mutex::default(),
             context_asked: Mutex::new(None),
             preset: Mutex::default(),
+            sub_usage: Mutex::default(),
             handler,
         });
         let reading = conn.clone();
@@ -371,6 +377,7 @@ impl ClaudeConn {
                 }
                 // A subagent has no streamed text: its whole message arrives here.
                 Owner::Sub(id) => {
+                    self.count_subagent(&id, &message["message"]);
                     for block in blocks(&message["message"], "text") {
                         if let Some(text) = block["text"].as_str().filter(|t| !t.is_empty()) {
                             self.update_in(Some(&id), json!({ "sessionUpdate": "agent_message_chunk", "content": { "type": "text", "text": text } }));
@@ -395,6 +402,23 @@ impl ClaudeConn {
             Some("result") => self.result(&message),
             _ => {}
         }
+    }
+
+    /// A subagent's tokens so far as `_tg/usage` on its session: the result's `usage` holds the
+    /// main agent's only, so without this a subagent's calls never reach the ledger.
+    fn count_subagent(&self, id: &str, answer: &Value) {
+        let (Some(message), true) = (answer["id"].as_str(), answer["usage"].is_object()) else { return };
+        let u = &answer["usage"];
+        let n = |k: &str| u[k].as_u64().unwrap_or(0);
+        let counts = [n("input_tokens") + n("cache_creation_input_tokens"), n("cache_read_input_tokens"), n("output_tokens")];
+        let total = {
+            let mut all = self.sub_usage.lock().unwrap();
+            let messages = all.entry(id.to_string()).or_default();
+            if messages.get(message) == Some(&counts) { return; }
+            messages.insert(message.to_string(), counts);
+            messages.values().fold([0u64; 3], |a, c| [a[0] + c[0], a[1] + c[1], a[2] + c[2]])
+        };
+        self.update_in(Some(id), json!({ "sessionUpdate": SUB_USAGE, "inputTokens": total[0], "cachedReadTokens": total[1], "outputTokens": total[2] }));
     }
 
     /// Whose line this is: a subagent's (by `agent_id`, else the tool call that spawned it) or the main agent's.

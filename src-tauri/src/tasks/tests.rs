@@ -502,6 +502,32 @@ async fn claude_subagent_becomes_child_run() {
     conn.close();
 }
 
+/// A subagent's tokens reach its own run (the result's `usage` holds the main agent's only):
+/// each message counts once, though its usage repeats on every content block's line. Its
+/// cost is $0 there, as the parent's `total_cost_usd` already covers it.
+#[tokio::test]
+async fn claude_subagent_tokens_go_to_its_run() {
+    use crate::acp::fake_claude::{ClaudeStep, SESSION_ID};
+    let sink = Arc::new(ChildSink::default());
+    let sub = json!({"parent_tool_use_id":null,"agent_id":"t1"});
+    let usage = |input: u64, read: u64, out: u64| json!({"input_tokens":input,"cache_creation_input_tokens":2,"cache_read_input_tokens":read,"output_tokens":out});
+    let steps = vec![
+        ClaudeStep::Line(json!({"type":"system","subtype":"task_started","task_id":"t1","description":"Tìm","session_id":SESSION_ID})),
+        claude_line("assistant", json!({"id":"m1","role":"assistant","content":[{"type":"text","text":"a"}],"usage":usage(3, 1000, 10)}), sub.clone()),
+        claude_line("assistant", json!({"id":"m1","role":"assistant","content":[{"type":"tool_use","id":"toolu_1","name":"Read","input":{}}],"usage":usage(3, 1000, 10)}), sub.clone()),
+        claude_line("assistant", json!({"id":"m2","role":"assistant","content":[{"type":"text","text":"b"}],"usage":usage(1, 2000, 5)}), sub.clone()),
+        ClaudeStep::Line(json!({"type":"system","subtype":"task_notification","task_id":"t1","status":"completed","session_id":SESSION_ID})),
+        ClaudeStep::Result { stop: "success", usage: json!({}), cost: 0.0 },
+    ];
+    let (_session, conn) = claude_turn(steps, sink.clone()).await;
+    let events = sink.events.lock().unwrap();
+    let last = events.iter().filter(|e| e.run_id == "r~1").filter_map(|e| e.usage.clone()).last().expect("usage của subagent");
+    assert_eq!((last.input_tokens, last.cached_input_tokens, last.output_tokens), (8, 3000, 15));
+    assert_eq!(last.cost_usd, Some(0.0));
+    assert!(last.cumulative);
+    conn.close();
+}
+
 /// A subagent's `can_use_tool` (carrying `agent_id`) keeps its card on the main session, and
 /// the tool row it asks about shows in the subagent's run.
 #[tokio::test]
@@ -702,6 +728,21 @@ async fn a_reopened_session_counts_only_new_cost_and_mutes_its_replay() {
     assert!(!events.iter().any(|e| e.kind == "message"));
     let cost = events.iter().rev().find_map(|e| e.usage.as_ref()?.cost_usd).unwrap();
     assert!((cost - 0.05).abs() < 1e-9, "{cost}");
+}
+
+/// A reopened Claude may count its cost from zero instead of carrying the old total over:
+/// a total below the old one means that, and the run then keeps every cent it reports
+/// (it used to be clamped to $0 for the whole process).
+#[tokio::test]
+async fn a_reopened_session_that_counts_from_zero_keeps_its_cost() {
+    let (_, session, _, sink) = fixture(vec![], false);
+    use crate::acp::client::ClientHandler;
+    session.set_cost_base(6.04);
+    let cost = |amount: f64| json!({"update":{"sessionUpdate":"usage_update","used":1,"size":2,"cost":{"amount":amount,"currency":"USD"}}});
+    session.on_notification("session/update", cost(0.5));
+    session.on_notification("session/update", cost(7.0));
+    let costs: Vec<f64> = sink.0.lock().unwrap().iter().filter_map(|e| e.usage.as_ref()?.cost_usd).collect();
+    assert_eq!(costs, [0.5, 7.0], "từ 0: không trừ gì, kể cả khi tổng đã vượt số cũ");
 }
 
 #[test]

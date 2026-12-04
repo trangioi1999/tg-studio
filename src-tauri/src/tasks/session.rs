@@ -333,6 +333,15 @@ impl TaskSession {
             },
             Some("tool_call" | "tool_call_update") => ("tool", update.clone()),
             Some("plan") => ("plan", update.clone()),
+            Some(crate::acp::claude_conn::SUB_USAGE) => {
+                let n = |k: &str| update[k].as_u64().unwrap_or(0);
+                let mut ev = AgentEvent::new(child, self.agent, "usage");
+                // Its cost is already in the parent's: Claude's `total_cost_usd` covers the whole
+                // process, subagents included. Zero here, or the UI would estimate it a second time.
+                ev.usage = Some(crate::usage::Usage { input_tokens: n("inputTokens"), cached_input_tokens: n("cachedReadTokens"), output_tokens: n("outputTokens"), cost_usd: Some(0.0), source: "reported", cumulative: true });
+                self.queue(ev);
+                return;
+            }
             _ => return,
         };
         let mut ev = AgentEvent::new(child, self.agent, kind);
@@ -518,7 +527,13 @@ impl ClientHandler for TaskSession {
                     self.queue_data("limits", json!({"windows": windows}));
                 }
                 if let Some(mut usage) = crate::usage::parse_acp(update) {
-                    let base=*self.cost_base.lock().unwrap();
+                    let base={
+                        let mut base=self.cost_base.lock().unwrap();
+                        // Below what the old session had spent: this process counts from zero (the CLI did
+                        // not carry the old total over), so nothing is subtracted for the rest of it.
+                        if usage.cost_usd.is_some_and(|c| c < *base) { *base=0.0; }
+                        *base
+                    };
                     usage.cost_usd=usage.cost_usd.map(|c|(c-base).max(0.0));
                     *self.last_cost.lock().unwrap() = usage.cost_usd;
                     let usage=self.with_totals(usage);
