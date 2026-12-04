@@ -4,6 +4,17 @@
 
 ## [Chưa phát hành]
 
+### Thêm
+- Icon app mới: Tegi pixel trên cửa sổ terminal; có ở đầu cột trái, favicon và trang tải.
+- Trang dự án: thẻ Script chuẩn bị và Kiểm tra sau mỗi lượt (bật/tắt được) kèm lần chạy gần nhất, mặc định riêng cho dự án (agent, nơi làm việc, nhánh gốc), nút Mở thư mục.
+- Màn bắt đầu: thẻ agent kèm hạn mức đã dùng, ba cách bắt đầu (Hỏi về code, Sửa lỗi, Lên kế hoạch → review), chip **+ So sánh với…**.
+
+### Thay đổi
+- Màn Agent thành bảng bốn cột (Đang chạy · Cần bạn · Xong · Lỗi) với số liệu trong ngày, duyệt ngay trên thẻ, lọc theo dự án.
+- Lượt đã xong gom nhật ký thành một dòng "Đã làm trong … · N bước · M tệp"; panel phải tự mở khi agent có kế hoạch, giao việc hoặc sửa tệp đầu tiên.
+- View Code mở sẵn terminal; dòng "đang sửa tệp này" chuyển xuống thanh trạng thái; menu `/` có hàng đầu và cột mô tả.
+- tg-bridge tốn ít token hơn: chỉ liệt kê 6 tool (`TG_BRIDGE_TOOLS=full` để có đủ 9), mô tả ngắn; agent giao việc không cần chờ `wait_delegated`, TG Studio gửi kết quả khi lượt kết thúc. `claude -p` bật `ENABLE_TOOL_SEARCH`.
+
 ## [0.9.1] - 2026-12-02
 
 ### Sửa
