@@ -51,6 +51,8 @@ export const chat: Record<keyof typeof vi, string> = {
   'chat.composer.remove': 'Remove',
   'chat.queue.label': 'Queue',
   'chat.queue.add': 'Add to queue',
+  'chat.queue.sendNow': 'Stop current turn and send now',
+  'chat.queue.sendNowLabel': 'Send now',
   'chat.queue.edit': 'Edit queued message',
   'chat.queue.remove': 'Remove from queue',
   'chat.composer.promptLabel': 'Message for the agent',

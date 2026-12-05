@@ -530,6 +530,7 @@ struct SessionPlan<'a> {
 }
 
 /// Default for runs driven without the app's settings (tests, `drive`); live tasks read `system::idle`.
+#[cfg(test)]
 const IDLE_LIMIT: Duration = Duration::from_secs(crate::system::idle::DEFAULT_MINUTES as u64 * 60);
 
 struct TurnEnd { status: &'static str, error: Option<String>, alive: bool }

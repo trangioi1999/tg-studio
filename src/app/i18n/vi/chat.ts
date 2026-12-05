@@ -50,6 +50,8 @@ export const chat = {
   'chat.composer.remove': 'Bỏ',
   'chat.queue.label': 'Hàng đợi',
   'chat.queue.add': 'Xếp vào hàng đợi',
+  'chat.queue.sendNow': 'Dừng lượt hiện tại và gửi ngay',
+  'chat.queue.sendNowLabel': 'Gửi ngay',
   'chat.queue.edit': 'Sửa tin trong hàng đợi',
   'chat.queue.remove': 'Xóa khỏi hàng đợi',
   'chat.composer.promptLabel': 'Yêu cầu cho agent',

@@ -13,6 +13,7 @@ import { errorCode, errorText } from '../../shared/utils/errors';
 import { BudgetService } from '../../services/usage/budget.service';
 import { WorkspaceService } from '../../services/workspace.service';
 import { AttachmentsService, DraftAttachment } from '../../services/app/attachments.service';
+import { ChatQueue } from './chat-queue';
 import { CommandGroup, GROUP_KEY, commandQuery, filterCommands, insertCommand } from './composer/commands';
 import { t, tryT } from '../../i18n/translate';
 import { UiService } from '../../services/app/ui.service';
@@ -445,63 +446,71 @@ export class ChatState {
     return t('chat.ph.new');
   });
   /** Messages queued while a code task is running; drained automatically once the run finishes. */
-  readonly queued = signal<Record<string, { text: string; attachments: DraftAttachment[] }[]>>({});
-  readonly currentQueue = computed(() => {
-    const id = this.run()?.id;
-    return id ? (this.queued()[id] ?? []) : [];
-  });
+  private readonly queue = new ChatQueue();
+  readonly queued = this.queue.items;
+  readonly currentQueue = computed(() => this.queue.forRun(this.run()?.id));
   readonly canQueue = computed(() => {
     const r = this.run();
     return !!r && r.status === 'running' && !!r.task && this.mode() === 'task' && !this.sending() && (!!this.text() || this.attachments().length > 0);
   });
   private readonly drainQueue = effect(() => {
     const r = this.run();
-    if (!r || (r.status !== 'idle' && r.status !== 'done')) return;
-    const list = this.queued()[r.id];
-    if (!list?.length) return;
+    if (!r || r.status === 'running') return;
+    const immediate = this.queue.sendNowTarget();
+    if (immediate && immediate.runId === r.id) {
+      untracked(() => {
+        if (this.sending()) return;
+        this.queue.sendNowTarget.set(null);
+        this.dispatchQueued(immediate);
+      });
+      return;
+    }
+    if (r.status !== 'idle' && r.status !== 'done') return;
+    if (!this.queue.forRun(r.id).length) return;
     untracked(() => {
       if (this.sending()) return;
-      const [next, ...rest] = list;
-      this.queued.update((m) => {
-        if (rest.length) return { ...m, [r.id]: rest };
-        const copy = { ...m };
-        delete copy[r.id];
-        return copy;
-      });
-      this.prompt.set(next.text);
-      this.attachments.set(next.attachments);
-      if (this.box) this.box.value = next.text;
-      void this.send();
+      const next = this.queue.shift(r.id);
+      if (next) this.dispatchQueued(next);
     });
   });
+
+  private dispatchQueued(item: { text: string; attachments: DraftAttachment[] }): void {
+    this.prompt.set(item.text);
+    this.attachments.set(item.attachments);
+    if (this.box) this.box.value = item.text;
+    void this.send();
+  }
 
   enqueue(): void {
     const r = this.run();
     if (!r || !this.canQueue()) return;
-    const item = { text: this.prompt(), attachments: this.attachments() };
-    this.queued.update((m) => ({ ...m, [r.id]: [...(m[r.id] ?? []), item] }));
+    this.queue.push(r.id, { text: this.prompt(), attachments: this.attachments() });
     this.prompt.set('');
     this.attachments.set([]);
     if (this.box) this.box.value = '';
   }
 
+  sendQueuedNow(index: number): void {
+    const r = this.run();
+    const item = r ? this.queue.remove(r.id, index) : undefined;
+    if (!r || !item) return;
+    if (r.status === 'running') {
+      this.queue.sendNowTarget.set({ runId: r.id, ...item });
+      void this.runs.stop(r.id);
+      return;
+    }
+    this.dispatchQueued(item);
+  }
+
   removeQueued(index: number): void {
     const id = this.run()?.id;
-    if (!id) return;
-    this.queued.update((m) => {
-      const rest = (m[id] ?? []).filter((_, i) => i !== index);
-      if (rest.length) return { ...m, [id]: rest };
-      const copy = { ...m };
-      delete copy[id];
-      return copy;
-    });
+    if (id) this.queue.remove(id, index);
   }
 
   editQueued(index: number): void {
     const id = this.run()?.id;
-    const item = id ? this.queued()[id]?.[index] : undefined;
-    if (!id || !item) return;
-    this.removeQueued(index);
+    const item = id ? this.queue.remove(id, index) : undefined;
+    if (!item) return;
     this.prompt.set(item.text);
     this.attachments.set(item.attachments);
     if (this.box) {

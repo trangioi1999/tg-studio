@@ -52,6 +52,7 @@ import { t } from '../../../i18n/translate';
         <li class="cx-queue-item">
           <span class="cx-queue-badge">{{ t('chat.queue.label') }} {{ $index + 1 }}</span>
           <span class="cx-queue-text ellipsis" [title]="q.text">{{ q.text }}</span>
+          <button type="button" class="cx-queue-now" [attr.aria-label]="t('chat.queue.sendNow')" [title]="t('chat.queue.sendNow')" (click)="chat.sendQueuedNow($index)">{{ t('chat.queue.sendNowLabel') }}</button>
           <button type="button" class="cx-queue-btn" [attr.aria-label]="t('chat.queue.edit')" [title]="t('chat.queue.edit')" (click)="chat.editQueued($index)">
             <svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
           </button>
