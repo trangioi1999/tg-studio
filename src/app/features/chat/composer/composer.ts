@@ -46,6 +46,22 @@ import { t } from '../../../i18n/translate';
     </div>
   }
   <tg-command-menu />
+  @if (chat.currentQueue().length) {
+    <ul class="cx-queue" [attr.aria-label]="t('chat.queue.label')">
+      @for (q of chat.currentQueue(); track $index) {
+        <li class="cx-queue-item">
+          <span class="cx-queue-badge">{{ t('chat.queue.label') }} {{ $index + 1 }}</span>
+          <span class="cx-queue-text ellipsis" [title]="q.text">{{ q.text }}</span>
+          <button type="button" class="cx-queue-btn" [attr.aria-label]="t('chat.queue.edit')" [title]="t('chat.queue.edit')" (click)="chat.editQueued($index)">
+            <svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg>
+          </button>
+          <button type="button" class="cx-queue-btn" [attr.aria-label]="t('chat.queue.remove')" [title]="t('chat.queue.remove')" (click)="chat.removeQueued($index)">
+            <svg class="ic xs" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7l10 10M17 7 7 17"/></svg>
+          </button>
+        </li>
+      }
+    </ul>
+  }
   @if (chat.attachments().length) {
     <ul class="cmp-attach" [attr.aria-label]="t('chat.composer.attachments')">
       @for (a of chat.attachments(); track a.id) {
@@ -97,6 +113,9 @@ import { t } from '../../../i18n/translate';
     <span class="cx-end">
     <tg-context-chip />
     @if (chat.run()?.status === 'running') {
+      @if (chat.canQueue()) {
+        <button class="cx-send queue" [attr.aria-label]="t('chat.queue.add')" [attr.data-tip]="t('chat.queue.add')" (click)="chat.enqueue()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>
+      }
       <button class="cx-send stop" [attr.aria-label]="t('chat.composer.stop')" [attr.data-tip]="t('chat.composer.stop')" (click)="chat.runs.stop(chat.run()!.id)"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="6" width="12" height="12" rx="2" fill="currentColor"/></svg></button>
     } @else {
       <button class="cx-send" [attr.aria-label]="t('chat.composer.send')" [attr.data-tip]="t('chat.composer.send')" [disabled]="!chat.canRun()" (click)="chat.send()"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 19V5M5 12l7-7 7 7"/></svg></button>

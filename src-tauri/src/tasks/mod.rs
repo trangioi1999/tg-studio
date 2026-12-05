@@ -653,8 +653,8 @@ async fn drive(client: &dyn AgentConn, session: &TaskSession, cwd: &Path, prompt
 }
 
 #[tauri::command]
-pub async fn start_task(app: AppHandle, agent: AgentKind, prompt: String, repo: String, group: Option<String>, reuse: Option<String>, single_turn: Option<bool>, recap: Option<String>, thread: Option<String>, scope: Option<String>, prefs: Option<SessionPrefs>, place: Option<String>, base: Option<String>, approval: Option<Approval>, fresh: Option<bool>, compact: Option<bool>) -> Result<String, AppError> {
-    start_task_inner(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, ..TaskRequest::new(agent, prompt, repo) }).await
+pub async fn start_task(app: AppHandle, agent: AgentKind, prompt: String, repo: String, group: Option<String>, reuse: Option<String>, single_turn: Option<bool>, recap: Option<String>, thread: Option<String>, scope: Option<String>, prefs: Option<SessionPrefs>, place: Option<String>, base: Option<String>, approval: Option<Approval>, fresh: Option<bool>, compact: Option<bool>, account: Option<String>) -> Result<String, AppError> {
+    start_task_inner(app, TaskRequest { group, reuse, single_turn, recap, thread, scope, prefs, place, base, approval, fresh, compact, account, ..TaskRequest::new(agent, prompt, repo) }).await
 }
 
 /// What starting a task needs, from the UI (`start_task`) or from an agent delegating.

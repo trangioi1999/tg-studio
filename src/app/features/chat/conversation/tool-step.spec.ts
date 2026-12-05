@@ -58,6 +58,7 @@ describe('Dòng công cụ CLI', () => {
     expect(toolHead({ kind: 'execute', title: 'Terminal', rawInput: {} }).arg).toBeNull();
     expect(relativePath('/Users/you/demo/src/app/app.ts', ['/Users/you/demo'])).toBe('src/app/app.ts');
     expect(relativePath('/Users/you/demo/.tg/wt-d2ce28ba/src/app/app.ts', ['/other'])).toBe('src/app/app.ts');
+    expect(relativePath('/Users/you/demo/.tg/worktrees/d2ce28ba/src/app/app.ts', ['/other'])).toBe('src/app/app.ts');
     expect(toolLabel('Bash')).toBe('Chạy lệnh');
     expect(toolLabel('Update')).toBe('Sửa');
     expect(toolLabel('mcp__x__y')).toBe('mcp__x__y');

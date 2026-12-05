@@ -436,11 +436,79 @@ export class ChatState {
   });
   readonly placeholder = computed(() => {
     const r = this.run();
-    if (r?.status === 'running') return this.blocked() ? t('chat.ph.running') : t('chat.ph.steer');
+    if (r?.status === 'running') {
+      if (!this.blocked()) return t('chat.ph.steer');
+      return this.mode() === 'task' && r.task ? t('chat.ph.queue') : t('chat.ph.running');
+    }
     if (this.mode() === 'read' && r && isReadRun(r)) return t('chat.ph.askMore', { agent: AGENT_META[r.agent].name });
     if (this.mode() === 'task' && r?.task) return t('chat.ph.tellMore', { agent: AGENT_META[r.agent].name });
     return t('chat.ph.new');
   });
+  /** Messages queued while a code task is running; drained automatically once the run finishes. */
+  readonly queued = signal<Record<string, { text: string; attachments: DraftAttachment[] }[]>>({});
+  readonly currentQueue = computed(() => {
+    const id = this.run()?.id;
+    return id ? (this.queued()[id] ?? []) : [];
+  });
+  readonly canQueue = computed(() => {
+    const r = this.run();
+    return !!r && r.status === 'running' && !!r.task && this.mode() === 'task' && !this.sending() && (!!this.text() || this.attachments().length > 0);
+  });
+  private readonly drainQueue = effect(() => {
+    const r = this.run();
+    if (!r || (r.status !== 'idle' && r.status !== 'done')) return;
+    const list = this.queued()[r.id];
+    if (!list?.length) return;
+    untracked(() => {
+      if (this.sending()) return;
+      const [next, ...rest] = list;
+      this.queued.update((m) => {
+        if (rest.length) return { ...m, [r.id]: rest };
+        const copy = { ...m };
+        delete copy[r.id];
+        return copy;
+      });
+      this.prompt.set(next.text);
+      this.attachments.set(next.attachments);
+      if (this.box) this.box.value = next.text;
+      void this.send();
+    });
+  });
+
+  enqueue(): void {
+    const r = this.run();
+    if (!r || !this.canQueue()) return;
+    const item = { text: this.prompt(), attachments: this.attachments() };
+    this.queued.update((m) => ({ ...m, [r.id]: [...(m[r.id] ?? []), item] }));
+    this.prompt.set('');
+    this.attachments.set([]);
+    if (this.box) this.box.value = '';
+  }
+
+  removeQueued(index: number): void {
+    const id = this.run()?.id;
+    if (!id) return;
+    this.queued.update((m) => {
+      const rest = (m[id] ?? []).filter((_, i) => i !== index);
+      if (rest.length) return { ...m, [id]: rest };
+      const copy = { ...m };
+      delete copy[id];
+      return copy;
+    });
+  }
+
+  editQueued(index: number): void {
+    const id = this.run()?.id;
+    const item = id ? this.queued()[id]?.[index] : undefined;
+    if (!id || !item) return;
+    this.removeQueued(index);
+    this.prompt.set(item.text);
+    this.attachments.set(item.attachments);
+    if (this.box) {
+      this.box.value = item.text;
+      this.box.focus();
+    }
+  }
   /** A Chỉ hỏi plan waiting for the user (board `AskOnly`): the card shows, the dock cat steps aside. */
   readonly proposalShown = computed(() => {
     const r = this.run();
@@ -562,7 +630,8 @@ export class ChatState {
     // Enter while a Vietnamese input method is composing only commits the word.
     if (e.shiftKey || e.isComposing) return;
     e.preventDefault();
-    void this.send();
+    if (this.canQueue()) this.enqueue();
+    else void this.send();
   }
 
   // Skills and commands: "/" at the start of the message, or "$" for Codex.

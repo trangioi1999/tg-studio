@@ -117,13 +117,15 @@ export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
         @if (tr.account && tr.account !== 'default') { <span class="ac-chip"><span class="ac-ini xs" aria-hidden="true">{{ chat.accounts.label(tr.agent, tr.account).charAt(0).toUpperCase() }}</span><span class="ac-chip-name">{{ chat.accounts.label(tr.agent, tr.account) }}</span></span> }
         <span class="turn-meta mono" [title]="permLabel(tr)">{{ tr.model ? tr.model + ' · ' : '' }}{{ duration(tr) }}@if (tr.credits; as c) { · <span [title]="creditsTitle(tr)">{{ fmtCredits(c.turn) }} credit</span> } @else if (costOf(tr) !== null) { · {{ usd(costOf(tr)) }} }</span>
         <span class="spacer"></span>
-        <span class="pill" [attr.data-status]="turnStatus(tr)">
-          @switch (turnStatus(tr)) {
-            @case ('running') { <span class="spin" aria-hidden="true"></span> }
-            @default { <span class="pill-dot" aria-hidden="true"></span> }
-          }
-          {{ turnLabel[turnStatus(tr)] }}
-        </span>
+        @if (turnStatus(tr) !== 'waiting') {
+          <span class="pill" [attr.data-status]="turnStatus(tr)">
+            @switch (turnStatus(tr)) {
+              @case ('running') { <span class="spin" aria-hidden="true"></span> }
+              @default { <span class="pill-dot" aria-hidden="true"></span> }
+            }
+            {{ turnLabel[turnStatus(tr)] }}
+          </span>
+        }
       </header>
       @if (tr.status === 'running' && tr.progress; as p) {
         <div class="turn-progress" [attr.title]="p.note ?? ''">
@@ -138,7 +140,7 @@ export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
       @for (seg of segments(); track $index; let last = $last) {
         @switch (seg.kind) {
           @case ('user') { <tg-user-message [text]="seg.text" /> }
-          @case ('text') { <tg-markdown [animate]="last && tr.status === 'running'" class="msg-agent" [class.typing]="last && tr.status === 'running'" [text]="seg.text" /> }
+          @case ('text') { <tg-markdown class="msg-agent" [class.typing]="last && tr.status === 'running'" [text]="seg.text" /> }
           @case ('work') {
             @if (!seg.live && !tr.permissions.length) {
               <!-- Board ChatDark: a finished work log folds to one line. -->

@@ -59,7 +59,7 @@ export function relativePath(path: string, roots: readonly (string | null | unde
     const base = raw.replace(/\\/g, '/').replace(/\/+$/, '');
     if (base && norm.startsWith(base + '/')) return norm.slice(base.length + 1);
   }
-  const wt = norm.match(/\/\.tg\/[^/]+\/(.+)$/);
+  const wt = norm.match(/\/\.tg\/(?:worktrees\/)?[^/]+\/(.+)$/);
   return wt ? wt[1] : path;
 }
 
