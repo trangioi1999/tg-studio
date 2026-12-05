@@ -84,7 +84,18 @@ pub async fn suggest_commit_message(app: AppHandle, run_id: String, paths: Vec<S
     let mut args: Vec<String> = match agent {
         AgentKind::Codex => ["exec", "--sandbox", "read-only", "--skip-git-repo-check", "--output-last-message"].into_iter().map(String::from)
             .chain([last.to_string_lossy().into_owned(), "-".into()]).collect(),
-        _ => ["-p", "--output-format", "text", "--permission-mode", "plan"].into_iter().map(String::from).collect(),
+        _ => {
+            // One-shot commit message: skip MCP servers, tools, hooks/plugins and session persistence
+            // so a 1-line suggestion never pays for a full 40k+ token Opus cold-start.
+            let mut a: Vec<String> = [
+                "-p", "--output-format", "text", "--permission-mode", "plan",
+                "--no-session-persistence", "--strict-mcp-config", "--tools", "", "--setting-sources", "",
+            ].into_iter().map(String::from).collect();
+            if launch.settings.is_none() {
+                a.extend(["--model".into(), "haiku".into(), "--effort".into(), "low".into()]);
+            }
+            a
+        }
     };
     if let Some(settings) = &launch.settings { args.extend(["--settings".to_string(), settings.path().to_string_lossy().into_owned()]); }
     let mut command = env::command(&bin);

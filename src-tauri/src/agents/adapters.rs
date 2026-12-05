@@ -68,7 +68,8 @@ impl AgentKind {
         if self != AgentKind::Claude { return None; }
         let mut args: Vec<String> = [
             "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-            "--include-partial-messages", "--permission-prompt-tool", "stdio", "--permission-prompts", "host",
+            "--include-partial-messages", "--exclude-dynamic-system-prompt-sections",
+            "--permission-prompt-tool", "stdio", "--permission-prompts", "host",
             "--permission-mode", crate::acp::claude_conn::permission_mode(approval),
         ].into_iter().map(String::from).collect();
         // A new session gets its id from the command line: Claude reports none before the first
@@ -131,7 +132,8 @@ impl AgentKind {
         match self {
             AgentKind::Claude => Some([
                 "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose",
-                "--include-partial-messages", "--permission-mode", "plan",
+                "--include-partial-messages", "--exclude-dynamic-system-prompt-sections",
+                "--permission-mode", "plan",
             ].into_iter().map(String::from).collect()),
             // `--`: a prompt that starts with `-` is never read as a flag.
             AgentKind::Codex => Some(vec!["exec".into(), "--json".into(), "--sandbox".into(), "read-only".into(), "--skip-git-repo-check".into(), "--".into(), p]),
@@ -183,13 +185,13 @@ mod tests {
     }
 
     /// One Claude process takes every question of a conversation as JSON lines on stdin.
-    const CLAUDE_ASK: [&str; 10] = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--permission-mode", "plan", ""];
+    const CLAUDE_ASK: [&str; 11] = ["-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-partial-messages", "--exclude-dynamic-system-prompt-sections", "--permission-mode", "plan", ""];
 
     #[test]
     fn claude_questions_go_through_stdin_as_json_lines() {
         for shim in [Path::new("/usr/bin/claude"), Path::new(r"C:\npm\claude.cmd")] {
             let (args, stdin) = AgentKind::Claude.headless_invocation("một\nhai \"ba\"", shim).unwrap();
-            assert_eq!(args, CLAUDE_ASK[..9]);
+            assert_eq!(args, CLAUDE_ASK[..10]);
             let line = stdin.unwrap();
             assert!(line.ends_with('\n') && line.matches('\n').count() == 1, "một câu là đúng một dòng: {line:?}");
             let v: serde_json::Value = serde_json::from_str(line.trim_end()).unwrap();
@@ -222,7 +224,7 @@ mod tests {
                 for pair in [["--input-format", "stream-json"], ["--output-format", "stream-json"], ["--permission-prompts", "host"], ["--permission-prompt-tool", "stdio"], ["--permission-mode", mode]] {
                     assert!(has(&args, pair), "{approval:?}: thiếu {pair:?} trong {args:?}");
                 }
-                assert!(args.iter().any(|a| a == "--verbose") && args.iter().any(|a| a == "--include-partial-messages"), "{args:?}");
+                assert!(args.iter().any(|a| a == "--verbose") && args.iter().any(|a| a == "--include-partial-messages") && args.iter().any(|a| a == "--exclude-dynamic-system-prompt-sections"), "{args:?}");
                 assert_eq!(args.iter().filter(|a| *a == "--permission-mode").count(), 1, "{args:?}");
                 assert_eq!(has(&args, ["--resume", "s1"]), resume.is_some(), "{args:?}");
                 assert_eq!(crate::acp::claude_conn::preset_session(&args).is_some(), resume.is_none(), "{args:?}");

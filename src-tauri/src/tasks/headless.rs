@@ -242,6 +242,12 @@ pub async fn start_agent(
         .envs(account.env.iter().map(|(k, v)| (k, v)))
         .stdin(if input.is_some() { Stdio::piped() } else { Stdio::null() })
         .stdout(Stdio::piped()).stderr(Stdio::piped()).kill_on_drop(true);
+    if agent == AgentKind::Claude
+        && std::env::var_os("ENABLE_TOOL_SEARCH").is_none()
+        && !account.env.iter().any(|(k, _)| k == "ENABLE_TOOL_SEARCH")
+    {
+        command.env("ENABLE_TOOL_SEARCH", "true");
+    }
     env::isolate(&mut command);
     let mut child = command.spawn().map_err(|e| app_err!("task.spawnFailed", "Không chạy được {program}: {detail}", program = bin.display(), detail = e))?;
     let run_id = uuid::Uuid::new_v4().to_string();

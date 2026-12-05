@@ -7,7 +7,8 @@ use crate::error::AppError;
 use crate::store::Store;
 
 const KEY: &str = "idle_limit_minutes";
-pub(crate) const DEFAULT_MINUTES: u32 = 30;
+/// Matches Claude's 1-hour prompt cache TTL so idle sessions are not closed while the cache is still warm.
+pub(crate) const DEFAULT_MINUTES: u32 = 60;
 /// The choices the UI offers; anything else is refused. 0 = never close.
 pub(crate) const CHOICES: [u32; 5] = [5, 15, 30, 60, 0];
 /// "Never" still needs a finite sleep: a year is longer than any app session.
