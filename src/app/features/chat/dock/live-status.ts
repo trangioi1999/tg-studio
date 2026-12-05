@@ -24,10 +24,10 @@ export function tokenLine(input: number, cached: number, output: number, mark = 
   return `↑ ${mark}${fmtTokens(input)} · ↓ ${mark}${fmtTokens(output)} · ${mark}${fmtTokens(input + cached + output)} token`;
 }
 
-/** "3%" of the plan a question used; "<1%" below one percent; null without a reading. */
+/** "3.00%" of the plan a question used (2 decimal places); "<0.01%" below 0.01%; null without a reading. */
 export function quotaText(quota: TurnQuota | null | undefined): string | null {
   const pct = quotaPercent(quota);
-  return pct === null ? null : pct < 1 ? '<1%' : `${pct}%`;
+  return pct === null ? null : pct < 0.01 ? '<0.01%' : `${pct.toFixed(2)}%`;
 }
 
 /** What the selected run is doing right now, as the strip on top of the composer block. */

@@ -10,10 +10,11 @@ describe('quota', () => {
     expect(quotaStart(acct(win(0.2, 1, 'seven_day')))).toBeNull();
   });
 
-  it('counts what the question used in whole percent', () => {
+  it('counts what the question used to 2 decimal places', () => {
     const q = quotaStart(acct(win(0.05, 1, 'seven_day'), win(0.41)))!;
     expect(quotaPercent(q)).toBeNull();
     expect(quotaPercent(quotaReading(q, [win(0.44)]))).toBe(3);
+    expect(quotaPercent(quotaReading(q, [win(0.4125)]))).toBe(0.25);
     expect(quotaPercent(quotaReading(q, [win(0.41)]))).toBe(0);
     expect(quotaReading(q, [win(0.5, 1, 'seven_day')])).toEqual(q);
   });

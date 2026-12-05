@@ -25,8 +25,8 @@ export function quotaReading(q: TurnQuota, windows: LimitWindow[]): TurnQuota {
   return { ...q, reset: q.reset ?? w.resetsAt, last: w.utilization };
 }
 
-/** Whole percent used, or null without a reading from the question's run. */
+/** Percent used, rounded to 2 decimal places, or null without a reading from the question's run. */
 export function quotaPercent(q: TurnQuota | null | undefined): number | null {
   if (!q || q.last === null) return null;
-  return Math.max(0, Math.round((q.carried + q.last - q.start) * 100));
+  return Math.max(0, Math.round((q.carried + q.last - q.start) * 10_000) / 100);
 }

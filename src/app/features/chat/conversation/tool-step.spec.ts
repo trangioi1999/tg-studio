@@ -39,9 +39,10 @@ describe('Dòng công cụ CLI', () => {
     const usage = { inputTokens: 165000, cachedInputTokens: 8100000, outputTokens: 41200, costUsd: 0.42, source: 'reported' as const, cumulative: true };
     const quota = (last: number | null) => ({ start: 0.41, reset: 1000, carried: 0, last });
     const stat = answerStat(r, { ms: 52000, usage, quota: quota(0.44) });
-    expect(stat).toMatchObject({ time: '52s', tokens: '↑ 165k · ↓ 41.2k · 8.3M token', quota: '3%' });
+    expect(stat).toMatchObject({ time: '52s', tokens: '↑ 165k · ↓ 41.2k · 8.3M token', quota: '3.00%' });
     expect(stat).not.toHaveProperty('cost');
-    expect(answerStat(r, { usage, quota: quota(0.41) })?.quota).toBe('<1%');
+    expect(answerStat(r, { usage, quota: quota(0.4125) })?.quota).toBe('0.25%');
+    expect(answerStat(r, { usage, quota: quota(0.41) })?.quota).toBe('<0.01%');
     expect(answerStat(r, { usage, quota: quota(null) })?.quota).toBeNull();
     expect(answerStat(r, { usage })?.quota).toBeNull();
     expect(answerStat(r, { ms: 3000, live: { inputTokens: null, outputTokens: 40, estimated: true } })?.tokens).toBe('↓ ~40 token');
