@@ -1,4 +1,4 @@
-import { t } from '../../../i18n/translate';
+import { I18nKey, t } from '../../../i18n/translate';
 /** One edited file as a few changed lines: counts, the first `max` +/- rows, and how many more were left out. */
 export interface MiniDiff { path: string; added: number; removed: number; lines: { sign: '+' | '-'; text: string }[]; more: number }
 /** `desc`: the agent's own words for the call (Claude's Bash and Task send one), shown before the raw command. */
@@ -9,14 +9,19 @@ const obj = (v: unknown): Json => v !== null && typeof v === 'object' ? v as Jso
 const str = (v: unknown): string | null => typeof v === 'string' && v.trim() ? v : null;
 const names: Record<string, string> = { execute: 'Bash', read: 'Read', edit: 'Update', delete: 'Delete', move: 'Move', search: 'Search', fetch: 'Fetch', think: 'Think' };
 
+const GENERIC_TITLES = new Set(['Terminal', 'Read File', 'Edit', 'Preparing file…', 'Find', 'Fetch', 'Web search', 'grep', 'tool']);
+
 /** The tool's display name (Bash, Read, Update…) and its main argument (command, path, pattern, url), if any. */
 export function toolHead(update: Json): ToolHead {
   const raw = obj(update['rawInput']);
   const command = Array.isArray(raw['command']) ? raw['command'].filter(v => typeof v === 'string').join(' ') : raw['command'];
   const locations = update['locations'];
+  const name = str(obj(obj(update['_meta'])['claudeCode'])['toolName']) ?? names[String(update['kind'])] ?? str(update['title']) ?? t('conversation.tool');
+  const title = str(update['title']);
+  const titleFallback = title && title !== name && !GENERIC_TITLES.has(title) ? title : null;
   return {
-    name: str(obj(obj(update['_meta'])['claudeCode'])['toolName']) ?? names[String(update['kind'])] ?? str(update['title']) ?? t('conversation.tool'),
-    arg: str(command) ?? str(raw['file_path']) ?? str(raw['path']) ?? str(raw['pattern']) ?? str(raw['url']) ?? str(raw['query']) ?? (Array.isArray(locations) ? str(obj(locations[0])['path']) : null),
+    name,
+    arg: str(command) ?? str(raw['file_path']) ?? str(raw['path']) ?? str(raw['pattern']) ?? str(raw['url']) ?? str(raw['query']) ?? (Array.isArray(locations) ? str(obj(locations[0])['path']) : null) ?? titleFallback,
     ...(str(raw['description']) ? { desc: str(raw['description'])!.trim() } : {}),
   };
 }
@@ -26,8 +31,37 @@ const KINDS: Record<string, ToolKind> = {
   Bash: 'run', BashOutput: 'run', KillShell: 'run', Read: 'read', NotebookRead: 'read',
   Update: 'edit', Edit: 'edit', MultiEdit: 'edit', Write: 'edit', NotebookEdit: 'edit', Delete: 'edit', Move: 'edit',
   Grep: 'search', Glob: 'search', Search: 'search', LS: 'search', WebFetch: 'web', WebSearch: 'web', Fetch: 'web',
-  Task: 'agent', Agent: 'agent', TodoWrite: 'todo',
+  Task: 'agent', Agent: 'agent', TodoWrite: 'todo', TaskCreate: 'todo', TaskUpdate: 'todo',
 };
+
+const LABEL_KEYS: Record<string, I18nKey> = {
+  Bash: 'conversation.toolRun', BashOutput: 'conversation.toolRun', KillShell: 'conversation.toolRun',
+  Read: 'conversation.toolRead', NotebookRead: 'conversation.toolRead',
+  Update: 'conversation.toolEdit', Edit: 'conversation.toolEdit', MultiEdit: 'conversation.toolEdit', NotebookEdit: 'conversation.toolEdit',
+  Write: 'conversation.toolWrite', Delete: 'conversation.toolDelete', Move: 'conversation.toolMove',
+  Grep: 'conversation.toolSearch', Glob: 'conversation.toolSearch', Search: 'conversation.toolSearch', LS: 'conversation.toolSearch',
+  WebFetch: 'conversation.toolWeb', WebSearch: 'conversation.toolWeb', Fetch: 'conversation.toolWeb',
+  Task: 'conversation.toolAgent', Agent: 'conversation.toolAgent',
+  TodoWrite: 'conversation.toolTodo', TaskCreate: 'conversation.toolTodo', TaskUpdate: 'conversation.toolTodo',
+};
+
+/** Localized action label for known tools ("Chạy lệnh", "Sửa", "Đọc"…); MCP/custom names stay as-is. */
+export function toolLabel(name: string): string {
+  const key = LABEL_KEYS[name];
+  return key ? t(key) : name;
+}
+
+/** Strips the run's project/worktree root prefix from an absolute path so "src/app/app.ts" shows cleanly. */
+export function relativePath(path: string, roots: readonly (string | null | undefined)[]): string {
+  const norm = path.replace(/\\/g, '/');
+  for (const raw of roots) {
+    if (!raw) continue;
+    const base = raw.replace(/\\/g, '/').replace(/\/+$/, '');
+    if (base && norm.startsWith(base + '/')) return norm.slice(base.length + 1);
+  }
+  const wt = norm.match(/\/\.tg\/[^/]+\/(.+)$/);
+  return wt ? wt[1] : path;
+}
 
 /** Which icon a tool step gets, from its display name. */
 export function toolKind(name: string): ToolKind {

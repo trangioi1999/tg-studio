@@ -160,8 +160,14 @@ pub struct ClaudeConn {
     /// Tokens of each subagent (`task_id`), by message id: a message's `assistant` lines
     /// repeat its usage once per content block, so the last one per id counts.
     sub_usage: Mutex<HashMap<String, HashMap<String, [u64; 3]>>>,
+    /// Task list built from Claude's `TodoWrite`, `TaskCreate` and `TaskUpdate` tool calls,
+    /// forwarded as ACP `plan` updates so the checklist card appears with zero extra tokens.
+    plan_tasks: Mutex<Vec<PlanTask>>,
     handler: Arc<dyn ClientHandler>,
 }
+
+#[derive(Clone, Debug)]
+struct PlanTask { id: String, content: String, status: String }
 
 /// The `--session-id` of a `claude -p` command line (`AgentKind::native_args`, new sessions).
 pub fn preset_session(args: &[String]) -> Option<String> {
@@ -208,6 +214,7 @@ impl ClaudeConn {
             context_asked: Mutex::new(None),
             preset: Mutex::default(),
             sub_usage: Mutex::default(),
+            plan_tasks: Mutex::default(),
             handler,
         });
         let reading = conn.clone();
@@ -373,6 +380,7 @@ impl ClaudeConn {
                         *self.context.lock().unwrap() = (Some(tokens(&answer["usage"])), answer["model"].as_str().map(str::to_string));
                     }
                     for block in blocks(answer, "tool_use") {
+                        if let Some(plan) = self.plan_update(block) { self.update(plan); }
                         let mut call = tool_call_of(block);
                         call["sessionUpdate"] = json!("tool_call");
                         self.update(call);
@@ -405,6 +413,49 @@ impl ClaudeConn {
             Some("result") => self.result(&message),
             _ => {}
         }
+    }
+
+    /// Translates Claude's `TodoWrite`, `TaskCreate` and `TaskUpdate` tool calls into an ACP
+    /// `plan` update (`entries: [{ content, status }]`), matching claude-agent-acp.
+    fn plan_update(&self, tool_use: &Value) -> Option<Value> {
+        let name = tool_use["name"].as_str()?;
+        let input = &tool_use["input"];
+        let norm_status = |s: Option<&str>| match s {
+            Some("completed" | "done") => "completed",
+            Some("in_progress") => "in_progress",
+            _ => "pending",
+        };
+        let mut tasks = self.plan_tasks.lock().unwrap();
+        match name {
+            "TodoWrite" => {
+                let items = input["todos"].as_array()?;
+                tasks.clear();
+                for (i, item) in items.iter().enumerate() {
+                    let Some(content) = item["content"].as_str().map(str::trim).filter(|s| !s.is_empty()) else { continue };
+                    let id = item["id"].as_str().map(str::to_string).unwrap_or_else(|| (i + 1).to_string());
+                    tasks.push(PlanTask { id, content: content.to_string(), status: norm_status(item["status"].as_str()).to_string() });
+                }
+            }
+            "TaskCreate" => {
+                let content = input["subject"].as_str().or_else(|| input["description"].as_str()).map(str::trim).filter(|s| !s.is_empty())?;
+                let id = (tasks.len() + 1).to_string();
+                tasks.push(PlanTask { id, content: content.to_string(), status: "pending".to_string() });
+            }
+            "TaskUpdate" => {
+                let id = input["taskId"].as_str().map(str::to_string).or_else(|| input["taskId"].as_u64().map(|n| n.to_string()))?;
+                if input["status"].as_str() == Some("deleted") {
+                    tasks.retain(|t| t.id != id);
+                } else if let Some(task) = tasks.iter_mut().find(|t| t.id == id) {
+                    if let Some(status) = input["status"].as_str() { task.status = norm_status(Some(status)).to_string(); }
+                    if let Some(subject) = input["subject"].as_str().map(str::trim).filter(|s| !s.is_empty()) { task.content = subject.to_string(); }
+                } else {
+                    return None;
+                }
+            }
+            _ => return None,
+        }
+        let entries: Vec<Value> = tasks.iter().map(|t| json!({ "content": t.content, "status": t.status })).collect();
+        Some(json!({ "sessionUpdate": "plan", "entries": entries }))
     }
 
     /// A subagent's tokens so far as `_tg/usage` on its session: the result's `usage` holds the
@@ -1013,6 +1064,32 @@ mod tests {
             "parent_tool_use_id": null,
             "session_id": fake_claude::SESSION_ID,
         }))
+    }
+
+    #[tokio::test]
+    async fn claude_conn_maps_todo_and_task_tools_to_plan_updates() {
+        let (conn, recorder, id) = open(vec![
+            tool_use("TodoWrite", json!({"todos": [
+                {"content": "Kiểm kê plugin", "status": "in_progress"},
+                {"content": "Dọn phần thừa", "status": "pending"},
+            ]})),
+            tool_use("TaskCreate", json!({"subject": "Chạy kiểm tra"})),
+            tool_use("TaskUpdate", json!({"taskId": "1", "status": "completed"})),
+            result("success"),
+        ]).await;
+        conn.prompt_turn(&id, "dọn đi").await.unwrap();
+        let plans = recorder.of("plan");
+        assert_eq!(plans.len(), 3, "{plans:?}");
+        assert_eq!(plans[0]["entries"], json!([
+            {"content": "Kiểm kê plugin", "status": "in_progress"},
+            {"content": "Dọn phần thừa", "status": "pending"},
+        ]));
+        assert_eq!(plans[2]["entries"], json!([
+            {"content": "Kiểm kê plugin", "status": "completed"},
+            {"content": "Dọn phần thừa", "status": "pending"},
+            {"content": "Chạy kiểm tra", "status": "pending"},
+        ]));
+        conn.close();
     }
 
     #[tokio::test]

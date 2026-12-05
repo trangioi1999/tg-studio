@@ -14,7 +14,7 @@ import { PROGRESS_KEY, lineText } from './describe-line';
 import { t } from '../../../i18n/translate';
 import { UserMessage } from './user-message';
 import { WorkStep, segmentsOf } from './timeline';
-import { middleTruncate, toolKind } from './tool-step';
+import { middleTruncate, relativePath, toolKind, toolLabel } from './tool-step';
 import { TURN_STATUS_LABEL, turnStatus, waitingFirstToken } from './turn-status';
 import { Mascot } from '../../../shared/ui/mascot';
 import { ChatState } from '../chat.state';
@@ -77,7 +77,7 @@ export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
               @if (head.desc) {
                 <span class="cl-title" [title]="head.desc">{{ head.desc }}</span>
               } @else {
-                <span class="cl-name">{{ head.name }}</span>
+                <span class="cl-name">{{ toolLabel(head.name) }}</span>
                 @if (head.arg !== null) {<span class="cl-arg" [title]="head.arg">@let parts = argParts(head.arg, head.name);<span class="cl-arg-prefix">{{ parts[0] }}</span><span class="cl-arg-file">{{ parts[1] }}</span></span>}
               }
               @switch (st.state) {
@@ -86,7 +86,7 @@ export function answerStat(r: Run, s: TurnStat | undefined): AnswerStat | null {
               }
             </div>
             @if (head.desc && head.arg !== null) {
-              <div class="cl-cmd" [title]="head.arg"><span class="cl-cmd-tool">{{ head.name }}</span><span class="cl-cmd-text">{{ firstLine(head.arg) }}</span></div>
+              <div class="cl-cmd" [title]="head.arg"><span class="cl-cmd-tool">{{ toolLabel(head.name) }}</span><span class="cl-cmd-text">{{ firstLine(head.arg) }}</span></div>
             }
           @if (st.diff; as diff) {
             <div class="cl-result"><span class="cl-add">+{{ diff.added }}</span> <span class="cl-del">−{{ diff.removed }}</span></div>
@@ -272,6 +272,7 @@ export class ChatTurn {
   protected readonly waiting = computed(() => waitingFirstToken(this.run(), this.segments(), this.chat.runs.now()));
 
   protected readonly toolKind = toolKind;
+  protected readonly toolLabel = toolLabel;
 
   /** A multi-line command shows its first line; the tooltip keeps all of it. */
   protected firstLine(text: string): string {
@@ -279,10 +280,11 @@ export class ChatTurn {
     return lines.length > 1 ? `${lines[0]} …` : lines[0];
   }
 
-  /** Path-like arguments split into a clipped folder prefix and a bold file name; anything else stays whole. */
+  /** Path-like arguments strip the project/worktree root and split into a clipped folder prefix and a bold file name; anything else stays whole. */
   protected argParts(arg: string, tool: string): [string, string] {
-    if (tool === 'Bash' || /\s|:\/\//.test(arg)) return [arg, ''];
-    const text = middleTruncate(arg);
+    if (tool === 'Bash' || /\s|:\/\//.test(arg)) return [this.firstLine(arg), ''];
+    const r = this.run();
+    const text = middleTruncate(relativePath(arg, [r.cwd, r.project]));
     const slash = Math.max(text.lastIndexOf('/'), text.lastIndexOf('\\'));
     return [text.slice(0, slash + 1), text.slice(slash + 1)];
   }

@@ -42,6 +42,16 @@ export const conversation = {
   'conversation.creditsUsd': '(≈ {usd})',
   // Tool steps.
   'conversation.tool': 'Công cụ',
+  'conversation.toolRun': 'Chạy lệnh',
+  'conversation.toolRead': 'Đọc',
+  'conversation.toolEdit': 'Sửa',
+  'conversation.toolWrite': 'Tạo tệp',
+  'conversation.toolDelete': 'Xoá',
+  'conversation.toolMove': 'Di chuyển',
+  'conversation.toolSearch': 'Tìm',
+  'conversation.toolWeb': 'Tra mạng',
+  'conversation.toolAgent': 'Agent con',
+  'conversation.toolTodo': 'Kế hoạch',
   'conversation.lineCount': '{n} dòng',
   // Changes card.
   'conversation.agentChanges': 'Thay đổi của agent',
