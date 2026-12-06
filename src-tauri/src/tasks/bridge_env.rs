@@ -65,7 +65,7 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
             },
         })
     }
-    fn delegate(&self, agent: AgentKind, task: String, files: Vec<String>) -> bridge::BoxFuture<Result<Value, String>> {
+    fn delegate(&self, agent: AgentKind, task: String, opts: bridge::DelegateOpts) -> bridge::BoxFuture<Result<Value, String>> {
         use crate::tasks::delegate::{Delegation, Delegations, MAX_RUNNING};
         if self.child { return Box::pin(async { Err("Agent được giao việc không giao tiếp cho agent khác được.".to_string()) }); }
         let approval = self.session.approval();
@@ -106,21 +106,27 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
                 all.update(&d.id, |x| x.status = "running".into());
             }
             // The user works in their own folder: the child does too, on its part of the files.
-            // Only a conversation in a draft gives the child a draft of its own, merged back after.
-            let in_place = me.wt.is_direct();
+            // Read-only research/review children skip worktree snapshots completely (fast & zero-overhead).
+            let in_place = opts.read_only || me.wt.is_direct();
             let base = if in_place { None } else {
                 match crate::tasks::delegate::snapshot(&me.wt.path) {
                     Ok(c) => Some(c),
                     Err(e) => return fail("failed", e),
                 }
             };
-            let listed = if files.is_empty() { String::new() } else { format!("\n\nTệp liên quan: {}", files.join(", ")) };
-            let shared = if in_place { " Agent khác đang làm cùng thư mục này: chỉ sửa các tệp của phần mình, không hoàn tác hay commit." } else { "" };
-            let prompt = format!("{task}{listed}\n\n(Việc được {} giao qua TG Studio. Chỉ làm đúng phần này, trong thư mục hiện tại.{shared} Xong thì tóm tắt ngắn những gì đã làm.)", me.agent.display_name());
+            let listed = if opts.files.is_empty() { String::new() } else { format!("\n\nTệp liên quan: {}", opts.files.join(", ")) };
+            let mode_note = if opts.read_only {
+                " Chỉ đọc và phân tích, không sửa tệp hay chạy lệnh thay đổi code."
+            } else if in_place {
+                " Agent khác đang làm cùng thư mục này: chỉ sửa các tệp của phần mình, không hoàn tác hay commit."
+            } else { "" };
+            let prompt = format!("{task}{listed}\n\n(Việc được {} giao qua TG Studio. Chỉ làm đúng phần này, trong thư mục hiện tại.{mode_note} Xong thì tóm tắt ngắn những gì đã làm.)", me.agent.display_name());
             let (done_tx, done_rx) = oneshot::channel();
             let spec = ChildSpec { parent: me.run_id.clone(), snapshot: base.clone(), done: done_tx };
+            let child_approval = if opts.read_only { Approval::Deny } else { approval };
+            let prefs = (opts.model.is_some() || opts.effort.is_some()).then(|| SessionPrefs { model: opts.model, effort: opts.effort });
             let request = TaskRequest {
-                single_turn: Some(true), thread: me.thread.clone(), scope: me.subfolder.clone(), approval: Some(approval), child: Some(spec),
+                single_turn: Some(true), thread: me.thread.clone(), scope: me.subfolder.clone(), prefs, approval: Some(child_approval), child: Some(spec),
                 ..TaskRequest::new(agent, prompt, me.repo.to_string_lossy().into_owned())
             };
             let started = start_task_with(me.app.borrow().clone(), request).await;
@@ -198,6 +204,20 @@ impl<A: std::borrow::Borrow<AppHandle> + Clone + Send + Sync + 'static> ToolEnv 
         let d = all.update(&id, |x| { x.status = "done".into(); x.worktree = None; x.child_wt = None; }).ok_or("Không có việc con này.")?;
         self.emit_delegation("delegate_done", &d);
         Ok("Đã dọn bản nháp của việc con.".into())
+    }
+    fn cancel_delegated(&self, id: String) -> Result<String, String> {
+        let all = self.app.borrow().state::<Arc<crate::tasks::delegate::Delegations>>().inner().clone();
+        let d = all.get(&id).filter(|d| d.parent == self.run_id).ok_or("Không có việc con này.")?;
+        if !d.active() { return Ok(format!("Việc này đã kết thúc ({}).", d.status)); }
+        if let Some(child) = &d.child {
+            if let Some(tx) = self.app.borrow().state::<Runs>().0.lock().ok().and_then(|mut m| m.remove(child)) {
+                let _ = tx.send(());
+            }
+        }
+        if let Some(d) = all.update(&id, |x| { x.status = "stopped".into(); x.reported = true; }) {
+            self.emit_delegation("delegate_done", &d);
+        }
+        Ok("Đã hủy việc con đang chạy.".into())
     }
 }
 

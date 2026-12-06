@@ -14,7 +14,7 @@ use serde_json::Value;
 use crate::{agents::adapters::AgentKind, workspace::worktree::{git, Worktree}};
 
 /// Children one parent may have running at once.
-pub const MAX_RUNNING: usize = 3;
+pub const MAX_RUNNING: usize = 6;
 /// Longest single wait in `wait_delegated`, under the CLIs' MCP tool timeouts.
 pub const MAX_WAIT: Duration = Duration::from_secs(50);
 /// Longest summary handed back to the parent.

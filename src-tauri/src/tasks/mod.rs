@@ -773,11 +773,14 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         }
         other => other,
     };
+    // Standalone read-only runs (Chỉ hỏi, read_only subagents) never delegate or share notes:
+    // skip attaching tg-bridge so token usage matches the bare CLI.
+    let need_bridge = !(approval == Approval::Deny && group.is_none() && reuse.is_none());
     // `claude -p` takes its MCP servers, tg-bridge, session and modes on the command line.
     let (command, mut launch) = match acp_command {
         Some(command) => (Cmd { env: account.env.clone(), unset: account.unset.clone(), ..command.into() }, None),
         None => {
-            let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store, &repo), bridge_enabled(&store)) };
+            let (servers, bridge_on) = { let store = app.state::<Store>(); (crate::tasks::warm::user_servers(&store, &repo), need_bridge && bridge_enabled(&store)) };
             let hub = app.state::<Arc<BridgeHub>>().inner().clone();
             let launch = native_launch(hub, servers, bridge_on, parent.is_some(), &private_dir(&app), &mut notes).await?;
             (native_command(approval, resumed.as_ref().map(|(s, _)| s.as_str()), launch.file.as_ref().map(|f| f.path()), &prefs, &account)?, Some(launch))
@@ -900,7 +903,7 @@ async fn start_task_inner(app: AppHandle, request: TaskRequest) -> Result<String
         if let Some(t) = reserved {
             if let Err(e) = hub.bind(&t, Arc::new(env)) { session.note(bridge_failed(e)); }
             token = Some(t);
-        } else if opened_id.is_none() && !native && bridge_enabled(&app.state::<Store>()) {
+        } else if opened_id.is_none() && !native && need_bridge && bridge_enabled(&app.state::<Store>()) {
             match (hub.address().await, bridge::executable()) {
                 (Ok(addr), Some(exe)) => {
                     let t = hub.register(Arc::new(env));

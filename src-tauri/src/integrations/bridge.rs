@@ -26,6 +26,15 @@ const READ_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(if cfg!
 
 pub type BoxFuture<T> = Pin<Box<dyn Future<Output = T> + Send>>;
 
+/// Optional controls when delegating a subtask (keeps the tool schema compact).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DelegateOpts {
+    pub files: Vec<String>,
+    pub model: Option<String>,
+    pub effort: Option<String>,
+    pub read_only: bool,
+}
+
 /// What the tools may do inside one run. The app implements it per task; tests fake it.
 pub trait ToolEnv: Send + Sync {
     /// Server-side identity, independent of the stdio process's advertised tools.
@@ -39,7 +48,7 @@ pub trait ToolEnv: Send + Sync {
     fn approve(&self, action: String, reason: String) -> BoxFuture<bool>;
     fn context(&self) -> Value;
     /// Starts another agent on part of the task; resolves to its report (`Delegation::report`).
-    fn delegate(&self, _agent: AgentKind, _task: String, _files: Vec<String>) -> BoxFuture<Result<Value, String>> {
+    fn delegate(&self, _agent: AgentKind, _task: String, _opts: DelegateOpts) -> BoxFuture<Result<Value, String>> {
         Box::pin(async { Err("Phiên này không giao việc cho agent khác được.".to_string()) })
     }
     /// Reports of this run's delegations (only `ids` if given), once none is still going or after `timeout`.
@@ -48,6 +57,10 @@ pub trait ToolEnv: Send + Sync {
     }
     /// The parent settled a delegation's conflicts itself: its draft can go.
     fn resolve_delegated(&self, _id: String) -> Result<String, String> {
+        Err("Phiên này không giao việc cho agent khác được.".into())
+    }
+    /// Stops a running delegated task early to save quota.
+    fn cancel_delegated(&self, _id: String) -> Result<String, String> {
         Err("Phiên này không giao việc cho agent khác được.".into())
     }
 }
@@ -91,12 +104,12 @@ pub fn tools() -> Value {
           "inputSchema": obj(json!({ "action": {"type":"string"}, "reason": {"type":"string"} }), &["action", "reason"]) },
         { "name": "get_task_context", "description": "Task description, pipeline step and files changed so far in this worktree.",
           "inputSchema": obj(json!({}), &[]) },
-        { "name": "delegate", "description": "When the user asks to give work to another agent (codex, gemini, kiro), or a part needs its own copy of the folder: start it on a self-contained part, in parallel. For an ordinary subtask use your own subagent tool instead. List the files it should touch; give each agent its own files. Returns an id at once. You may then end your turn: TG Studio sends you the results as a message when all your delegated tasks finish. At most 3 at a time.",
-          "inputSchema": obj(json!({ "agent": agents, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}} }), &["agent", "task"]) },
+        { "name": "delegate", "description": "Delegate a self-contained subtask to another agent (claude, codex, gemini, kiro) in parallel. Use model/effort for lighter subtasks, read_only=true for research/review without a worktree copy. Returns an id at once; TG Studio sends results when done. At most 6 at a time.",
+          "inputSchema": obj(json!({ "agent": agents, "task": {"type":"string"}, "files": {"type":"array","items":{"type":"string"}}, "model": {"type":"string"}, "effort": {"type":"string"}, "read_only": {"type":"boolean"} }), &["agent", "task"]) },
         { "name": "wait_delegated", "description": "Only if you cannot go on without a delegated result: wait (timeout_s, max 50) and get status, summary, files_changed, conflicts. Don't poll; results also arrive as a message when your turn ends. For a conflict, merge child_worktree/<file> into your file, then call resolve_delegated.",
           "inputSchema": obj(json!({ "ids": {"type":"array","items":{"type":"string"}}, "timeout_s": {"type":"number","minimum":1,"maximum":50} }), &[]) },
-        { "name": "resolve_delegated", "description": "After merging a delegated task's conflicts yourself: removes its copy of the folder.",
-          "inputSchema": obj(json!({ "id": {"type":"string"} }), &["id"]) },
+        { "name": "resolve_delegated", "description": "After merging conflicts (default action=\"resolve\"), removes its worktree; or pass action=\"cancel\" to stop a running delegated task.",
+          "inputSchema": obj(json!({ "id": {"type":"string"}, "action": {"type":"string","enum":["resolve","cancel"]} }), &["id"]) },
     ])
 }
 
@@ -154,7 +167,9 @@ pub async fn call_tool(env: &dyn ToolEnv, tool: &str, args: &Value) -> Result<St
             let kind = serde_json::from_value::<AgentKind>(Value::String(agent.into())).map_err(|_| format!("Không có agent {agent}."))?;
             let task = text_arg(args, "task", MAX_TEXT)?.to_string();
             let files: Vec<String> = args.get("files").and_then(Value::as_array).map(|a| a.iter().filter_map(Value::as_str).take(50).map(String::from).collect()).unwrap_or_default();
-            let report = env.delegate(kind, task, files).await?;
+            let opt_str = |k: &str| args.get(k).and_then(Value::as_str).map(str::trim).filter(|s| !s.is_empty()).map(|s| s.chars().take(80).collect::<String>());
+            let opts = DelegateOpts { files, model: opt_str("model"), effort: opt_str("effort"), read_only: args.get("read_only").and_then(Value::as_bool).unwrap_or(false) };
+            let report = env.delegate(kind, task, opts).await?;
             Ok(serde_json::to_string_pretty(&report).unwrap_or_default())
         }
         "wait_delegated" => {
@@ -163,7 +178,14 @@ pub async fn call_tool(env: &dyn ToolEnv, tool: &str, args: &Value) -> Result<St
             let reports = env.wait_delegated(ids, std::time::Duration::from_secs_f64(secs)).await?;
             Ok(serde_json::to_string_pretty(&reports).unwrap_or_default())
         }
-        "resolve_delegated" => env.resolve_delegated(text_arg(args, "id", 100)?.to_string()),
+        "resolve_delegated" => {
+            let id = text_arg(args, "id", 100)?.to_string();
+            match args.get("action").and_then(Value::as_str).unwrap_or("resolve") {
+                "resolve" => env.resolve_delegated(id),
+                "cancel" => env.cancel_delegated(id),
+                other => Err(format!("Hành động không hợp lệ: {other}.")),
+            }
+        }
         _ => Err(format!("Không có tool {tool}.")),
     }
 }
@@ -372,8 +394,8 @@ mod tests {
         fn notes(&self, _: Option<&str>) -> Result<Vec<(String, String, u64, String)>, String> { Ok(vec![]) }
         fn approve(&self, _: String, _: String) -> BoxFuture<bool> { Box::pin(async { true }) }
         fn context(&self) -> Value { json!({}) }
-        fn delegate(&self, agent: AgentKind, task: String, files: Vec<String>) -> BoxFuture<Result<Value, String>> {
-            self.calls.lock().unwrap().push(format!("delegate {agent:?} {task} {files:?}"));
+        fn delegate(&self, agent: AgentKind, task: String, opts: DelegateOpts) -> BoxFuture<Result<Value, String>> {
+            self.calls.lock().unwrap().push(format!("delegate {agent:?} {task} {:?} {:?} {:?} {}", opts.files, opts.model, opts.effort, opts.read_only));
             Box::pin(async { Ok(json!({"id": "d1", "status": "running"})) })
         }
         fn wait_delegated(&self, ids: Vec<String>, timeout: std::time::Duration) -> BoxFuture<Result<Value, String>> {
@@ -381,6 +403,7 @@ mod tests {
             Box::pin(async { Ok(json!([{"id": "d1", "status": "done", "summary": "xong"}])) })
         }
         fn resolve_delegated(&self, id: String) -> Result<String, String> { Ok(format!("resolved {id}")) }
+        fn cancel_delegated(&self, id: String) -> Result<String, String> { Ok(format!("cancelled {id}")) }
     }
 
     #[tokio::test]
@@ -388,11 +411,13 @@ mod tests {
         let env = Parent::default();
         assert!(call_tool(&env, "delegate", &json!({"agent":"cursor","task":"x"})).await.unwrap_err().contains("cursor"));
         assert!(call_tool(&env, "delegate", &json!({"agent":"codex"})).await.unwrap_err().contains("task"));
-        assert!(call_tool(&env, "delegate", &json!({"agent":"codex","task":"Viết test","files":["a.ts"]})).await.unwrap().contains("\"running\""));
+        assert!(call_tool(&env, "delegate", &json!({"agent":"codex","task":"Viết test","files":["a.ts"],"model":"haiku","effort":"low","read_only":true})).await.unwrap().contains("\"running\""));
         assert!(call_tool(&env, "wait_delegated", &json!({"timeout_s": 500})).await.unwrap().contains("xong"));
         call_tool(&env, "wait_delegated", &json!({"ids": ["d1"], "timeout_s": 0})).await.unwrap();
         assert_eq!(call_tool(&env, "resolve_delegated", &json!({"id":"d1"})).await.unwrap(), "resolved d1");
-        assert_eq!(*env.calls.lock().unwrap(), ["delegate Codex Viết test [\"a.ts\"]", "wait [] 50", "wait [\"d1\"] 1"]);
+        assert_eq!(call_tool(&env, "resolve_delegated", &json!({"id":"d1","action":"cancel"})).await.unwrap(), "cancelled d1");
+        assert!(call_tool(&env, "resolve_delegated", &json!({"id":"d1","action":"nope"})).await.is_err());
+        assert_eq!(*env.calls.lock().unwrap(), ["delegate Codex Viết test [\"a.ts\"] Some(\"haiku\") Some(\"low\") true", "wait [] 50", "wait [\"d1\"] 1"]);
         // An env that cannot delegate (a delegated agent, or tests) refuses.
         let plain = Fake::default();
         assert!(call_tool(&plain, "delegate", &json!({"agent":"codex","task":"x"})).await.is_err());
