@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [1.0.9] - 2026-12-06
+
 ### Thêm
 - Giao việc cho agent khác: chọn được model, mức effort, chế độ chỉ đọc (không tạo bản sao thư mục), huỷ việc đang chạy; tối đa 6 việc cùng lúc.
 - Phiên chỉ hỏi đứng riêng không gắn tg-bridge, tốn ít token hơn.
