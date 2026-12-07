@@ -4,6 +4,9 @@
 
 ## [Chưa phát hành]
 
+### Thêm
+- Trang tải có gói `.deb` cho Linux (Ubuntu/Debian, thử nghiệm, chưa hỗ trợ chính thức).
+
 ## [1.0.10] - 2026-12-07
 
 ### Sửa
