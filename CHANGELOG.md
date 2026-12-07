@@ -4,6 +4,8 @@
 
 ## [Chưa phát hành]
 
+## [1.0.10] - 2026-12-07
+
 ### Sửa
 - Thư mục chưa có Git mở qua symlink (ví dụ `/var` trên macOS) vẫn chụp lại, xem diff và hoàn tác được khi chạy trực tiếp.
 
