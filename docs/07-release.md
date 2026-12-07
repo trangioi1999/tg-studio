@@ -112,4 +112,4 @@ Bản Linux không được hỗ trợ chính thức (`01-product-spec.md`): ch�
 
 **Chỉ cho người trong nhóm tải:** Cloudflare Zero Trust → Access → Applications → Add → Self-hosted, domain của trang (`<tên-project>.<subdomain>.workers.dev` hoặc `.pages.dev`), policy **Allow** theo danh sách email (gói Free tới 50 người). Người tải nhập email, nhận mã đăng nhập một lần.
 
-Giới hạn (Worker static assets và Pages như nhau): mỗi tệp tối đa 25 MiB; 7z Windows khoảng 7–9 MiB, 7z macOS (universal) khoảng 10–15 MiB.
+Giới hạn (Worker static assets và Pages như nhau): mỗi tệp tối đa 25 MiB; 7z Windows khoảng 7–9 MiB, 7z macOS (universal) khoảng 10–15 MiB, `.deb` Linux khoảng 11 MiB.
