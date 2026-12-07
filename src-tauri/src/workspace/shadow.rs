@@ -21,8 +21,11 @@ pub fn init(root: PathBuf) {
 /// caches and secrets, which nobody reviews and which must not be copied into app data.
 const EXCLUDE: &str = "node_modules/\n.venv/\nvenv/\n__pycache__/\n.tg/\n.DS_Store\n.env\n.env.*\n*.pem\n*.key\nid_rsa*\n";
 
-/// FNV-1a: a name that stays the same across builds (std's hasher may change).
+/// FNV-1a: a name that stays the same across builds (std's hasher may change). Taken from the
+/// real path, so a folder reached through a symlink (macOS `/var` → `/private/var`) keeps one name.
 fn key(folder: &Path) -> String {
+    let real = dunce::canonicalize(folder).unwrap_or_else(|_| folder.to_path_buf());
+    let folder = real.as_path();
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in folder.to_string_lossy().as_bytes() {
         h ^= u64::from(*b);
@@ -98,7 +101,7 @@ pub(crate) mod tests {
         assert!(git_dir.starts_with(ROOT.get().unwrap()));
         let files = git(&folder, &["ls-tree", "-r", "--name-only", "HEAD"], None).unwrap();
         assert_eq!(files.lines().collect::<Vec<_>>(), ["src/a.txt"], "secrets stay out");
-        assert_eq!(git(&folder.join("src"), &["rev-parse", "--show-toplevel"], None).unwrap().trim(), folder.to_string_lossy());
+        assert_eq!(git(&folder.join("src"), &["rev-parse", "--show-toplevel"], None).unwrap().trim(), dunce::canonicalize(&folder).unwrap().to_string_lossy());
         fs::write(folder.join("src/a.txt"), "two\n").unwrap();
         assert!(git(&folder, &["status", "--porcelain"], None).unwrap().contains("src/a.txt"));
         ensure(&folder).unwrap(); // once is enough

@@ -410,6 +410,8 @@ mod tests {
             let (args, mut vars) = shell_marks::integration(&zsh, &["-l".into()]).unwrap();
             vars.retain(|(k, _)| k != "TG_USER_ZDOTDIR");
             vars.push(("HOME".into(), home.0.to_string_lossy().into_owned()));
+            // Run from Apple Terminal, /etc/zshrc_Apple_Terminal prints its session cleanup into the output.
+            vars.push(("SHELL_SESSIONS_DISABLE".into(), "1".into()));
             let (output, rx) = mpsc::channel();
             let (marks, mx) = mpsc::channel();
             let info = terminals.open_with("zmarks", &dir.0, 80, 24, &zsh, &args, &vars, move |s| { let _ = output.send(s); },
