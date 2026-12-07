@@ -1,0 +1,378 @@
+<!doctype html>
+<html lang="vi" data-type="software">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Tải TG Studio</title>
+<meta name="description" content="TG Studio chạy Claude Code, Codex, Gemini CLI và Kiro CLI trong một cửa sổ: xem agent làm gì, duyệt lệnh, giữ hay hoàn tác từng tệp trước khi vào repo.">
+<meta name="page-type" content="software">
+<meta name="site-kind" content="software">
+<meta name="theme-color" content="#0b0b0d">
+<meta property="og:type" content="website">
+<meta property="og:title" content="TG Studio: Claude Code, Codex, Gemini và Kiro trong một cửa sổ">
+<meta property="og:description" content="Xem agent làm gì, duyệt lệnh, giữ hay hoàn tác từng tệp. Mỗi agent dùng tài khoản của chính nó.">
+<!-- Relative: the canonical domain is not fixed yet (see docs/07-release.md §8). Published by site.yml from docs/ui-review/img. -->
+<meta property="og:image" content="ui-review/img/18-delegate.webp">
+<meta property="og:image:width" content="2880">
+<meta property="og:image:height" content="1800">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="icon" type="image/png" href="media/app-icon-64.png">
+<link rel="apple-touch-icon" href="media/app-icon-128.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: one download page. Hero (download + real screenshot), four features each beside a real
+   screenshot, a short list of the rest, install + requirements, a closing download. */
+:root {
+  --bg: #0b0b0d; --panel: #111115; --raised: #18181d; --line: #24242b; --line-2: #34343d;
+  --fg: #ececee; --fg-2: #c4c4cc; --muted: #9a9aa5;
+  --run: #a3c0ff; --ok: #7fddb4; --wait: #e8b672;
+  --body: "Be Vietnam Pro", "Segoe UI", system-ui, sans-serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, Consolas, monospace;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--bg); color: var(--fg); font: 16px/1.65 var(--body); -webkit-text-size-adjust: 100%; }
+a { color: var(--run); }
+:focus-visible { outline: 2px solid var(--run); outline-offset: 3px; }
+.wrap { max-width: 1160px; margin: 0 auto; padding-left: max(20px, env(safe-area-inset-left, 0px)); padding-right: max(20px, env(safe-area-inset-right, 0px)); }
+
+header.nav .wrap { display: flex; align-items: center; gap: 10px; padding-block: 16px; white-space: nowrap; }
+.mark { width: 34px; height: 34px; flex: none; display: block; }
+.nav strong { font-weight: 600; }
+.nav .tag { padding: 2px 9px; border-radius: 99px; background: rgba(232,182,114,.14); color: var(--wait); font: 500 12px var(--body); }
+.nav .spacer { flex: 1; }
+.nav a.link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 4px; color: var(--fg-2); text-decoration: none; font-size: 14.5px; }
+.nav a.link:hover { color: var(--fg); }
+@media (max-width: 520px) { .nav .tag, .nav a.link[href="ui-review/"] { display: none; } }
+
+.hero { padding-block: 48px 64px; display: grid; gap: 40px; }
+.hero-copy { max-width: 900px; }
+.hero h1 { margin: 0; font: 700 clamp(34px, 5.2vw, 60px)/1.08 var(--body); letter-spacing: -0.028em; text-wrap: balance; }
+.hero p.lead { margin: 20px 0 0; color: var(--fg-2); font-size: 18px; max-width: 62ch; }
+.hero p.lead strong { color: var(--fg); font-weight: 600; }
+.agents { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 22px; }
+.agent { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 12px 0 6px; border: 1px solid var(--line); border-radius: 99px; background: var(--panel); font-size: 14px; color: var(--fg-2); }
+.agent img { width: 22px; height: 22px; border-radius: 6px; background: #1c1c22; padding: 3px; }
+
+.cta { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; margin-top: 28px; }
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 10px; height: 50px; padding: 0 22px; border-radius: 12px; border: 1px solid var(--line-2); color: var(--fg); text-decoration: none; font-weight: 500; white-space: nowrap; transition: background-color .15s ease, transform .12s ease, border-color .15s ease; }
+.btn:hover { background: var(--raised); border-color: #4a4a55; }
+.btn:active { transform: translateY(1px) scale(.99); }
+.btn.primary { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 600; }
+.btn.primary:hover { background: #fff; border-color: #fff; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn.disabled { opacity: .45; pointer-events: none; }
+.meta { margin-top: 14px; color: var(--muted); font-size: 14px; font-variant-numeric: tabular-nums; }
+.meta span + span::before { content: " · "; }
+
+.shot { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: #000; }
+.shot img, .shot video { display: block; width: 100%; height: auto; }
+a.shot { display: block; cursor: zoom-in; }
+a.shot img { transition: transform .35s ease; }
+a.shot:hover img { transform: scale(1.02); }
+.hero .shot { box-shadow: 0 30px 80px rgba(0,0,0,.5); }
+
+section { padding-block: 72px; border-top: 1px solid var(--line); }
+section h2 { margin: 0 0 14px; font: 650 clamp(28px, 3.4vw, 40px)/1.15 var(--body); letter-spacing: -0.02em; text-wrap: balance; }
+section h3 { margin: 0 0 6px; font: 600 19px/1.35 var(--body); }
+.sub { margin: 0 0 32px; color: var(--fg-2); max-width: 62ch; }
+
+.feature { display: grid; gap: 28px; align-items: start; }
+.feature + .feature { margin-top: 88px; }
+.feature .text p { margin: 0 0 14px; color: var(--fg-2); max-width: 52ch; }
+.feature .text ul { margin: 18px 0 0; padding: 0; list-style: none; display: grid; gap: 10px; max-width: 52ch; }
+.feature .text li { position: relative; padding-left: 22px; color: var(--fg-2); }
+.feature .text li::before { content: ""; position: absolute; left: 2px; top: .7em; width: 8px; height: 8px; border-radius: 2px; background: var(--line-2); }
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 99px; font: 600 12px var(--body); margin-right: 4px; vertical-align: 1px; }
+.p-run { background: rgba(110,155,245,.16); color: var(--run); }
+.p-wait { background: var(--wait); color: #1a1205; }
+.p-ok { background: rgba(111,211,168,.14); color: var(--ok); }
+
+.more { display: grid; gap: 28px 40px; margin: 0; padding: 0; list-style: none; }
+.more li { padding-top: 18px; border-top: 1px solid var(--line); }
+.more p { margin: 0; color: var(--fg-2); font-size: 15px; }
+
+.install { display: grid; gap: 40px; }
+.req { margin: 0; padding: 0; list-style: none; display: grid; gap: 12px; }
+.req li { position: relative; padding-left: 26px; color: var(--fg-2); font-size: 15px; }
+.req li::before { content: "✓"; position: absolute; left: 0; top: 0; color: var(--ok); }
+.steps { counter-reset: step; display: grid; gap: 22px; margin: 0; padding: 0; list-style: none; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 14px; align-items: start; }
+.steps li::before { content: counter(step); width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--line-2); display: grid; place-items: center; font: 600 13px var(--body); color: var(--fg-2); }
+.steps strong { display: block; font-weight: 600; margin-bottom: 2px; }
+.steps .d { color: var(--fg-2); font-size: 15px; }
+code { font: 13.5px var(--mono); background: var(--raised); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; color: var(--fg); overflow-wrap: anywhere; }
+.cmd { display: flex; align-items: stretch; gap: 8px; margin: 10px 0 4px; min-width: 0; }
+.cmd pre { flex: 1; min-width: 0; margin: 0; padding: 10px 12px; overflow-x: auto; background: var(--raised); border: 1px solid var(--line); border-radius: 8px; font: 13.5px/1.5 var(--mono); color: var(--fg); white-space: pre; }
+.cmd pre code { background: none; border: 0; padding: 0; overflow-wrap: normal; }
+.cmd button { flex: none; min-height: 44px; min-width: 64px; padding: 0 12px; border-radius: 8px; border: 1px solid var(--line-2); background: transparent; color: var(--fg-2); font: 500 14px var(--body); cursor: pointer; transition: color .15s ease, background-color .15s ease, transform .12s ease; }
+.cmd button:hover { color: var(--fg); background: var(--raised); }
+.cmd button:active { transform: translateY(1px); }
+@media (max-width: 560px) {
+  .cmd { flex-wrap: wrap; }
+  .cmd pre { flex-basis: 100%; white-space: pre-wrap; word-break: break-all; }
+}
+
+.final .cta { margin-top: 0; }
+
+footer { padding-block: 28px calc(env(safe-area-inset-bottom, 0px) + 28px); border-top: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+footer .wrap { display: flex; flex-wrap: wrap; gap: 8px 20px; }
+
+@media (min-width: 720px) {
+  .more { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (min-width: 960px) {
+  .hero { padding-block: 64px 80px; gap: 48px; }
+  .feature { grid-template-columns: minmax(0, 5fr) minmax(0, 7fr); gap: 56px; }
+  .feature.flip .text { order: 2; }
+  .more { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .install { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 64px; }
+}
+@media (max-width: 560px) {
+  .cta .btn { width: 100%; }
+  section { padding-block: 56px; }
+}
+@media (max-width: 359px) {
+  .nav .tag { display: none; }
+}
+/* One entrance for the hero; nothing else moves with the page. */
+@media (prefers-reduced-motion: no-preference) {
+  .hero > * { animation: rise .6s cubic-bezier(.2,.7,.2,1) both; }
+  .hero > :nth-child(2) { animation-delay: .12s; }
+  @keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+  .btn, .cmd button, a.shot img { transition: none; }
+}
+</style>
+</head>
+<body>
+<header class="nav">
+  <div class="wrap">
+    <img class="mark" src="media/app-icon-128.png" alt="" width="34" height="34">
+    <strong>TG Studio</strong><span class="tag">bản thử nghiệm</span>
+    <span class="spacer"></span>
+    <a class="link" href="ui-review/">Xem mọi màn hình</a>
+    <a class="link" href="#cai-dat">Cài đặt</a>
+  </div>
+</header>
+
+<main>
+  <div class="wrap hero" data-enter>
+    <div class="hero-copy">
+      <h1>Claude Code, Codex, Gemini và Kiro trong một cửa sổ</h1>
+      <p class="lead">Xem agent đang làm gì, duyệt lệnh trước khi chạy, giữ hay hoàn tác từng tệp trước khi vào repo. <strong>Mỗi agent dùng tài khoản của chính nó: TG Studio không gọi API của hãng nào và không giữ mật khẩu hay khoá.</strong></p>
+      <div class="agents" aria-label="Agent hỗ trợ">
+        <span class="agent"><img src="agents/claude.svg" alt="">Claude Code</span>
+        <span class="agent"><img src="agents/codex.svg" alt="">Codex</span>
+        <span class="agent"><img src="agents/gemini.svg" alt="">Gemini CLI</span>
+        <span class="agent"><img src="agents/kiro.svg" alt="">Kiro CLI</span>
+      </div>
+      <div class="cta">
+        <a class="btn" data-dl="win" href="downloads/TG-Studio-latest-windows-x64-setup.7z" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3zm8.4-1.2L21 2.5v8.6h-9.6zM3 12.9h7.4V20L3 18.9zm8.4 0H21v8.6l-9.6-1.4z"/></svg>
+          <span class="label">Tải cho Windows</span>
+        </a>
+        <a class="btn" data-dl="mac" href="downloads/TG-Studio-latest-macos-universal.7z" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4zM13.9 4.9c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
+          <span class="label">Tải cho macOS</span>
+        </a>
+        <a class="btn" data-dl="linux" href="downloads/TG-Studio-latest-linux-amd64.deb" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5H16"/></svg>
+          <span class="label">Tải cho Linux</span>
+        </a>
+      </div>
+      <div class="meta" id="dl-meta"><span>Windows 10/11 · macOS 11+ (Intel và Apple Silicon) · Linux (thử nghiệm)</span><span>tệp .7z chứa bộ cài</span></div>
+    </div>
+    <a class="shot" href="ui-review/img/18-delegate.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: một cuộc trò chuyện đang làm việc"><img src="ui-review/img/18-delegate.webp" alt="Cuộc trò chuyện: Claude giao phần viết test cho Codex, panel bên phải hiện kế hoạch, các agent trong cuộc trò chuyện và tệp đã đổi" width="1440" height="900"></a>
+  </div>
+
+  <section id="tinh-nang">
+    <div class="wrap">
+      <div class="feature">
+        <div class="text">
+          <h2>Bốn agent trong cùng một cuộc trò chuyện</h2>
+          <p>Chọn agent, model và mức suy nghĩ cho từng câu. Đổi agent giữa chừng, agent mới nhận tóm tắt những gì đã nói.</p>
+          <ul>
+            <li>Giao một việc cho nhiều agent cùng lúc, mỗi bên một bản nháp, rồi so sánh và chọn một bản.</li>
+            <li>Agent tự chia phần việc cho agent khác; kết quả gộp về cùng thư mục.</li>
+          </ul>
+        </div>
+        <a class="shot" href="ui-review/img/04-parallel.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: chọn nhiều agent cho một việc"><img src="ui-review/img/04-parallel.webp" alt="Ô chat với menu chọn Claude Code, Codex, Gemini CLI và Kiro CLI cho cùng một việc" loading="lazy" width="1440" height="900"></a>
+      </div>
+
+      <div class="feature flip">
+        <div class="text">
+          <h2>Quyền của agent và thay đổi theo từng tệp</h2>
+          <p>Chọn Chỉ hỏi, Hỏi trước hoặc Tự làm. Lệnh cần quyền hiện thẻ duyệt ngay trên ô chat; <code>git push</code> và <code>merge</code> của agent luôn bị chặn.</p>
+          <ul>
+            <li>Tab Thay đổi làm như git: giữ, hoàn tác hoặc commit từng tệp, nhóm theo sửa, thêm, xoá, đổi tên.</li>
+            <li>Nút <strong>Viết bằng agent</strong> viết nội dung commit từ diff, bằng agent của cuộc trò chuyện.</li>
+            <li>Thư mục không có Git vẫn xem và hoàn tác được; muốn tách hẳn thì cho agent làm trong bản nháp.</li>
+          </ul>
+        </div>
+        <a class="shot" href="ui-review/img/17-changes.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: tab Thay đổi"><img src="ui-review/img/17-changes.webp" alt="Tab Thay đổi: ô nội dung commit với nút Viết bằng agent ở trên, các tệp nhóm theo loại có ô chọn" loading="lazy" width="1440" height="900"></a>
+      </div>
+
+      <div class="feature">
+        <div class="text">
+          <h2>Chi phí và hạn mức của từng việc</h2>
+          <p>Token và chi phí theo từng lượt chạy, theo ngày và theo agent, tính bằng giá lúc lượt chạy bắt đầu.</p>
+          <ul>
+            <li>Hạn mức gói Claude và Codex hiện ở thanh dưới cùng.</li>
+            <li>Đặt ngân sách theo ngày, xuất CSV.</li>
+          </ul>
+        </div>
+        <a class="shot" href="ui-review/img/14-usage.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: màn Chi phí"><img src="ui-review/img/14-usage.webp" alt="Màn Chi phí: tổng chi phí 30 ngày, biểu đồ theo ngày, chi phí theo agent và hạn mức gói Claude Code" loading="lazy" width="1440" height="900"></a>
+      </div>
+
+      <div class="feature flip">
+        <div class="text">
+          <h2>Nhiều tài khoản, gateway và proxy theo từng agent</h2>
+          <p>Mỗi agent dùng tài khoản riêng của nó; đổi tài khoản và đường mạng nhanh ở cuối thanh bên.</p>
+          <ul>
+            <li>Gateway nhận request của Claude thay cho Anthropic, vẫn giữ tài khoản bạn chọn.</li>
+            <li>Mỗi agent một đường: Claude qua gateway, Codex qua proxy công ty, Kiro đi thẳng.</li>
+            <li>Khoá và mật khẩu nằm trong Keychain, không ghi ra tệp.</li>
+          </ul>
+        </div>
+        <a class="shot" href="ui-review/img/22-network.webp" target="_blank" rel="noopener" aria-label="Mở ảnh lớn: Cài đặt mạng"><img src="ui-review/img/22-network.webp" alt="Cài đặt › Mạng: mỗi agent một ô chọn đường đi, kết quả kiểm tra kết nối bên phải" loading="lazy" width="1440" height="900"></a>
+      </div>
+    </div>
+  </section>
+
+  <section>
+    <div class="wrap">
+      <h2>Các phần còn lại của app</h2>
+      <p class="sub">Xem đủ 24 màn hình của app, theo từng luồng: <a href="ui-review/">mở bộ sưu tập màn hình →</a></p>
+      <ul class="more">
+        <li><h3>Trạng thái ở cột trái</h3><p><span class="pill p-run">Đang làm</span><span class="pill p-wait">Chờ duyệt</span><span class="pill p-ok">✓ Xong</span> cho từng cuộc trò chuyện, và một dòng trạng thái trên ô chat.</p></li>
+        <li><h3>Chỉ hỏi nhanh như CLI</h3><p>Claude giữ một phiên cho cả cuộc trò chuyện nên câu sau trả lời ngay, chữ hiện ra trong lúc agent đang viết.</p></li>
+        <li><h3>Chuyển việc giữa các agent</h3><p>Claude đề xuất giao phần tiếp theo cho Codex, hoặc ngược lại. Bạn đồng ý thì agent kia làm tiếp trong cùng thư mục.</p></li>
+        <li><h3>Terminal và editor</h3><p>Mỗi cuộc trò chuyện có terminal riêng; xem và sửa tệp trong editor, vạch màu đánh dấu chỗ agent đã đổi.</p></li>
+        <li><h3>Push và tạo PR</h3><p>Commit, push và mở pull request từ tab Thay đổi, không cần chuyển sang cửa sổ khác.</p></li>
+      <li><h3>Bảng agent</h3><p>Mọi agent đang chạy trên một bảng, lọc theo trạng thái và duyệt lệnh ngay trên thẻ.</p></li>
+      <li><h3>Sáng, tối và ảnh nền</h3><p>Chọn theme, màu nhấn, ảnh nền hay màu nền riêng; tắt chuyển động nếu không cần.</p></li>
+      </ul>
+    </div>
+  </section>
+
+  <section id="cai-dat">
+    <div class="wrap">
+      <h2>Cài đặt và máy cần có</h2>
+      <p class="sub">Khoảng 5 phút nếu máy đã có agent.</p>
+      <div class="install">
+        <div>
+          <h3>Máy cần có</h3>
+          <ul class="req">
+            <li>Windows 10 hoặc 11, 64-bit; hoặc macOS 11 trở lên (Intel hay Apple Silicon); hoặc Linux 64-bit dùng .deb (Ubuntu 22.04+, Debian 12+), bản thử nghiệm</li>
+            <li>Ít nhất một agent CLI: Claude Code, Codex, Gemini CLI hoặc Kiro CLI</li>
+            <li>Node.js (có <code>npx</code>) để app tải adapter của Claude và Codex lần đầu</li>
+            <li>Git nếu muốn commit, bản nháp hay chạy song song (thư mục không có Git vẫn sửa và hoàn tác được)</li>
+          </ul>
+        </div>
+        <ol class="steps">
+          <li data-os="win"><div><strong>Windows: giải nén và chạy bộ cài</strong><span class="d">Giải nén tệp .7z (Windows 11 mở được sẵn; Windows 10 dùng <a href="https://www.7-zip.org/" target="_blank" rel="noopener">7-Zip</a>), chạy <code>Setup.exe</code> bên trong. Bộ cài chưa ký số, nên SmartScreen sẽ cảnh báo: bấm <em>More info</em> → <em>Run anyway</em>.</span></div></li>
+          <li data-os="mac"><div><strong>macOS: giải nén, mở .dmg, kéo vào Applications</strong><span class="d">macOS không tự mở .7z: dùng <a href="https://theunarchiver.com/" target="_blank" rel="noopener">The Unarchiver</a> hoặc Keka. Bản chưa ký số của Apple: lần đầu mở, bấm chuột phải vào TG Studio → <em>Open</em> → <em>Open</em>. Nếu macOS vẫn chặn: System Settings → Privacy &amp; Security → <em>Open Anyway</em>. Nếu báo "app bị hỏng", chạy một lần trong Terminal:</span>
+            <div class="cmd"><pre><code id="cmd-xattr">xattr -cr "/Applications/TG Studio.app"</code></pre><button type="button" data-copy="cmd-xattr" aria-label="Chép lệnh xattr">Chép</button></div></div></li>
+          <li data-os="linux"><div><strong>Linux: cài gói .deb</strong><span class="d">Bản thử nghiệm, chưa được hỗ trợ chính thức. Trên Ubuntu/Debian, mở Terminal ở thư mục chứa tệp vừa tải:</span>
+            <div class="cmd"><pre><code id="cmd-deb">sudo apt install ./TG-Studio-*-linux-amd64.deb</code></pre><button type="button" data-copy="cmd-deb" aria-label="Chép lệnh cài gói .deb">Chép</button></div></div></li>
+          <li><div><strong>Cài ít nhất một agent và đăng nhập</strong><span class="d">Ví dụ Claude Code, rồi chạy <code>claude</code> để đăng nhập (Kiro: <code>kiro-cli login</code>):</span>
+            <div class="cmd"><pre><code id="cmd-claude">npm i -g @anthropic-ai/claude-code</code></pre><button type="button" data-copy="cmd-claude" aria-label="Chép lệnh cài Claude Code">Chép</button></div></div></li>
+          <li><div><strong>Mở thư mục dự án và gõ yêu cầu</strong><span class="d">Chọn quyền Chỉ hỏi để thử trước: agent chỉ đọc code, không sửa gì.</span></div></li>
+        </ol>
+      </div>
+    </div>
+  </section>
+
+  <section class="final" id="tai">
+    <div class="wrap">
+      <h2>Tải TG Studio</h2>
+      <p class="sub">Bộ cài cho Windows 10/11 và macOS 11+ nén trong tệp .7z; Linux là gói .deb (thử nghiệm).</p>
+      <div class="cta">
+        <a class="btn" data-dl="win" href="downloads/TG-Studio-latest-windows-x64-setup.7z" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3zm8.4-1.2L21 2.5v8.6h-9.6zM3 12.9h7.4V20L3 18.9zm8.4 0H21v8.6l-9.6-1.4z"/></svg>
+          <span class="label">Tải cho Windows</span>
+        </a>
+        <a class="btn" data-dl="mac" href="downloads/TG-Studio-latest-macos-universal.7z" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="currentColor" d="M16.4 12.6c0-2.6 2.1-3.8 2.2-3.9-1.2-1.8-3.1-2-3.7-2-1.6-.2-3.1.9-3.9.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8s2 .8 3.3.8c1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9 0 0-2.7-1-2.7-4zM13.9 4.9c.7-.8 1.2-2 1-3.1-1 0-2.2.7-2.9 1.5-.6.7-1.2 1.9-1 3 1.1.1 2.2-.6 2.9-1.4z"/></svg>
+          <span class="label">Tải cho macOS</span>
+        </a>
+        <a class="btn" data-dl="linux" href="downloads/TG-Studio-latest-linux-amd64.deb" download>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" d="M4 5h16v14H4zM7.5 10l2.5 2-2.5 2M12.5 14.5H16"/></svg>
+          <span class="label">Tải cho Linux</span>
+        </a>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>TG Studio · bản thử nghiệm</span>
+    <span>Ảnh chụp ở chế độ dữ liệu mẫu</span>
+    <span id="build-info"></span>
+  </div>
+</footer>
+
+<script>
+// Offer the build for the visitor's OS first; the other one stays one click away.
+const ua = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || navigator.userAgent;
+// Android reports "Linux" too: no build for phones, so it gets the default.
+const os = /mac/i.test(ua) ? 'mac' : /win/i.test(ua) ? 'win' : /linux/i.test(ua) && !/android/i.test(navigator.userAgent) ? 'linux' : null;
+const buttons = (k) => document.querySelectorAll(`[data-dl="${k}"]`);
+function setPrimary(k) {
+  for (const b of document.querySelectorAll('[data-dl]')) b.classList.toggle('primary', b.dataset.dl === k);
+  for (const b of buttons(k)) b.parentElement.prepend(b);
+}
+setPrimary(os || 'win');
+if (os) {
+  // The steps for this OS come first.
+  const steps = document.querySelector('.steps');
+  const mine = steps.querySelector(`[data-os="${os}"]`);
+  if (mine) steps.prepend(mine);
+}
+const label = { win: 'Windows 10/11 · 64-bit', mac: 'macOS 11+ · Intel và Apple Silicon', linux: 'Linux 64-bit · Ubuntu 22.04+, Debian 12+ · thử nghiệm' };
+const missing = { mac: 'macOS: chưa có bản', linux: 'Linux: chưa có bản' };
+const key = { win: 'windows', mac: 'macos', linux: 'linux' };
+const size = (b) => `${(b / 1048576).toFixed(1).replace('.', ',')} MB`;
+// version.json is written by the deploy workflow; without it the page keeps the "latest" links.
+fetch('version.json', { cache: 'no-store' })
+  .then((r) => (r.ok ? r.json() : null))
+  .then((v) => {
+    if (!v || !v.windows) return;
+    for (const k of ['win', 'mac', 'linux']) {
+      const build = v[key[k]];
+      if (build) { for (const b of buttons(k)) b.href = build.file; continue; }
+      for (const b of buttons(k)) {
+        b.removeAttribute('href');
+        b.setAttribute('aria-disabled', 'true');
+        b.classList.add('disabled');
+        b.querySelector('.label').textContent = missing[k];
+      }
+    }
+    // Nothing to download for this OS yet: Windows takes the main button.
+    const mine = os && v[key[os]] ? os : 'win';
+    setPrimary(mine);
+    const build = v[key[mine]];
+    const ext = build.file.split('.').pop();
+    document.getElementById('dl-meta').innerHTML = `<span>Phiên bản ${v.version}</span><span>${label[mine]}</span><span>.${ext} · ${size(build.bytes)}</span><span>cập nhật ${v.date}</span>`;
+    document.getElementById('build-info').textContent = `Bản dựng ${v.commit}`;
+  })
+  .catch(() => {});
+document.addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-copy]');
+  if (!b) return;
+  const text = document.getElementById(b.dataset.copy).textContent;
+  try { await navigator.clipboard.writeText(text); b.textContent = 'Đã chép ✓'; }
+  catch { b.textContent = 'Bấm giữ để chép'; }
+  setTimeout(() => (b.textContent = 'Chép'), 1500);
+});
+</script>
+</body>
+</html>
